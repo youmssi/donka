@@ -248,6 +248,20 @@ pub enum Action {
     #[serde(rename = "release.document_exported")]
     #[sqlx(rename = "release.document_exported")]
     ReleaseDocumentExported,
+    /// A production release was approved to take effect at a set instant (DNK-78); details
+    /// state the release, the instant and the zone it was written in.
+    #[serde(rename = "release.scheduled")]
+    #[sqlx(rename = "release.scheduled")]
+    ReleaseScheduled,
+    /// A schedule was cancelled before its instant; the release live now was published again.
+    #[serde(rename = "release.schedule_cancelled")]
+    #[sqlx(rename = "release.schedule_cancelled")]
+    ReleaseScheduleCancelled,
+    /// A scheduled release reached its instant. No actor: the clock, not a person, and the
+    /// switch itself is the Runtime's, from the artifact it already holds.
+    #[serde(rename = "release.schedule_applied")]
+    #[sqlx(rename = "release.schedule_applied")]
+    ReleaseScheduleApplied,
 }
 
 impl Action {
@@ -318,6 +332,9 @@ impl Action {
             Self::StabilitySnapshotTaken => "stability.snapshot_taken",
             Self::AnalysisRunCompleted => "analysis.run_completed",
             Self::ReleaseDocumentExported => "release.document_exported",
+            Self::ReleaseScheduled => "release.scheduled",
+            Self::ReleaseScheduleCancelled => "release.schedule_cancelled",
+            Self::ReleaseScheduleApplied => "release.schedule_applied",
         }
     }
 }

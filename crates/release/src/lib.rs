@@ -35,7 +35,7 @@ pub mod sync;
 
 pub use approval::{
     Approval, ApprovalReview, ApprovalStatus, Approver, Change, DecisionChange, Language,
-    MAX_JUSTIFICATION_CHARS, MAX_REASON_CHARS,
+    Schedule, MAX_JUSTIFICATION_CHARS, MAX_REASON_CHARS, MAX_ZONE_CHARS,
 };
 pub use sync::{
     ArtifactPath, CiAccess, CiToken, IssuedCiToken, Resolved, SyncOutcome, SyncProject,
@@ -161,6 +161,16 @@ pub enum ReleaseError {
     /// Only the release live on staging can be asked for production.
     #[error("the release is not the one live on staging")]
     NotOnStaging,
+    /// A date already past: publishing it would take effect at once, which is a deployment
+    /// rather than a schedule (DNK-78).
+    #[error("the effective date must be in the future")]
+    EffectiveDatePast,
+    /// A zone that is empty or longer than a zone name can be.
+    #[error("the time zone is not a zone name")]
+    InvalidTimeZone,
+    /// Nothing is waiting for an instant in this environment.
+    #[error("this environment has no scheduled release")]
+    NoSchedule,
     /// No owner other than the release's creator and the person asking.
     #[error("the project has no owner who can approve this release")]
     NoApprover,
@@ -307,6 +317,14 @@ pub struct Deployment {
     pub last_error: Option<String>,
     pub next_attempt_at: Option<DateTime<Utc>>,
     pub published_at: Option<DateTime<Utc>>,
+    /// When this release takes effect, for a production release approved with a date
+    /// (DNK-78). The artifact carries it and the Runtime switches at it; Studio publishes
+    /// immediately so the switch needs nothing from Studio at the instant.
+    pub effective_at: Option<DateTime<Utc>>,
+    /// The zone the date was written in, for a reader. The instant decides.
+    pub effective_zone: Option<String>,
+    /// When Studio recorded that the instant had passed.
+    pub applied_at: Option<DateTime<Utc>>,
 }
 
 /// Of some projects, those with a release live on staging and those with a Runtime token.
@@ -436,6 +454,9 @@ struct DeploymentRow {
     published_at: Option<DateTime<Utc>>,
     abandoned_at: Option<DateTime<Utc>>,
     superseded_at: Option<DateTime<Utc>>,
+    effective_at: Option<DateTime<Utc>>,
+    effective_zone: Option<String>,
+    applied_at: Option<DateTime<Utc>>,
 }
 
 impl From<DeploymentRow> for Deployment {
@@ -474,6 +495,9 @@ impl From<DeploymentRow> for Deployment {
             last_error: row.last_error,
             next_attempt_at: waiting.then_some(row.next_attempt_at),
             published_at: row.published_at,
+            effective_at: row.effective_at,
+            effective_zone: row.effective_zone,
+            applied_at: row.applied_at,
         }
     }
 }
@@ -814,6 +838,9 @@ impl Releases {
                 release_id,
                 reason: DeploymentReason::Deploy,
                 rollback_reason: None,
+                // Staging deploys now: an effective date is a production matter (DNK-78).
+                effective_at: None,
+                effective_zone: None,
             },
             now,
         )
@@ -909,6 +936,8 @@ impl Releases {
                         .into_iter()
                         .map(|(id, hash)| (id.to_string(), hash))
                         .collect(),
+                    // The Runtime reads this and holds the artifact until the instant.
+                    effective_at: due.effective_at.map(|at| at.to_rfc3339()),
                 }),
                 decisions,
             };
@@ -1153,6 +1182,7 @@ struct DueDeployment {
     project_key: String,
     project_name: String,
     attempts: i32,
+    effective_at: Option<DateTime<Utc>>,
     #[sqlx(flatten)]
     version: SemVer,
 }
@@ -1217,6 +1247,9 @@ pub(crate) struct Queued<'a> {
     pub reason: DeploymentReason,
     /// Why production is rolled back; set exactly for a rollback.
     pub rollback_reason: Option<&'a str>,
+    /// When the release takes effect, for a scheduled production release (DNK-78).
+    pub effective_at: Option<DateTime<Utc>>,
+    pub effective_zone: Option<&'a str>,
 }
 
 pub(crate) async fn enqueue(
@@ -1231,6 +1264,8 @@ pub(crate) async fn enqueue(
         release_id,
         reason,
         rollback_reason,
+        effective_at,
+        effective_zone,
     } = queued;
     sqlx::query(
         "UPDATE deployments SET superseded_at = $3 \
@@ -1257,6 +1292,8 @@ pub(crate) async fn enqueue(
     .bind(rollback_reason)
     .bind(access.user_id())
     .bind(now)
+    .bind(effective_at)
+    .bind(effective_zone)
     .execute(&mut **tx)
     .await?;
     Ok(id)
@@ -1270,15 +1307,18 @@ async fn republish(
     environment: Environment,
     now: DateTime<Utc>,
 ) -> Result<(), ReleaseError> {
-    let latest: Option<(Uuid,)> = sqlx::query_as(
-        "SELECT release_id FROM deployments WHERE project_id = $1 AND environment = $2 \
+    // The schedule comes with it: re-publishing an artifact that is waiting for its instant
+    // without its date would make the Runtime apply that policy the moment a token changed.
+    let latest: Option<(Uuid, Option<DateTime<Utc>>, Option<String>)> = sqlx::query_as(
+        "SELECT release_id, effective_at, effective_zone FROM deployments \
+         WHERE project_id = $1 AND environment = $2 \
          AND reason IN ('deploy', 'rollback') ORDER BY seq DESC LIMIT 1",
     )
     .bind(access.project_id())
     .bind(environment.as_str())
     .fetch_optional(&mut **tx)
     .await?;
-    if let Some((release_id,)) = latest {
+    if let Some((release_id, effective_at, effective_zone)) = latest {
         enqueue(
             tx,
             access,
@@ -1288,6 +1328,8 @@ async fn republish(
                 release_id,
                 reason: DeploymentReason::Tokens,
                 rollback_reason: None,
+                effective_at,
+                effective_zone: effective_zone.as_deref(),
             },
             now,
         )
