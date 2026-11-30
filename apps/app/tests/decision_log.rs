@@ -1751,8 +1751,23 @@ async fn anonymising_removes_the_persons_fields_unless_a_retention_rule_runs(db:
         &admin,
     )
     .await;
-    let text = after.body.to_string();
-    assert!(!text.contains("1984") && !text.contains("650 00"), "{text}");
+    // Loose fragments, because the same person is written three ways across these records
+    // ("CM-1984-0042", "cm 1984.0042", the phone with spaces). The scan covers everything a
+    // record can carry the person in, and leaves out the identifiers Studio generates: a
+    // random UUID contains "1984" about once in two thousand runs, which says nothing about
+    // anonymisation and fails the test when it happens.
+    let carried = json!({
+        "input": after.body["input"],
+        "output": after.body["output"],
+        "trace": after.body["trace"],
+        "error": after.body["error"],
+        "reference": after.body["reference"],
+    })
+    .to_string();
+    assert!(
+        !carried.contains("1984") && !carried.contains("650 00"),
+        "{carried}"
+    );
     assert_eq!(
         after.body["input"],
         json!({ "input": 12, "applicant": { "segment": "sme" } })
