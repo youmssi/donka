@@ -29,7 +29,7 @@ sha2 = "0.10"
 base64 = "0.22"
 getrandom = "0.3"
 # Studio licence files (DNK-77): signed by Donka, verified offline with the built-in public key.
-ed25519-dalek = { version = "2", default-features = false, features = ["std", "zeroize"] }
+ed25519-dalek = { version = "3", default-features = false, features = ["zeroize"] }
 # Encryption at rest of decision records (DNK-18) and second-step secrets (DNK-59).
 aes-gcm = "0.10"
 # Keyed hashes of the identifiers a person's decisions are found by (DNK-75).
