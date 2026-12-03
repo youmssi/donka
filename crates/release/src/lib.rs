@@ -541,7 +541,7 @@ pub async fn live_decisions(pool: &PgPool) -> Result<Vec<LiveDecision>, sqlx::Er
 const DEPLOYMENTS: &str =
     "SELECT d.id, d.environment, d.release_id, r.major, r.minor, r.patch, d.reason, d.rollback_reason, \
      d.requested_by, d.requested_at, d.attempts, d.last_error, d.next_attempt_at, d.published_at, \
-     d.abandoned_at, d.superseded_at \
+     d.abandoned_at, d.superseded_at, d.effective_at, d.effective_zone, d.applied_at \
      FROM deployments d JOIN releases r ON r.id = d.release_id \
      WHERE d.project_id = $1 AND d.environment = $2";
 
@@ -897,7 +897,7 @@ impl Releases {
             let mut tx = self.pool.begin().await?;
             let due: Option<DueDeployment> = sqlx::query_as(
                 "SELECT d.id, d.project_id, d.environment, d.release_id, d.project_key, \
-                 d.project_name, d.attempts, r.major, r.minor, r.patch \
+                 d.project_name, d.attempts, d.effective_at, r.major, r.minor, r.patch \
                  FROM deployments d JOIN releases r ON r.id = d.release_id \
                  WHERE d.published_at IS NULL AND d.abandoned_at IS NULL AND d.superseded_at IS NULL \
                  AND d.next_attempt_at <= $1 ORDER BY d.seq LIMIT 1 \
@@ -1279,8 +1279,9 @@ pub(crate) async fn enqueue(
     let id = Uuid::new_v4();
     sqlx::query(
         "INSERT INTO deployments (id, project_id, environment, release_id, project_key, project_name, \
-         reason, rollback_reason, requested_by, requested_at, next_attempt_at) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)",
+         reason, rollback_reason, requested_by, requested_at, next_attempt_at, \
+         effective_at, effective_zone) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10, $11, $12)",
     )
     .bind(id)
     .bind(access.project_id())
