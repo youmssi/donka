@@ -645,18 +645,19 @@ impl Releases {
                         .await?,
                 )
             }
-            None => {
-                // Nothing to put back: supersede what is waiting so the publisher withdraws it.
-                sqlx::query(
-                    "UPDATE deployments SET superseded_at = $2                      WHERE project_id = $1 AND environment = 'production'                      AND effective_at IS NOT NULL AND superseded_at IS NULL",
-                )
-                .bind(access.project_id())
-                .bind(now)
-                .execute(&mut *tx)
-                .await?;
-                None
-            }
+            None => None,
         };
+        // What was waiting goes out whatever happens: with nothing in force the publisher
+        // withdraws the artifact, and with a release in force the republish above already
+        // carries no date. Left standing, the schedule would still be found by another
+        // cancel and would still come into force at its instant.
+        sqlx::query(
+            "UPDATE deployments SET superseded_at = $2              WHERE project_id = $1 AND environment = 'production'              AND effective_at IS NOT NULL AND applied_at IS NULL AND superseded_at IS NULL",
+        )
+        .bind(access.project_id())
+        .bind(now)
+        .execute(&mut *tx)
+        .await?;
         donka_audit::record(
             &mut tx,
             Event::new(
@@ -687,21 +688,28 @@ impl Releases {
         let mut applied = 0;
         for _ in 0..SCHEDULE_BATCH {
             let mut tx = self.pool.begin().await?;
-            let due: Option<(Uuid, Uuid, Uuid, DateTime<Utc>)> = sqlx::query_as(
-                "SELECT id, project_id, release_id, effective_at FROM deployments                  WHERE effective_at IS NOT NULL AND applied_at IS NULL AND published_at IS NOT NULL                  AND superseded_at IS NULL AND effective_at <= $1 ORDER BY effective_at LIMIT 1                  FOR UPDATE SKIP LOCKED",
+            let due: Option<(Uuid, String, Uuid, DateTime<Utc>)> = sqlx::query_as(
+                "SELECT project_id, environment, release_id, effective_at FROM deployments                  WHERE effective_at IS NOT NULL AND applied_at IS NULL AND published_at IS NOT NULL                  AND superseded_at IS NULL AND effective_at <= $1 ORDER BY effective_at LIMIT 1                  FOR UPDATE SKIP LOCKED",
             )
             .bind(now)
             .fetch_optional(&mut *tx)
             .await?;
-            let Some((id, project_id, release_id, effective_at)) = due else {
+            let Some((project_id, environment, release_id, effective_at)) = due else {
                 tx.rollback().await?;
                 break;
             };
-            sqlx::query("UPDATE deployments SET applied_at = $2 WHERE id = $1")
-                .bind(id)
-                .bind(now)
-                .execute(&mut *tx)
-                .await?;
+            // One schedule can be published more than once — issuing a Runtime token
+            // republishes the environment, date and all — and it comes into force once.
+            sqlx::query(
+                "UPDATE deployments SET applied_at = $5                  WHERE project_id = $1 AND environment = $2 AND release_id = $3                  AND effective_at = $4 AND applied_at IS NULL AND published_at IS NOT NULL                  AND superseded_at IS NULL",
+            )
+            .bind(project_id)
+            .bind(&environment)
+            .bind(release_id)
+            .bind(effective_at)
+            .bind(now)
+            .execute(&mut *tx)
+            .await?;
             let version = version_of(&mut tx, release_id).await?;
             donka_audit::record(
                 &mut tx,
@@ -709,7 +717,7 @@ impl Releases {
                     .in_project(project_id)
                     .with_details(json!({
                         "version": version.to_string(),
-                        "environment": "production",
+                        "environment": environment,
                         "effectiveAt": effective_at,
                     })),
             )
