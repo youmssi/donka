@@ -1727,6 +1727,8 @@ async fn a_release_approved_with_a_date_is_published_to_take_effect_then(db: PgP
     let (admin, grace, alan, p, rid) = staged(&app).await;
     let at = now(&app);
     let effective_at = at + Duration::days(30);
+    // The artifact carries the instant as RFC 3339, like the deployment stamp beside it.
+    let stamped = effective_at.to_rfc3339();
 
     // A date already past would take effect at once, which is a deployment, not a schedule.
     assert_error(
@@ -1752,7 +1754,7 @@ async fn a_release_approved_with_a_date_is_published_to_take_effect_then(db: PgP
         )
         .await,
         StatusCode::BAD_REQUEST,
-        "INVALID_FIELD",
+        "INVALID_REQUEST",
     );
 
     let asked = schedule(
@@ -1779,7 +1781,7 @@ async fn a_release_approved_with_a_date_is_published_to_take_effect_then(db: PgP
     // The artifact goes out now, carrying the date: the Runtime holds it and switches at the
     // instant, so a Studio outage cannot delay the policy.
     let config = production_config(&app);
-    assert_eq!(config["release"]["effectiveAt"], json!(effective_at));
+    assert_eq!(config["release"]["effectiveAt"], json!(stamped));
 
     // The environment says what is waiting, and for when.
     let environments = call(
@@ -1818,7 +1820,7 @@ async fn a_release_approved_with_a_date_is_published_to_take_effect_then(db: PgP
     app.releases.publish_due().await.unwrap();
     assert_eq!(
         production_config(&app)["release"]["effectiveAt"],
-        json!(effective_at),
+        json!(stamped),
         "a token change must not bring a future policy into force"
     );
 
@@ -1884,6 +1886,7 @@ async fn cancelling_a_schedule_puts_back_what_is_in_force(db: PgPool) {
     );
     app.releases.publish_due().await.unwrap();
     let effective_at = now(&app) + Duration::days(30);
+    let stamped = effective_at.to_rfc3339();
     let asked = schedule(
         &app,
         &grace,
@@ -1901,10 +1904,7 @@ async fn cancelling_a_schedule_puts_back_what_is_in_force(db: PgPool) {
         StatusCode::OK
     );
     app.releases.publish_due().await.unwrap();
-    assert_eq!(
-        production_config(&app)["release"]["effectiveAt"],
-        json!(effective_at)
-    );
+    assert_eq!(production_config(&app)["release"]["effectiveAt"], json!(stamped));
 
     // Cancelling publishes what is in force again, with no date: that is what the Runtime
     // reads to drop the release it was holding.
