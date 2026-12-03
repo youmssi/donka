@@ -1904,7 +1904,10 @@ async fn cancelling_a_schedule_puts_back_what_is_in_force(db: PgPool) {
         StatusCode::OK
     );
     app.releases.publish_due().await.unwrap();
-    assert_eq!(production_config(&app)["release"]["effectiveAt"], json!(stamped));
+    assert_eq!(
+        production_config(&app)["release"]["effectiveAt"],
+        json!(stamped)
+    );
 
     // Cancelling publishes what is in force again, with no date: that is what the Runtime
     // reads to drop the release it was holding.
