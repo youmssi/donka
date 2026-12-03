@@ -189,6 +189,10 @@ const CI_TOKENS: &str =
     "SELECT id, name, hint, created_by, created_at, revoked_by, revoked_at, last_used_at \
      FROM ci_tokens WHERE project_id = $1";
 
+/// The deployment an artifact is rebuilt for: which one, its environment, when it was
+/// published, and when its release takes effect (DNK-78).
+type ArtifactDeployment = (Uuid, String, DateTime<Utc>, Option<DateTime<Utc>>);
+
 #[derive(sqlx::FromRow)]
 struct ReleaseRow {
     id: Uuid,
@@ -453,16 +457,15 @@ impl Releases {
                 project,
                 deployment,
             } => {
-                let row: Option<(Uuid, String, DateTime<Utc>, Option<DateTime<Utc>>)> =
-                    sqlx::query_as(
-                        "SELECT release_id, environment, published_at, effective_at \
+                let row: Option<ArtifactDeployment> = sqlx::query_as(
+                    "SELECT release_id, environment, published_at, effective_at \
                          FROM deployments \
                          WHERE project_id = $1 AND id = $2 AND published_at IS NOT NULL",
-                    )
-                    .bind(project)
-                    .bind(deployment)
-                    .fetch_optional(&self.pool)
-                    .await?;
+                )
+                .bind(project)
+                .bind(deployment)
+                .fetch_optional(&self.pool)
+                .await?;
                 let (release, environment, published_at, effective_at) =
                     row.ok_or(ReleaseError::NotFound)?;
                 (

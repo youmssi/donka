@@ -230,11 +230,12 @@ it('sends the date a production release should take effect, with the zone it was
   await user.type(within(dialog).getByLabelText('Takes effect on (optional)'), '2027-01-01T00:00');
   await user.click(screen.getByRole('button', { name: 'Ask for approval' }));
 
-  const [, , justification, schedule] = requestMock.mock.calls[0];
-  expect(justification).toBeUndefined();
-  // The instant is sent in UTC; the zone travels with it for whoever reads the document.
-  expect(schedule.effectiveAt).toBe(new Date('2027-01-01T00:00').toISOString());
-  expect(schedule.timeZone).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone);
+  // No justification is needed here; the instant goes in UTC and the zone travels with it
+  // for whoever reads the document later.
+  expect(requestMock).toHaveBeenCalledWith('p-1', 'r-2', undefined, {
+    effectiveAt: new Date('2027-01-01T00:00').toISOString(),
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  });
 });
 
 it('shows the request waiting for approval instead of asking again', async () => {
