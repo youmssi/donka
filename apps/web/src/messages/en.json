@@ -447,6 +447,9 @@
       "created": "Release created",
       "deployed": "Release deployed",
       "rolled_back": "Production rolled back",
+      "scheduled": "Release scheduled",
+      "schedule_cancelled": "Schedule cancelled",
+      "schedule_applied": "Scheduled release took effect",
       "document_exported": "Policy document exported"
     },
     "token": {

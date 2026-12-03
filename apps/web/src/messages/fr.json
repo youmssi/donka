@@ -447,6 +447,9 @@
       "created": "Release créée",
       "deployed": "Release déployée",
       "rolled_back": "Retour arrière en production",
+      "scheduled": "Version programmée",
+      "schedule_cancelled": "Programmation annulée",
+      "schedule_applied": "Version programmée entrée en vigueur",
       "document_exported": "Document de politique exporté"
     },
     "token": {
