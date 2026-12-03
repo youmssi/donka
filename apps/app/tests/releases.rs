@@ -1941,6 +1941,8 @@ async fn cancelling_a_schedule_puts_back_what_is_in_force(db: PgPool) {
     // The instant passes with nothing waiting: nothing is recorded as applied.
     app.clock.advance(Duration::days(31));
     assert_eq!(app.releases.apply_due_schedules().await.unwrap(), 0);
+    // A month of clock is more than a session lasts.
+    let admin = session_from(&sign_in(&app, ADMIN_EMAIL, ADMIN_PASSWORD).await);
 
     // An editor cannot cancel: the schedule is part of what owners approved.
     let vera = signed_in_user(&app, VERA, false).await;
