@@ -172,6 +172,13 @@ pub struct DeploymentResponse {
     /// When the next write is tried, while it waits.
     pub next_attempt_at: Option<DateTime<Utc>>,
     pub published_at: Option<DateTime<Utc>>,
+    /// When this release takes effect, for one approved with a date (DNK-78). Published
+    /// immediately; the Runtime holds it and switches at the instant.
+    pub effective_at: Option<DateTime<Utc>>,
+    /// The zone the date was written in, for a reader; the instant decides.
+    pub time_zone: Option<String>,
+    /// When Studio recorded the instant had passed. Absent while it is still waiting.
+    pub applied_at: Option<DateTime<Utc>>,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -622,6 +629,9 @@ pub(crate) fn deployment(emails: &HashMap<Uuid, String>, d: Deployment) -> Deplo
             DeploymentStatus::Published => DeploymentStatusResponse::Published,
             DeploymentStatus::Superseded => DeploymentStatusResponse::Superseded,
         },
+        effective_at: d.effective_at,
+        time_zone: d.effective_zone,
+        applied_at: d.applied_at,
         attempts: d.attempts,
         last_error: d.last_error,
         next_attempt_at: d.next_attempt_at,
@@ -795,4 +805,35 @@ pub async fn document(
         pdf,
     )
         .into_response())
+}
+
+// ----- Cancelling a production schedule (DNK-78) ----------------------------
+
+/// Cancels a production release waiting for its effective date (owners).
+///
+/// The release in force now is published again with no date, which is what the Runtime reads
+/// to drop what it is holding. When nothing is in force yet, the waiting artifact is withdrawn
+/// and the environment serves nothing, as it did before the schedule.
+#[utoipa::path(
+    post,
+    path = "/projects/{project_id}/environments/production/schedule/cancel",
+    tag = "releases",
+    params(("project_id" = Uuid, Path)),
+    responses(
+        (status = 200, description = "The deployment that puts the live release back, if there was one", body = Option<DeploymentResponse>),
+        (status = 403, description = "Owners only (FORBIDDEN)", body = ErrorBody),
+        (status = 404, description = "PROJECT_NOT_FOUND", body = ErrorBody),
+        (status = 422, description = "Nothing is scheduled (NO_SCHEDULE)", body = ErrorBody),
+    )
+)]
+pub async fn cancel_schedule(
+    State(state): State<AppState>,
+    ProjectAccess(access): ProjectAccess,
+) -> Result<Json<Option<DeploymentResponse>>, ApiError> {
+    state.licensing.require_changes()?;
+    let cancelled = state.releases.cancel_schedule(&access).await?;
+    let Some(deployment) = cancelled else {
+        return Ok(Json(None));
+    };
+    Ok(Json(Some(one_deployment(&state, deployment).await?)))
 }

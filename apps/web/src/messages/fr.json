@@ -447,6 +447,9 @@
       "created": "Release créée",
       "deployed": "Release déployée",
       "rolled_back": "Retour arrière en production",
+      "scheduled": "Version programmée",
+      "schedule_cancelled": "Programmation annulée",
+      "schedule_applied": "Version programmée entrée en vigueur",
       "document_exported": "Document de politique exporté"
     },
     "token": {
@@ -755,6 +758,13 @@
     "firstRelease": "La première release d’un projet est la 1.0.0."
   },
   "environments": {
+    "effectiveAt": "Prend effet le (facultatif)",
+    "effectiveAtHint": "Laissez vide pour une mise en service dès l'approbation. Les heures sont en {zone}.",
+    "scheduledTitle": "La version {version} attend sa date",
+    "scheduledFor": "Elle prend effet le {when} ({zone}).",
+    "scheduledRuntime": "Studio l'a déjà publiée ; le Runtime bascule à ce moment-là, donc une panne ici ne peut pas la retarder.",
+    "cancelSchedule": "Annuler la programmation",
+    "scheduleCancelled": "La version {version} n'est plus programmée.",
     "title": "Environnements",
     "errorTitle": "Impossible de charger les environnements",
     "staging": "Staging",

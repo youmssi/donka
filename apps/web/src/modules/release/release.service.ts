@@ -177,15 +177,32 @@ export function cancelAnalysis(projectId: string, jobId: string): Promise<Action
   });
 }
 
-/** Asks for the release live on staging to go to production; owners are emailed. */
+/**
+ * Asks for the release live on staging to go to production; owners are emailed.
+ *
+ * `effectiveAt` publishes the release to take effect at that instant instead of as soon as it
+ * is approved: the second owner approves the release and its date together (DNK-78). The zone
+ * travels with it for the reader; the instant is what decides.
+ */
 export function requestApproval(
   projectId: string,
   releaseId: string,
   justification?: string,
+  schedule?: { effectiveAt: string; timeZone: string },
 ): Promise<ActionResult<Approval>> {
   return attempt(async () => {
-    const response = await http.post(approvals(projectId), { json: { releaseId, justification } });
+    const response = await http.post(approvals(projectId), {
+      json: { releaseId, justification, ...schedule },
+    });
     return response.ok ? success(await response.json<Approval>()) : failure(response);
+  });
+}
+
+/** Cancels a production release waiting for its date; what is in force is published again. */
+export function cancelSchedule(projectId: string): Promise<ActionResult<Deployment | null>> {
+  return attempt(async () => {
+    const response = await http.post(`${project(projectId)}/environments/production/schedule/cancel`);
+    return response.ok ? success(await response.json<Deployment | null>()) : failure(response);
   });
 }
 

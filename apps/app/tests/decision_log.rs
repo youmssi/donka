@@ -65,6 +65,24 @@ async fn released(app: &TestApp) -> (String, String, String) {
 
 /// [`released`], with `content` as the decision `limit`.
 async fn released_with(app: &TestApp, content: Value) -> (String, String, String) {
+    let (admin, p, rid) = release_only(app, content).await;
+    let deployed = call(
+        app,
+        "POST",
+        &format!("/projects/{p}/environments/staging/deployments"),
+        Some(json!({ "releaseId": rid })),
+        &admin,
+    )
+    .await;
+    assert_eq!(deployed.status, StatusCode::ACCEPTED, "{}", deployed.body);
+    app.releases.publish_due().await.unwrap();
+    (admin, p, rid)
+}
+
+/// A project with release 1.0.0, not deployed anywhere. For the partitioning test, which
+/// runs the app against the schema as it was before that migration: deploying would use
+/// columns later migrations add, and Studio never serves a half-migrated database.
+async fn release_only(app: &TestApp, content: Value) -> (String, String, String) {
     let admin = signed_in_admin(app).await;
     let p = call(
         app,
@@ -109,16 +127,6 @@ async fn released_with(app: &TestApp, content: Value) -> (String, String, String
     .await;
     assert_eq!(r.status, StatusCode::CREATED, "{}", r.body);
     let rid = r.body["id"].as_str().unwrap().to_owned();
-    let deployed = call(
-        app,
-        "POST",
-        &format!("/projects/{p}/environments/staging/deployments"),
-        Some(json!({ "releaseId": rid })),
-        &admin,
-    )
-    .await;
-    assert_eq!(deployed.status, StatusCode::ACCEPTED, "{}", deployed.body);
-    app.releases.publish_due().await.unwrap();
     (admin, p, rid)
 }
 
@@ -792,7 +800,7 @@ async fn partitioning_moves_existing_records_without_re_encrypting_them(db: PgPo
         .await
         .unwrap();
     let app = with_database(db.clone());
-    let (admin, p, rid) = released(&app).await;
+    let (admin, p, rid) = release_only(&app, table()).await;
     staging_token(&app, &admin).await;
     let token: Uuid = sqlx::query_scalar("SELECT id FROM decision_log_tokens")
         .fetch_one(&db)

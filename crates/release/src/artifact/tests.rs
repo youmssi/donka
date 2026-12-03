@@ -14,6 +14,7 @@ fn input() -> ArtifactInput<'static> {
             id: "d-1".into(),
             deployed_at: "2026-10-02T09:00:00Z".into(),
             token_hashes: vec![("t-1".into(), donka_shared::secret::hash("dnk_test_token"))],
+            effective_at: None,
         }),
         decisions: vec![
             (
@@ -160,4 +161,38 @@ fn a_release_on_its_own_has_no_environment_and_no_token() {
     assert!(config.get("deployment").is_none());
     assert_eq!(config["accessTokenHashes"], json!([]));
     assert_eq!(config["release"]["version"], "1.2.0");
+}
+
+/// The contract with the Runtime (DNK-78): the date sits beside the release's own fields, and
+/// is absent unless the deployment carries one — an artifact without it takes effect on load,
+/// which is what every artifact did before the field existed.
+#[test]
+fn a_release_with_a_date_says_when_it_takes_effect() {
+    let plain = config(&input());
+    assert!(
+        plain["release"].get("effectiveAt").is_none(),
+        "no date, no field: {plain}"
+    );
+
+    let mut scheduled = input();
+    if let Some(deployment) = scheduled.deployment.as_mut() {
+        deployment.effective_at = Some("2027-01-01T00:00:00+01:00".into());
+    }
+    let config = config(&scheduled);
+    assert_eq!(
+        config["release"]["effectiveAt"],
+        "2027-01-01T00:00:00+01:00"
+    );
+    // It belongs to the release, not the environment: the Runtime reads it there.
+    assert!(config["environment"].get("effectiveAt").is_none());
+    assert_eq!(config["release"]["version"], "1.2.0");
+}
+
+/// A release pulled on its own carries no environment, so there is nothing to take effect.
+#[test]
+fn a_release_without_a_deployment_has_no_date() {
+    let mut alone = input();
+    alone.deployment = None;
+    let config = config(&alone);
+    assert!(config["release"].get("effectiveAt").is_none());
 }

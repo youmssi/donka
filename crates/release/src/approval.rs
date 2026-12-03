@@ -26,6 +26,8 @@ pub const MAX_REASON_CHARS: usize = 1000;
 pub const MAX_JUSTIFICATION_CHARS: usize = 1000;
 /// Emails handled per call to [`Releases::deliver_due_emails`].
 const EMAIL_BATCH: usize = 20;
+/// Schedules recorded per call to [`Releases::apply_due_schedules`].
+const SCHEDULE_BATCH: usize = 20;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ApprovalStatus {
@@ -75,6 +77,11 @@ pub struct Approval {
     pub reason: Option<String>,
     /// The production deployment the approval queued.
     pub deployment_id: Option<Uuid>,
+    /// When the release is to take effect, when the request named a date (DNK-78). The
+    /// second owner approves the release and its date together.
+    pub effective_at: Option<DateTime<Utc>>,
+    /// The zone that date was written in, for a reader. The instant decides.
+    pub effective_zone: Option<String>,
 }
 
 impl Approval {
@@ -160,6 +167,8 @@ struct ApprovalRow {
     decided_at: Option<DateTime<Utc>>,
     reason: Option<String>,
     deployment_id: Option<Uuid>,
+    effective_at: Option<DateTime<Utc>>,
+    effective_zone: Option<String>,
 }
 
 impl From<ApprovalRow> for Approval {
@@ -179,6 +188,8 @@ impl From<ApprovalRow> for Approval {
             decided_at: row.decided_at,
             reason: row.reason,
             deployment_id: row.deployment_id,
+            effective_at: row.effective_at,
+            effective_zone: row.effective_zone,
         }
     }
 }
@@ -186,7 +197,7 @@ impl From<ApprovalRow> for Approval {
 /// An approval with its release (`$1` is the project).
 const APPROVALS: &str = "SELECT a.id, a.release_id, r.major, r.minor, r.patch, r.notes, \
      r.created_by AS release_created_by, a.requested_by, a.requested_at, a.justification, a.status, a.decided_by, \
-     a.decided_at, a.reason, a.deployment_id \
+     a.decided_at, a.reason, a.deployment_id, a.effective_at, a.effective_zone \
      FROM approvals a JOIN releases r ON r.id = a.release_id WHERE a.project_id = $1";
 
 #[derive(sqlx::FromRow)]
@@ -207,6 +218,20 @@ impl FrozenRow {
     }
 }
 
+/// When a production release should take effect, as the request names it (DNK-78).
+///
+/// The instant decides and the Runtime compares in UTC. The zone is kept beside it for the
+/// reader: "1 January, 00:00 Africa/Douala" tells an auditor what the bank published, which
+/// "2026-12-31T23:00:00Z" does not.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Schedule<'a> {
+    pub effective_at: DateTime<Utc>,
+    pub zone: Option<&'a str>,
+}
+
+/// The longest IANA zone name is well under this; it is a guard, not a rule.
+pub const MAX_ZONE_CHARS: usize = 64;
+
 #[derive(sqlx::FromRow)]
 struct DueEmail {
     id: Uuid,
@@ -224,6 +249,7 @@ impl Releases {
         access: &Access,
         release_id: Uuid,
         justification: Option<&str>,
+        schedule: Option<Schedule<'_>>,
         owners: Vec<Approver>,
     ) -> Result<Approval, ReleaseError> {
         let project = self.projects.get(access).await?;
@@ -239,7 +265,7 @@ impl Releases {
         .await?
         .map(|(major, minor, patch, created_by)| (SemVer { major, minor, patch }, created_by));
         let (version, created_by) = release.ok_or(ReleaseError::NotFound)?;
-        if live_release(&mut tx, access.project_id(), Environment::Staging).await?
+        if live_release(&mut tx, access.project_id(), Environment::Staging, now).await?
             != Some(release_id)
         {
             return Err(ReleaseError::NotOnStaging);
@@ -255,6 +281,18 @@ impl Releases {
         let justification = justification.map(str::trim).filter(|text| !text.is_empty());
         if justification.is_some_and(|text| text.chars().count() > MAX_JUSTIFICATION_CHARS) {
             return Err(ReleaseError::InvalidJustification);
+        }
+        // A date already past would take effect the moment it is published, which is a
+        // deployment, not a schedule. Say so rather than publish something else.
+        if schedule.is_some_and(|schedule| schedule.effective_at <= now) {
+            return Err(ReleaseError::EffectiveDatePast);
+        }
+        if schedule.is_some_and(|schedule| {
+            schedule
+                .zone
+                .is_some_and(|zone| zone.trim().is_empty() || zone.chars().count() > MAX_ZONE_CHARS)
+        }) {
+            return Err(ReleaseError::InvalidTimeZone);
         }
         let frozen_decisions = frozen(&mut tx, release_id).await?;
         let contents: std::collections::BTreeMap<String, serde_json::Value> = frozen_decisions
@@ -279,8 +317,9 @@ impl Releases {
 
         let id = Uuid::new_v4();
         sqlx::query(
-            "INSERT INTO approvals (id, project_id, release_id, requested_by, requested_at, justification, status) \
-             VALUES ($1, $2, $3, $4, $5, $6, 'pending')",
+            "INSERT INTO approvals (id, project_id, release_id, requested_by, requested_at, justification, \
+             effective_at, effective_zone, status) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'pending')",
         )
         .bind(id)
         .bind(access.project_id())
@@ -288,6 +327,8 @@ impl Releases {
         .bind(access.user_id())
         .bind(now)
         .bind(justification)
+        .bind(schedule.map(|schedule| schedule.effective_at))
+        .bind(schedule.and_then(|schedule| schedule.zone))
         .execute(&mut *tx)
         .await
         .map_err(|err| unique_or(err, ReleaseError::ApprovalPending))?;
@@ -433,6 +474,9 @@ impl Releases {
                 release_id: current.release_id,
                 reason: DeploymentReason::Deploy,
                 rollback_reason: None,
+                // The date the second owner approved, not a new one.
+                effective_at: current.effective_at,
+                effective_zone: current.effective_zone.as_deref(),
             },
             now,
         )
@@ -446,6 +490,22 @@ impl Releases {
                 Event::new(now, Some(access.user_id()), action)
                     .in_project(access.project_id())
                     .with_details(json!({ "version": version, "environment": "production" })),
+            )
+            .await?;
+        }
+        // Approving a dated release schedules it: the artifact goes out now and the Runtime
+        // holds it until the instant (DNK-78).
+        if let Some(effective_at) = current.effective_at {
+            donka_audit::record(
+                &mut tx,
+                Event::new(now, Some(access.user_id()), Action::ReleaseScheduled)
+                    .in_project(access.project_id())
+                    .with_details(json!({
+                        "version": version,
+                        "environment": "production",
+                        "effectiveAt": effective_at,
+                        "timeZone": current.effective_zone,
+                    })),
             )
             .await?;
         }
@@ -518,7 +578,13 @@ impl Releases {
         access: &Access,
     ) -> Result<Vec<ReleaseSummary>, ReleaseError> {
         let mut conn = self.pool.acquire().await?;
-        let live = live_release(&mut conn, access.project_id(), Environment::Production).await?;
+        let live = live_release(
+            &mut conn,
+            access.project_id(),
+            Environment::Production,
+            self.clock.now(),
+        )
+        .await?;
         let rows: Vec<SummaryRow> = sqlx::query_as(sql(format!(
             "{SUMMARY} AND EXISTS (SELECT 1 FROM approvals a WHERE a.release_id = r.id \
              AND a.status = 'approved') AND r.id IS DISTINCT FROM $2 \
@@ -529,6 +595,137 @@ impl Releases {
         .fetch_all(&mut *conn)
         .await?;
         Ok(rows.into_iter().map(ReleaseSummary::from).collect())
+    }
+
+    /// Cancels a production schedule before its instant (owners).
+    ///
+    /// The release that is in force now is published again with no date, which is what the
+    /// Runtime reads to drop what it was holding. When nothing is in force yet — a first
+    /// production release that was scheduled — there is nothing to put back, so the artifact
+    /// is withdrawn and the environment serves nothing, as it did before the schedule.
+    pub async fn cancel_schedule(
+        &self,
+        access: &Access,
+    ) -> Result<Option<Deployment>, ReleaseError> {
+        let project = self.projects.get(access).await?;
+        let now = self.clock.now();
+        let mut tx = self.pool.begin().await?;
+        authorize_change(&mut tx, access, Role::Owner).await?;
+        let waiting: Option<(Uuid, Uuid, DateTime<Utc>)> = sqlx::query_as(
+            "SELECT id, release_id, effective_at FROM deployments              WHERE project_id = $1 AND environment = 'production' AND effective_at > $2              AND superseded_at IS NULL AND abandoned_at IS NULL              ORDER BY seq DESC LIMIT 1",
+        )
+        .bind(access.project_id())
+        .bind(now)
+        .fetch_optional(&mut *tx)
+        .await?;
+        let (_, scheduled_release, effective_at) = waiting.ok_or(ReleaseError::NoSchedule)?;
+        let version = version_of(&mut tx, scheduled_release).await?;
+
+        // What production is deciding with right now, which is never the one being cancelled.
+        let live = live_release(&mut tx, access.project_id(), Environment::Production, now).await?;
+        let deployment = match live {
+            Some(release_id) => {
+                let id = enqueue(
+                    &mut tx,
+                    access,
+                    &project,
+                    Queued {
+                        environment: Environment::Production,
+                        release_id,
+                        reason: DeploymentReason::Deploy,
+                        rollback_reason: None,
+                        effective_at: None,
+                        effective_zone: None,
+                    },
+                    now,
+                )
+                .await?;
+                Some(
+                    load_deployment(&mut tx, access.project_id(), Environment::Production, id)
+                        .await?,
+                )
+            }
+            None => None,
+        };
+        // What was waiting goes out whatever happens: with nothing in force the publisher
+        // withdraws the artifact, and with a release in force the republish above already
+        // carries no date. Left standing, the schedule would still be found by another
+        // cancel and would still come into force at its instant.
+        sqlx::query(
+            "UPDATE deployments SET superseded_at = $2              WHERE project_id = $1 AND environment = 'production'              AND effective_at IS NOT NULL AND applied_at IS NULL AND superseded_at IS NULL",
+        )
+        .bind(access.project_id())
+        .bind(now)
+        .execute(&mut *tx)
+        .await?;
+        donka_audit::record(
+            &mut tx,
+            Event::new(
+                now,
+                Some(access.user_id()),
+                Action::ReleaseScheduleCancelled,
+            )
+            .in_project(access.project_id())
+            .with_details(json!({
+                "version": version.to_string(),
+                "environment": "production",
+                "effectiveAt": effective_at,
+            })),
+        )
+        .await?;
+        tx.commit().await?;
+        self.outbox.notify_one();
+        Ok(deployment)
+    }
+
+    /// Records every schedule whose instant has passed, once each.
+    ///
+    /// Studio does not switch anything: the Runtime does that from the artifact it already
+    /// holds. This only writes what an environment and its audit should say, so a reader can
+    /// see when a policy came into force. No actor, because no person acted.
+    pub async fn apply_due_schedules(&self) -> Result<usize, ReleaseError> {
+        let now = self.clock.now();
+        let mut applied = 0;
+        for _ in 0..SCHEDULE_BATCH {
+            let mut tx = self.pool.begin().await?;
+            let due: Option<(Uuid, String, Uuid, DateTime<Utc>)> = sqlx::query_as(
+                "SELECT project_id, environment, release_id, effective_at FROM deployments                  WHERE effective_at IS NOT NULL AND applied_at IS NULL AND published_at IS NOT NULL                  AND superseded_at IS NULL AND effective_at <= $1 ORDER BY effective_at LIMIT 1                  FOR UPDATE SKIP LOCKED",
+            )
+            .bind(now)
+            .fetch_optional(&mut *tx)
+            .await?;
+            let Some((project_id, environment, release_id, effective_at)) = due else {
+                tx.rollback().await?;
+                break;
+            };
+            // One schedule can be published more than once — issuing a Runtime token
+            // republishes the environment, date and all — and it comes into force once.
+            sqlx::query(
+                "UPDATE deployments SET applied_at = $5                  WHERE project_id = $1 AND environment = $2 AND release_id = $3                  AND effective_at = $4 AND applied_at IS NULL AND published_at IS NOT NULL                  AND superseded_at IS NULL",
+            )
+            .bind(project_id)
+            .bind(&environment)
+            .bind(release_id)
+            .bind(effective_at)
+            .bind(now)
+            .execute(&mut *tx)
+            .await?;
+            let version = version_of(&mut tx, release_id).await?;
+            donka_audit::record(
+                &mut tx,
+                Event::new(now, None, Action::ReleaseScheduleApplied)
+                    .in_project(project_id)
+                    .with_details(json!({
+                        "version": version.to_string(),
+                        "environment": environment,
+                        "effectiveAt": effective_at,
+                    })),
+            )
+            .await?;
+            tx.commit().await?;
+            applied += 1;
+        }
+        Ok(applied)
     }
 
     /// Puts a release once approved for production back in production, with
@@ -567,7 +764,7 @@ impl Releases {
         if !approved {
             return Err(ReleaseError::NeverApproved);
         }
-        let live = live_release(&mut tx, access.project_id(), Environment::Production).await?;
+        let live = live_release(&mut tx, access.project_id(), Environment::Production, now).await?;
         if live == Some(release_id) {
             return Err(ReleaseError::AlreadyLive);
         }
@@ -589,6 +786,8 @@ impl Releases {
                 release_id,
                 reason: DeploymentReason::Rollback,
                 rollback_reason: Some(reason),
+                effective_at: None,
+                effective_zone: None,
             },
             now,
         )
@@ -756,17 +955,36 @@ async fn decide(
 }
 
 /// The release an environment runs now.
+/// A release's version, for an audit entry that names what changed.
+async fn version_of(
+    conn: &mut sqlx::PgConnection,
+    release_id: Uuid,
+) -> Result<SemVer, ReleaseError> {
+    let row: Option<SemVer> =
+        sqlx::query_as("SELECT major, minor, patch FROM releases WHERE id = $1")
+            .bind(release_id)
+            .fetch_optional(conn)
+            .await?;
+    row.ok_or(ReleaseError::NotFound)
+}
+
+/// What the environment is running now. A release published but waiting for its instant is
+/// not it: the Runtime holds that artifact without serving it, so until the instant the
+/// release before it is still the one deciding (DNK-78).
 async fn live_release(
     conn: &mut sqlx::PgConnection,
     project_id: Uuid,
     environment: Environment,
+    now: DateTime<Utc>,
 ) -> Result<Option<Uuid>, ReleaseError> {
     let row: Option<(Uuid,)> = sqlx::query_as(
         "SELECT release_id FROM deployments WHERE project_id = $1 AND environment = $2 \
-         AND published_at IS NOT NULL ORDER BY published_at DESC LIMIT 1",
+         AND published_at IS NOT NULL AND (effective_at IS NULL OR effective_at <= $3) \
+         ORDER BY published_at DESC LIMIT 1",
     )
     .bind(project_id)
     .bind(environment.as_str())
+    .bind(now)
     .fetch_optional(conn)
     .await?;
     Ok(row.map(|(id,)| id))

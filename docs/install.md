@@ -353,6 +353,35 @@ What a snapshot does not say: a shift is not proof of a problem, and this does n
 Past declines have no repayment history, so it measures volume and mix, and tells you when the
 people being decided about are no longer the people the rules were tuned on.
 
+### Policies that take effect on a date (DNK-78)
+
+A bank publishes a credit policy effective from a set instant: the rules change at midnight on
+the first of the month, not when someone happens to deploy. Asking for production takes an
+optional **effective date**, and the second owner approves the release and its date together —
+the date is part of what is being approved.
+
+Studio publishes the artifact as soon as it is approved, carrying the instant. The Runtime loads
+it, keeps serving what it already holds, and switches on its first refresh after the instant.
+**The switch needs nothing from Studio**: an outage here, or an unreachable object store, cannot
+delay a policy taking effect. It also means the Runtime must be at least the version that
+understands the date; an older one applies the policy when it is published.
+
+The environment shows a release that is waiting, with its instant and the zone the date was
+written in, and says that the Runtime is what switches — so if a policy does not take effect,
+look at the Runtime and its clock, not at Studio.
+
+A date already past is refused: publishing it would take effect at once, which is a deployment
+rather than a schedule. Until the instant, the release before it is still the one deciding, so
+a rollback or a new request compares against that one.
+
+An owner can **cancel** a schedule from the environment. Cancelling publishes the release in
+force again with no date, which is what the Runtime reads to drop the one it was holding; when
+nothing is in force yet, the waiting artifact is withdrawn instead.
+
+Scheduling, cancelling and the instant passing are all audited (`release.scheduled`,
+`release.schedule_cancelled`, `release.schedule_applied`). The last has no actor: the clock
+acted, not a person.
+
 ### The rules as a document (DNK-79)
 
 Any member of a project can export a release as a **policy document**: a PDF of the rules that

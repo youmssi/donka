@@ -1203,6 +1203,28 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/projects/{project_id}/environments/production/schedule/cancel': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Cancels a production release waiting for its effective date (owners).
+     * @description The release in force now is published again with no date, which is what the Runtime reads
+     *     to drop what it is holding. When nothing is in force yet, the waiting artifact is withdrawn
+     *     and the environment serves nothing, as it did before the schedule.
+     */
+    post: operations['cancel_schedule'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/projects/{project_id}/environments/{environment}/deployments': {
     parameters: {
       query?: never;
@@ -1906,7 +1928,10 @@ export interface components {
       | 'analysis.run_started'
       | 'stability.snapshot_taken'
       | 'analysis.run_completed'
-      | 'release.document_exported';
+      | 'release.document_exported'
+      | 'release.scheduled'
+      | 'release.schedule_cancelled'
+      | 'release.schedule_applied';
     AddMemberRequest: {
       /** @description Email of an existing Studio account. */
       email: string;
@@ -1933,6 +1958,11 @@ export interface components {
        * @description The production deployment the approval queued.
        */
       deploymentId?: string | null;
+      /**
+       * Format: date-time
+       * @description When the release takes effect, when the request named a date (DNK-78).
+       */
+      effectiveAt?: string | null;
       /** Format: uuid */
       id: string;
       /** @description Why the requester says protected fields are needed by this release. */
@@ -1950,6 +1980,8 @@ export interface components {
       /** @description Who asked for production: they cannot approve it either. */
       requestedBy: components['schemas']['PersonRef'];
       status: components['schemas']['ApprovalStatusResponse'];
+      /** @description The zone that date was written in, for a reader; the instant decides. */
+      timeZone?: string | null;
     };
     /** @description What an approver reviews: the request, production now, what changes and the tests. */
     ApprovalReviewResponse: components['schemas']['ApprovalResponse'] & {
@@ -2233,10 +2265,21 @@ export interface components {
     DeploymentReasonResponse: 'deploy' | 'tokens' | 'rollback';
     DeploymentResponse: {
       /**
+       * Format: date-time
+       * @description When Studio recorded the instant had passed. Absent while it is still waiting.
+       */
+      appliedAt?: string | null;
+      /**
        * Format: int32
        * @description Writes tried so far.
        */
       attempts: number;
+      /**
+       * Format: date-time
+       * @description When this release takes effect, for one approved with a date (DNK-78). Published
+       *     immediately; the Runtime holds it and switches at the instant.
+       */
+      effectiveAt?: string | null;
       environment: components['schemas']['EnvironmentName'];
       /** Format: uuid */
       id: string;
@@ -2259,6 +2302,8 @@ export interface components {
       /** @description Why production was rolled back, for a rollback. */
       rollbackReason?: string | null;
       status: components['schemas']['DeploymentStatusResponse'];
+      /** @description The zone the date was written in, for a reader; the instant decides. */
+      timeZone?: string | null;
     };
     /** @enum {string} */
     DeploymentStatusResponse: 'pending' | 'retrying' | 'failed' | 'published' | 'superseded';
@@ -2800,6 +2845,12 @@ export interface components {
       language: components['schemas']['ExplainLanguage'];
     };
     RequestApprovalRequest: {
+      /**
+       * Format: date-time
+       * @description When the release should take effect, for a policy published with an effective date
+       *     (DNK-78). Absent deploys as soon as it is approved. Must be in the future.
+       */
+      effectiveAt?: string | null;
       /** @description Why the production release reads protected fields. */
       justification?: string;
       /**
@@ -2807,6 +2858,7 @@ export interface components {
        * @description The release live on staging.
        */
       releaseId: string;
+      timeZone?: string;
     };
     RestoreRequest: {
       /**
@@ -6648,6 +6700,55 @@ export interface operations {
       };
       /** @description PROJECT_NOT_FOUND */
       404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  cancel_schedule: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The deployment that puts the live release back, if there was one */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': null | components['schemas']['DeploymentResponse'];
+        };
+      };
+      /** @description Owners only (FORBIDDEN) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description PROJECT_NOT_FOUND */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description Nothing is scheduled (NO_SCHEDULE) */
+      422: {
         headers: {
           [name: string]: unknown;
         };
