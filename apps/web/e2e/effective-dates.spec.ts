@@ -108,11 +108,10 @@ test('a policy approved for a date takes effect then, and not before', async ({
   const due = new Date(Date.now() + WAIT_MS).toISOString();
   await toProduction(tripling.id, due);
   // Published, but not in force: the Runtime holds the artifact and keeps deciding as before.
-  // Asked straight away, inside the wait: looking at the page first can outlast it.
+  // Nothing is asked of the page here. It was opened before this schedule existed, so it does
+  // not show it, and the panel is proven on the cancelled schedule above; reloading to look
+  // again would spend the few seconds this one deliberately has.
   expect(await decide(10)).toBe(20);
-  await expect(
-    production.getByText(m.environments.scheduledTitle.replace('{version}', tripling.version), { exact: true }),
-  ).toBeVisible({ timeout: 30_000 });
 
   // The instant passes. Nothing is deployed at that moment: the Runtime switches on its own,
   // from the artifact it already holds, which is the point of the whole story.
