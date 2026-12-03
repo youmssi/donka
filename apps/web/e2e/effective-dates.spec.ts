@@ -62,13 +62,14 @@ test('a policy approved for a date takes effect then, and not before', async ({
 
   const runtime = origin('DONKA_E2E_PRODUCTION_RUNTIME_URL');
   const token = await issueToken(admin, path, 'production', 'Effective date verification');
+  /** What production decides, or null while the Runtime does not serve this project yet. */
   async function decide(input: number) {
     const response = await services.post(`${runtime}/api/projects/${key}/evaluate/score`, {
       headers: { 'X-Access-Token': token.token },
       data: { context: { input } },
     });
-    expect(response.status()).toBe(200);
-    return (await response.json()).output as number;
+    if (!response.ok()) return null;
+    return (await response.json()).result.output as number;
   }
   await expect.poll(async () => decide(10), { timeout: 60_000 }).toBe(20);
 
@@ -106,12 +107,12 @@ test('a policy approved for a date takes effect then, and not before', async ({
   // Now the real one, due in a few seconds.
   const due = new Date(Date.now() + WAIT_MS).toISOString();
   await toProduction(tripling.id, due);
+  // Published, but not in force: the Runtime holds the artifact and keeps deciding as before.
+  // Asked straight away, inside the wait: looking at the page first can outlast it.
+  expect(await decide(10)).toBe(20);
   await expect(
     production.getByText(m.environments.scheduledTitle.replace('{version}', tripling.version), { exact: true }),
   ).toBeVisible({ timeout: 30_000 });
-
-  // Published, but not in force: the Runtime holds the artifact and keeps deciding as before.
-  expect(await decide(10)).toBe(20);
 
   // The instant passes. Nothing is deployed at that moment: the Runtime switches on its own,
   // from the artifact it already holds, which is the point of the whole story.
