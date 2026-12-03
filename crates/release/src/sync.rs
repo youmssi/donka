@@ -517,18 +517,20 @@ impl Releases {
             release_version: version.to_string(),
             deployment: deployment
                 .as_ref()
-                .map(|(id, environment, published_at, effective_at)| DeploymentInput {
-                    environment,
-                    id: id.to_string(),
-                    deployed_at: published_at.to_rfc3339(),
-                    token_hashes: tokens
-                        .iter()
-                        .map(|(id, hash)| (id.to_string(), hash.clone()))
-                        .collect(),
-                    // A pipeline pulling a scheduled deployment gets the date with it, so a
-                    // Runtime fed from CI holds it exactly as one reading the bucket does.
-                    effective_at: effective_at.map(|at| at.to_rfc3339()),
-                }),
+                .map(
+                    |(id, environment, published_at, effective_at)| DeploymentInput {
+                        environment,
+                        id: id.to_string(),
+                        deployed_at: published_at.to_rfc3339(),
+                        token_hashes: tokens
+                            .iter()
+                            .map(|(id, hash)| (id.to_string(), hash.clone()))
+                            .collect(),
+                        // A pipeline pulling a scheduled deployment gets the date with it, so a
+                        // Runtime fed from CI holds it exactly as one reading the bucket does.
+                        effective_at: effective_at.map(|at| at.to_rfc3339()),
+                    },
+                ),
             decisions,
         })
         .map_err(ReleaseError::Artifact)

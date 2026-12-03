@@ -248,6 +248,8 @@ fn a_document_holds_the_release_its_versions_and_only_its_own_approvals() {
         decided_at: Some(at(20)),
         reason: None,
         deployment_id: None,
+        effective_at: None,
+        effective_zone: None,
     };
     let approvals = [approval(release_id), approval(Uuid::new_v4())];
     let who = |id: Uuid| {

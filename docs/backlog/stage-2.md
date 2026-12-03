@@ -284,6 +284,28 @@ XLSForm import and export.
 Banks publish credit policies effective from a set date and time. Today someone must deploy
 at that moment.
 
+#### Decisions
+Confirmed 2026-11-28 (Runtime) and 2026-11-30 (Studio):
+- **The switch lands on a refresh tick**, within one `POLL_INTERVAL` of the instant (5 s by
+  default). A timer per project would be tighter, but every instance would hold its own and they
+  drift apart on a cluster; this way each reaches the same conclusion from its own clock.
+- **A Runtime holding only a release not yet in force serves nothing for that project.** A policy
+  the bank said is not yet in force must never decide a real case, and an instance that applied
+  it early is the failure this story exists to prevent.
+- **Cancelling is a deployment**: the release in force is published again with no date, which is
+  what the Runtime reads to drop what it holds. No second field, and no state a Runtime must be
+  taught to ignore.
+- **Production only.** An effective date is about what decides real cases; staging keeps
+  deploying immediately, which is what it is for.
+- **The date is set on the approval request**, so the second owner approves the release and its
+  date together. The effective date is a policy decision, not a deployment detail.
+- **Studio shows it as in force at the instant, by its own clock**, and says on the page that the
+  switch itself is the Runtime's, so an operator knows where to look if one is down.
+- The schedule lives in `.config/project.json` as `release.effectiveAt`. A second object
+  (`<environment>/<project-key>@next`) was rejected: providers discover projects by listing the
+  store, so an older Runtime would serve the future policy as its own project under a guessable
+  key.
+
 #### Acceptance criteria
 - [ ] An approved release can be scheduled for an environment at a date and time with its time zone
 - [ ] The Runtime switches at that time from the artifact it already holds, so a Studio outage does not delay it; the artifact format gains the schedule additively and the Runtime ships first

@@ -301,6 +301,7 @@ pub fn router(state: AppState, api_base_path: &str, web_dir: Option<&Path>) -> R
             routes::releases::deploy
         ))
         .routes(routes!(routes::releases::retry))
+        .routes(routes!(routes::releases::cancel_schedule))
         .routes(routes!(
             routes::releases::tokens,
             routes::releases::issue_token

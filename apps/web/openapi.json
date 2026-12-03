@@ -160,7 +160,10 @@
           "analysis.run_started",
           "stability.snapshot_taken",
           "analysis.run_completed",
-          "release.document_exported"
+          "release.document_exported",
+          "release.scheduled",
+          "release.schedule_cancelled",
+          "release.schedule_applied"
         ],
         "type": "string"
       },
@@ -240,6 +243,14 @@
               "null"
             ]
           },
+          "effectiveAt": {
+            "description": "When the release takes effect, when the request named a date (DNK-78).",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "id": {
             "format": "uuid",
             "type": "string"
@@ -282,6 +293,13 @@
           },
           "status": {
             "$ref": "#/components/schemas/ApprovalStatusResponse"
+          },
+          "timeZone": {
+            "description": "The zone that date was written in, for a reader; the instant decides.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -1110,10 +1128,26 @@
       },
       "DeploymentResponse": {
         "properties": {
+          "appliedAt": {
+            "description": "When Studio recorded the instant had passed. Absent while it is still waiting.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "attempts": {
             "description": "Writes tried so far.",
             "format": "int32",
             "type": "integer"
+          },
+          "effectiveAt": {
+            "description": "When this release takes effect, for one approved with a date (DNK-78). Published\nimmediately; the Runtime holds it and switches at the instant.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "environment": {
             "$ref": "#/components/schemas/EnvironmentName"
@@ -1170,6 +1204,13 @@
           },
           "status": {
             "$ref": "#/components/schemas/DeploymentStatusResponse"
+          },
+          "timeZone": {
+            "description": "The zone the date was written in, for a reader; the instant decides.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -2796,6 +2837,14 @@
       },
       "RequestApprovalRequest": {
         "properties": {
+          "effectiveAt": {
+            "description": "When the release should take effect, for a policy published with an effective date\n(DNK-78). Absent deploys as soon as it is approved. Must be in the future.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "justification": {
             "description": "Why the production release reads protected fields.",
             "maxLength": 1000,
@@ -2805,6 +2854,11 @@
           "releaseId": {
             "description": "The release live on staging.",
             "format": "uuid",
+            "type": "string"
+          },
+          "timeZone": {
+            "maxLength": 64,
+            "minLength": 1,
             "type": "string"
           }
         },
@@ -9038,6 +9092,76 @@
         "summary": "Both environments: what is live, what was last asked for, how many tokens (any member).",
         "tags": [
           "environments"
+        ]
+      }
+    },
+    "/projects/{project_id}/environments/production/schedule/cancel": {
+      "post": {
+        "description": "The release in force now is published again with no date, which is what the Runtime reads\nto drop what it is holding. When nothing is in force yet, the waiting artifact is withdrawn\nand the environment serves nothing, as it did before the schedule.",
+        "operationId": "cancel_schedule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DeploymentResponse"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "The deployment that puts the live release back, if there was one"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Owners only (FORBIDDEN)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "PROJECT_NOT_FOUND"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Nothing is scheduled (NO_SCHEDULE)"
+          }
+        },
+        "summary": "Cancels a production release waiting for its effective date (owners).",
+        "tags": [
+          "releases"
         ]
       }
     },

@@ -185,9 +185,56 @@ it('asks for the release live on staging to go to production', async () => {
     'The approved sample rule uses applicant age.',
   );
   await user.click(ask);
-  expect(requestMock).toHaveBeenNthCalledWith(1, 'p-1', 'r-2', undefined);
-  expect(requestMock).toHaveBeenNthCalledWith(2, 'p-1', 'r-2', 'The approved sample rule uses applicant age.');
+  // No date given: the release goes live as soon as it is approved, as it always has.
+  expect(requestMock).toHaveBeenNthCalledWith(1, 'p-1', 'r-2', undefined, undefined);
+  expect(requestMock).toHaveBeenNthCalledWith(
+    2,
+    'p-1',
+    'r-2',
+    'The approved sample rule uses applicant age.',
+    undefined,
+  );
   expect(router.push).toHaveBeenCalledWith('/projects/approval?p=credit-pme&a=a-1');
+});
+
+it('sends the date a production release should take effect, with the zone it was written in', async () => {
+  const user = userEvent.setup();
+  projectMock.mockResolvedValue({ ok: true, data: project('owner') });
+  const staging = deployment({ releaseId: 'r-2', releaseVersion: '1.1.0' });
+  environmentsMock.mockResolvedValue({
+    ok: true,
+    data: [
+      { environment: 'staging', live: staging, latest: staging, tokens: 0 },
+      { environment: 'production', live: null, latest: null, tokens: 0 },
+    ],
+  });
+  approvalsMock.mockResolvedValue({ ok: true, data: { items: [], total: 0 } });
+  requestMock.mockResolvedValue({
+    ok: true,
+    data: {
+      id: 'a-2',
+      releaseId: 'r-2',
+      releaseVersion: '1.1.0',
+      releaseNotes: 'Q1 limits',
+      releaseCreatedBy: ada,
+      requestedBy: ada,
+      requestedAt: '2026-10-01T09:00:00Z',
+      status: 'pending',
+      effectiveAt: '2027-01-01T00:00:00Z',
+    },
+  });
+  renderWithProviders(<EnvironmentsPage />);
+  const production = await screen.findByRole('region', { name: 'Production' });
+  await user.click(await within(production).findByRole('button', { name: 'Ask to publish 1.1.0' }));
+  const dialog = screen.getByRole('alertdialog');
+  await user.type(within(dialog).getByLabelText('Takes effect on (optional)'), '2027-01-01T00:00');
+  await user.click(screen.getByRole('button', { name: 'Ask for approval' }));
+
+  const [, , justification, schedule] = requestMock.mock.calls[0];
+  expect(justification).toBeUndefined();
+  // The instant is sent in UTC; the zone travels with it for whoever reads the document.
+  expect(schedule.effectiveAt).toBe(new Date('2027-01-01T00:00').toISOString());
+  expect(schedule.timeZone).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone);
 });
 
 it('shows the request waiting for approval instead of asking again', async () => {

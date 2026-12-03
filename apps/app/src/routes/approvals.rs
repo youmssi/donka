@@ -14,8 +14,8 @@ use chrono::{DateTime, Utc};
 use donka_engine::contract;
 use donka_project::Role;
 use donka_release::{
-    Approval, ApprovalStatus, Approver, Change, DecisionChange, MAX_JUSTIFICATION_CHARS,
-    MAX_REASON_CHARS,
+    Approval, ApprovalStatus, Approver, Change, DecisionChange, Schedule, MAX_JUSTIFICATION_CHARS,
+    MAX_REASON_CHARS, MAX_ZONE_CHARS,
 };
 use donka_shared::page::PageRequest;
 use serde::{Deserialize, Serialize};
@@ -69,6 +69,10 @@ pub struct ApprovalResponse {
     pub reason: Option<String>,
     /// The production deployment the approval queued.
     pub deployment_id: Option<Uuid>,
+    /// When the release takes effect, when the request named a date (DNK-78).
+    pub effective_at: Option<DateTime<Utc>>,
+    /// The zone that date was written in, for a reader; the instant decides.
+    pub time_zone: Option<String>,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -185,6 +189,19 @@ pub struct RequestApprovalRequest {
     /// Required when this release reads fields marked protected.
     #[schema(schema_with = justification_schema)]
     pub justification: Option<String>,
+    /// When the release should take effect, for a policy published with an effective date
+    /// (DNK-78). Absent deploys as soon as it is approved. Must be in the future.
+    pub effective_at: Option<DateTime<Utc>>,
+    /// The zone the date was written in, kept for a reader (`Africa/Douala`).
+    #[schema(schema_with = time_zone_schema)]
+    pub time_zone: Option<String>,
+}
+
+fn time_zone_schema() -> impl Into<RefOr<Schema>> {
+    ObjectBuilder::new()
+        .schema_type(Type::String)
+        .min_length(Some(1))
+        .max_length(Some(MAX_ZONE_CHARS))
 }
 
 fn justification_schema() -> impl Into<RefOr<Schema>> {
@@ -287,6 +304,10 @@ pub async fn request(
             &access,
             req.release_id,
             req.justification.as_deref(),
+            req.effective_at.map(|effective_at| Schedule {
+                effective_at,
+                zone: req.time_zone.as_deref(),
+            }),
             owners,
         )
         .await?;
@@ -428,6 +449,8 @@ fn approval(emails: &HashMap<Uuid, String>, a: Approval) -> ApprovalResponse {
         decided_at: a.decided_at,
         reason: a.reason,
         deployment_id: a.deployment_id,
+        effective_at: a.effective_at,
+        time_zone: a.effective_zone,
     }
 }
 

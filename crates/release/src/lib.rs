@@ -34,8 +34,8 @@ mod emails;
 pub mod sync;
 
 pub use approval::{
-    Approval, ApprovalReview, ApprovalStatus, Approver, Change, DecisionChange, Language,
-    Schedule, MAX_JUSTIFICATION_CHARS, MAX_REASON_CHARS, MAX_ZONE_CHARS,
+    Approval, ApprovalReview, ApprovalStatus, Approver, Change, DecisionChange, Language, Schedule,
+    MAX_JUSTIFICATION_CHARS, MAX_REASON_CHARS, MAX_ZONE_CHARS,
 };
 pub use sync::{
     ArtifactPath, CiAccess, CiToken, IssuedCiToken, Resolved, SyncOutcome, SyncProject,

@@ -603,7 +603,10 @@ impl Releases {
     /// Runtime reads to drop what it was holding. When nothing is in force yet — a first
     /// production release that was scheduled — there is nothing to put back, so the artifact
     /// is withdrawn and the environment serves nothing, as it did before the schedule.
-    pub async fn cancel_schedule(&self, access: &Access) -> Result<Option<Deployment>, ReleaseError> {
+    pub async fn cancel_schedule(
+        &self,
+        access: &Access,
+    ) -> Result<Option<Deployment>, ReleaseError> {
         let project = self.projects.get(access).await?;
         let now = self.clock.now();
         let mut tx = self.pool.begin().await?;
@@ -637,7 +640,10 @@ impl Releases {
                     now,
                 )
                 .await?;
-                Some(load_deployment(&mut tx, access.project_id(), Environment::Production, id).await?)
+                Some(
+                    load_deployment(&mut tx, access.project_id(), Environment::Production, id)
+                        .await?,
+                )
             }
             None => {
                 // Nothing to put back: supersede what is waiting so the publisher withdraws it.
@@ -653,13 +659,17 @@ impl Releases {
         };
         donka_audit::record(
             &mut tx,
-            Event::new(now, Some(access.user_id()), Action::ReleaseScheduleCancelled)
-                .in_project(access.project_id())
-                .with_details(json!({
-                    "version": version.to_string(),
-                    "environment": "production",
-                    "effectiveAt": effective_at,
-                })),
+            Event::new(
+                now,
+                Some(access.user_id()),
+                Action::ReleaseScheduleCancelled,
+            )
+            .in_project(access.project_id())
+            .with_details(json!({
+                "version": version.to_string(),
+                "environment": "production",
+                "effectiveAt": effective_at,
+            })),
         )
         .await?;
         tx.commit().await?;
@@ -746,8 +756,7 @@ impl Releases {
         if !approved {
             return Err(ReleaseError::NeverApproved);
         }
-        let live =
-            live_release(&mut tx, access.project_id(), Environment::Production, now).await?;
+        let live = live_release(&mut tx, access.project_id(), Environment::Production, now).await?;
         if live == Some(release_id) {
             return Err(ReleaseError::AlreadyLive);
         }

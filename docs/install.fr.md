@@ -381,6 +381,35 @@ risque. Les refus passés n'ont pas d'historique de remboursement ; l'instantan�
 et la répartition, et signale que les personnes concernées ne sont plus celles sur lesquelles les
 règles ont été calibrées.
 
+### Les politiques qui prennent effet à une date (DNK-78)
+
+Une banque publie une politique de crédit effective à un instant donné : les règles changent à
+minuit le premier du mois, pas quand quelqu'un déploie. La demande de production accepte une
+**date d'effet** facultative, et le second propriétaire approuve la version et sa date ensemble —
+la date fait partie de ce qui est approuvé.
+
+Studio publie l'artefact dès l'approbation, avec l'instant. Le Runtime le charge, continue de
+servir ce qu'il détient déjà, et bascule au premier rafraîchissement après l'instant. **La
+bascule n'a besoin de rien venant de Studio** : une panne ici, ou un stockage d'objets
+injoignable, ne peut pas retarder la prise d'effet. Cela suppose aussi un Runtime au moins à la
+version qui comprend la date ; un plus ancien applique la politique dès sa publication.
+
+L'environnement affiche la version en attente, avec son instant et le fuseau dans lequel la date
+a été écrite, et indique que c'est le Runtime qui bascule — donc si une politique ne prend pas
+effet, regardez le Runtime et son horloge, pas Studio.
+
+Une date déjà passée est refusée : la publier prendrait effet immédiatement, ce qui est un
+déploiement et non une programmation. Jusqu'à l'instant, c'est la version précédente qui décide,
+et un retour arrière ou une nouvelle demande se compare à celle-là.
+
+Un propriétaire peut **annuler** une programmation depuis l'environnement. L'annulation publie à
+nouveau la version en service sans date, ce que le Runtime lit pour abandonner celle qu'il
+détenait ; quand rien n'est encore en service, l'artefact en attente est retiré.
+
+La programmation, l'annulation et le passage de l'instant sont journalisés
+(`release.scheduled`, `release.schedule_cancelled`, `release.schedule_applied`). Le dernier n'a
+pas d'auteur : c'est l'horloge qui a agi, pas une personne.
+
 ### Les règles comme document (DNK-79)
 
 Tout membre d'un projet peut exporter une version en **document de politique** : un PDF des

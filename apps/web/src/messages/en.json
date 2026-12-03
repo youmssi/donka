@@ -755,6 +755,13 @@
     "firstRelease": "A project’s first release is 1.0.0."
   },
   "environments": {
+    "effectiveAt": "Takes effect on (optional)",
+    "effectiveAtHint": "Leave empty to go live as soon as it is approved. Times are in {zone}.",
+    "scheduledTitle": "Release {version} is waiting for its date",
+    "scheduledFor": "It takes effect on {when} ({zone}).",
+    "scheduledRuntime": "Studio has published it already; the Runtime switches at that moment, so an outage here cannot delay it.",
+    "cancelSchedule": "Cancel the schedule",
+    "scheduleCancelled": "Release {version} is no longer scheduled.",
     "title": "Environments",
     "errorTitle": "Environments could not be loaded",
     "staging": "Staging",

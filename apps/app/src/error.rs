@@ -97,6 +97,9 @@ pub enum ApiError {
     AnalysisOutcomeUnconfigured,
     #[error("release not live on staging")]
     NotOnStaging,
+    /// Nothing is waiting for an effective date in this environment (DNK-78).
+    #[error("no scheduled release")]
+    NoSchedule,
     #[error("no owner can approve")]
     NoApprover,
     #[error("protected fields need a production justification")]
@@ -284,6 +287,14 @@ impl From<ReleaseError> for ApiError {
             ReleaseError::NotRetryable => Self::NotRetryable,
             ReleaseError::ApprovalNotFound => Self::ApprovalNotFound,
             ReleaseError::NotOnStaging => Self::NotOnStaging,
+            ReleaseError::EffectiveDatePast => {
+                Self::InvalidRequest("the effective date must be in the future".into())
+            }
+            ReleaseError::InvalidTimeZone => Self::InvalidField {
+                field: "timeZone",
+                message: "the time zone is not a zone name".to_owned(),
+            },
+            ReleaseError::NoSchedule => Self::NoSchedule,
             ReleaseError::NoApprover => Self::NoApprover,
             ReleaseError::ProtectedFieldJustificationRequired(fields) => {
                 Self::ProtectedFieldsNeedJustification(fields)
@@ -672,6 +683,13 @@ impl IntoResponse for ApiError {
                 "ANALYSIS_OUTCOME_UNCONFIGURED",
                 "Choose an outcome field in the decision-log settings before running an analysis."
                     .to_owned(),
+                None,
+                None,
+            ),
+            Self::NoSchedule => (
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "NO_SCHEDULE",
+                "This environment has no release waiting for a date.".to_owned(),
                 None,
                 None,
             ),
