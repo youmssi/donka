@@ -60,16 +60,8 @@ jobs:
             '.assets[] | select(.name == $name) | .browser_download_url')
           curl --fail --location --silent --show-error "$asset_url" \
             --output "$RUNNER_TEMP/runtime-candidate/candidate-$RUNTIME_VERSION.json"
-          digest=$(node --input-type=module -e '
-            import { readFile } from "node:fs/promises";
-            const manifest = JSON.parse(await readFile(process.argv[1], "utf8"));
-            if (manifest.repository !== "youmssi/donka-runtime" || manifest.version !== process.env.RUNTIME_VERSION ||
-                manifest.releaseTag !== process.env.RUNTIME_RELEASE_TAG || !/^sha256:[a-f0-9]{64}$/.test(manifest.image?.digest) ||
-                manifest.image.ref !== `${process.env.RUNTIME_IMAGE}@${manifest.image.digest}`) {
-              throw new Error("Runtime candidate manifest does not match the requested immutable release.");
-            }
-            process.stdout.write(manifest.image.digest);
-          ' "$RUNNER_TEMP/runtime-candidate/candidate-$RUNTIME_VERSION.json")
+          candidate="$RUNNER_TEMP/runtime-candidate/candidate-$RUNTIME_VERSION.json"
+          digest=$(node scripts/runtime-candidate.mjs "$candidate")
           echo "version=$RUNTIME_VERSION" >> "$GITHUB_OUTPUT"
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
       - uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3
@@ -95,24 +87,8 @@ jobs:
           IMAGE: ghcr.io/youmssi/donka-studio
           ACTOR: ${{ github.actor }}
         run: |
-          if git ls-remote --exit-code --tags origin "refs/tags/$RELEASE_TAG" >/dev/null 2>&1; then
-            echo "::error::Candidate release tag already exists; choose a new -rc.N version."
-            exit 1
-          else
-            result=$?
-            [ "$result" -eq 2 ] || exit "$result"
-          fi
           printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
-          if docker manifest inspect "$IMAGE:$IMAGE_TAG" >/dev/null 2>"$RUNNER_TEMP/candidate-manifest-error"; then
-            echo "::error::Candidate image tag already exists; choose a new -rc.N version."
-            exit 1
-          elif grep -Eqi 'manifest unknown|no such manifest' "$RUNNER_TEMP/candidate-manifest-error"; then
-            echo "Candidate image tag is not present."
-          else
-            cat "$RUNNER_TEMP/candidate-manifest-error"
-            echo "::error::Could not confirm that the candidate image tag is unused."
-            exit 1
-          fi
+          node scripts/reject-reused-candidate.mjs
       - name: Create the Studio candidate draft release
         env:
           GH_TOKEN: ${{ github.token }}
