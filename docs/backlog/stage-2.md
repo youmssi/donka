@@ -211,10 +211,10 @@ Confirmed 2026-10-25 as a Phase 2 candidate: a batch endpoint on the Runtime eva
 inputs against one release, each logged as an ordinary record with a shared batch reference.
 
 #### Acceptance criteria
-- [ ] One request evaluates up to a configured number of inputs and returns each result or error in order
-- [ ] Each evaluation is recorded in the decision log with its own reference and the batch's
-- [ ] Contract validation, connectors, rate limits and tokens apply per evaluation as for single calls
-- [ ] Studio's decision log filters by batch; tests cover limits, partial failures and isolation
+- [x] One request evaluates up to a configured number of inputs and returns each result or error in order
+- [x] Each evaluation is recorded in the decision log with its own reference and the batch's
+- [x] Contract validation, connectors, rate limits and tokens apply per evaluation as for single calls
+- [x] Studio's decision log filters by batch; tests cover limits, partial failures and isolation
 
 ---
 
