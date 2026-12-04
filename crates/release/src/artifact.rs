@@ -38,6 +38,9 @@ pub struct DeploymentInput<'a> {
     pub deployed_at: String,
     /// `(token id, sha256 hex)` of the environment's live tokens.
     pub token_hashes: Vec<(String, String)>,
+    /// When this release takes effect, when it was approved with a date (DNK-78). The
+    /// Runtime holds the artifact without serving it until then.
+    pub effective_at: Option<String>,
 }
 
 /// The object an artifact is written to in the bucket: `staging/credit-pme`.
@@ -57,6 +60,9 @@ pub fn config(input: &ArtifactInput<'_>) -> Value {
         "accessTokenHashes": [],
     });
     if let Some(deployment) = &input.deployment {
+        if let Some(effective_at) = &deployment.effective_at {
+            config["release"]["effectiveAt"] = json!(effective_at);
+        }
         config["environment"] = json!({
             // Environments are a fixed pair per project; this id is stable for both.
             "id": format!("{}/{}", input.project_id, deployment.environment),

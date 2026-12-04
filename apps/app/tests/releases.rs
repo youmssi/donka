@@ -3,6 +3,7 @@
 mod support;
 
 use axum::http::StatusCode;
+use chrono::{DateTime, Duration, Utc};
 use donka_db::PgPool;
 use serde_json::{json, Value};
 use support::*;
@@ -1596,4 +1597,359 @@ async fn table_findings_warn_on_save_and_show_in_the_review_with_their_acknowled
     );
     let unchanged = changes.iter().find(|c| c["key"] == "person-score").unwrap();
     assert_eq!(unchanged["findings"], json!([]));
+}
+
+// ----- The release as a document for auditors (DNK-79) ----------------------
+
+const VERA: &str = "vera@bank.example";
+const OTTO: &str = "otto@bank.example";
+
+#[sqlx::test(migrator = "donka_db::MIGRATOR")]
+async fn a_release_exports_as_a_policy_document_every_member_may_read(db: PgPool) {
+    let app = with_database(db);
+    let (admin, grace, alan, p, rid) = staged(&app).await;
+    // Live in production, so the document says where these rules are in force.
+    let asked = approval(&app, &grace, &p, &rid).await;
+    assert_eq!(asked.status, StatusCode::CREATED, "{}", asked.body);
+    let request_id = asked.body["id"].as_str().unwrap().to_owned();
+    assert_eq!(
+        decide(&app, &alan, &p, &request_id, "approve", None)
+            .await
+            .status,
+        StatusCode::OK
+    );
+    app.releases.publish_due().await.unwrap();
+
+    let path = format!("/projects/{p}/releases/{rid}/document");
+    let document = call(&app, "GET", &path, None, &admin).await;
+    assert_eq!(document.status, StatusCode::OK, "{}", document.body);
+    let english = document.body.as_str().unwrap().to_owned();
+    assert!(english.starts_with("%PDF"), "a PDF, not a page");
+
+    // The reader asks for the other language and gets a different document.
+    let french = call(&app, "GET", &format!("{path}?language=fr"), None, &admin).await;
+    assert_eq!(french.status, StatusCode::OK, "{}", french.body);
+    let french = french.body.as_str().unwrap().to_owned();
+    assert!(french.starts_with("%PDF"));
+    assert_ne!(english, french, "the two languages are not the same bytes");
+
+    // The policy is the rules, not anyone's data: a viewer of the project may read it.
+    let vera = signed_in_user(&app, VERA, false).await;
+    add(&app, &admin, &p, VERA, "viewer").await;
+    let theirs = call(&app, "GET", &path, None, &vera).await;
+    assert_eq!(theirs.status, StatusCode::OK, "{}", theirs.body);
+    assert!(theirs.body.as_str().unwrap().starts_with("%PDF"));
+
+    // Someone outside the project sees no project at all, not a forbidden one.
+    let otto = signed_in_user(&app, OTTO, false).await;
+    assert_error(
+        &call(&app, "GET", &path, None, &otto).await,
+        StatusCode::NOT_FOUND,
+        "PROJECT_NOT_FOUND",
+    );
+    // A release of another project is not found either.
+    assert_error(
+        &call(
+            &app,
+            "GET",
+            &format!("/projects/{p}/releases/{}/document", uuid::Uuid::new_v4()),
+            None,
+            &admin,
+        )
+        .await,
+        StatusCode::NOT_FOUND,
+        "RELEASE_NOT_FOUND",
+    );
+
+    // Every export is recorded, with the release and where it was live.
+    let audited = call(
+        &app,
+        "GET",
+        &format!("/projects/{p}/audit?action=release.document_exported"),
+        None,
+        &admin,
+    )
+    .await;
+    assert_eq!(audited.status, StatusCode::OK, "{}", audited.body);
+    assert_eq!(audited.body["total"], 3, "{}", audited.body);
+    let latest = &audited.body["items"][0]["details"];
+    assert_eq!(latest["releaseId"], json!(rid), "{latest}");
+    // Approving for production does not take the release off staging, and the document says
+    // every environment it is in rather than only the last one it reached.
+    assert_eq!(
+        latest["liveIn"],
+        json!(["staging", "production"]),
+        "{latest}"
+    );
+    let release = call(
+        &app,
+        "GET",
+        &format!("/projects/{p}/releases/{rid}"),
+        None,
+        &admin,
+    )
+    .await;
+    assert_eq!(latest["version"], release.body["version"], "{latest}");
+}
+
+// ----- Policies that take effect on a date (DNK-78) ------------------------
+
+fn now(app: &TestApp) -> DateTime<Utc> {
+    use donka_shared::clock::Clock;
+    app.clock.now()
+}
+
+/// The production artifact as the Runtime reads it.
+fn production_config(app: &TestApp) -> Value {
+    read_zip(app.store.get("production/credit-pme").unwrap())[".config/project.json"].clone()
+}
+
+async fn schedule(app: &TestApp, session: &str, p: &str, release: &str, body: Value) -> Reply {
+    call(
+        app,
+        "POST",
+        &format!("/projects/{p}/approvals"),
+        Some({
+            let mut data = json!({ "releaseId": release });
+            for (key, value) in body.as_object().unwrap() {
+                data[key] = value.clone();
+            }
+            data
+        }),
+        session,
+    )
+    .await
+}
+
+#[sqlx::test(migrator = "donka_db::MIGRATOR")]
+async fn a_release_approved_with_a_date_is_published_to_take_effect_then(db: PgPool) {
+    let app = with_database(db);
+    let (admin, grace, alan, p, rid) = staged(&app).await;
+    let at = now(&app);
+    let effective_at = at + Duration::days(30);
+    // The artifact carries the instant as RFC 3339, like the deployment stamp beside it.
+    let stamped = effective_at.to_rfc3339();
+
+    // A date already past would take effect at once, which is a deployment, not a schedule.
+    assert_error(
+        &schedule(
+            &app,
+            &grace,
+            &p,
+            &rid,
+            json!({ "effectiveAt": at - Duration::hours(1) }),
+        )
+        .await,
+        StatusCode::BAD_REQUEST,
+        "INVALID_REQUEST",
+    );
+    // A zone is a name, not an empty string.
+    assert_error(
+        &schedule(
+            &app,
+            &grace,
+            &p,
+            &rid,
+            json!({ "effectiveAt": effective_at, "timeZone": "   " }),
+        )
+        .await,
+        StatusCode::BAD_REQUEST,
+        "INVALID_REQUEST",
+    );
+
+    let asked = schedule(
+        &app,
+        &grace,
+        &p,
+        &rid,
+        json!({ "effectiveAt": effective_at, "timeZone": "Africa/Douala" }),
+    )
+    .await;
+    assert_eq!(asked.status, StatusCode::CREATED, "{}", asked.body);
+    // The second owner approves the release and its date together.
+    assert_eq!(asked.body["effectiveAt"], json!(effective_at));
+    assert_eq!(asked.body["timeZone"], "Africa/Douala");
+    let request_id = asked.body["id"].as_str().unwrap().to_owned();
+    assert_eq!(
+        decide(&app, &alan, &p, &request_id, "approve", None)
+            .await
+            .status,
+        StatusCode::OK
+    );
+    app.releases.publish_due().await.unwrap();
+
+    // The artifact goes out now, carrying the date: the Runtime holds it and switches at the
+    // instant, so a Studio outage cannot delay the policy.
+    let config = production_config(&app);
+    assert_eq!(config["release"]["effectiveAt"], json!(stamped));
+
+    // The environment says what is waiting, and for when.
+    let environments = call(
+        &app,
+        "GET",
+        &format!("/projects/{p}/environments"),
+        None,
+        &admin,
+    )
+    .await;
+    let production = environments.body["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["environment"] == "production")
+        .unwrap()
+        .clone();
+    assert_eq!(production["live"]["effectiveAt"], json!(effective_at));
+    assert_eq!(production["live"]["timeZone"], "Africa/Douala");
+    assert!(
+        production["live"]["appliedAt"].is_null(),
+        "it has not come into force yet: {production}"
+    );
+
+    // Issuing a Runtime token republishes the environment. The date must come with it, or the
+    // policy would come into force the moment a token changed.
+    let issued = call(
+        &app,
+        "POST",
+        &format!("/projects/{p}/environments/production/tokens"),
+        Some(json!({ "name": "runtime-1" })),
+        &admin,
+    )
+    .await;
+    assert_eq!(issued.status, StatusCode::CREATED, "{}", issued.body);
+    app.releases.publish_due().await.unwrap();
+    assert_eq!(
+        production_config(&app)["release"]["effectiveAt"],
+        json!(stamped),
+        "a token change must not bring a future policy into force"
+    );
+
+    // Scheduling is audited with the release, the instant and the zone.
+    let scheduled = call(
+        &app,
+        "GET",
+        &format!("/projects/{p}/audit?action=release.scheduled"),
+        None,
+        &admin,
+    )
+    .await;
+    assert_eq!(scheduled.body["total"], 1, "{}", scheduled.body);
+    assert_eq!(
+        scheduled.body["items"][0]["details"]["effectiveAt"],
+        json!(effective_at)
+    );
+    assert_eq!(
+        scheduled.body["items"][0]["details"]["timeZone"],
+        "Africa/Douala"
+    );
+
+    // The instant passes. Studio switches nothing — the Runtime does — but it records that
+    // the policy is now in force, with no actor, because the clock acted.
+    app.clock.advance(Duration::days(31));
+    assert_eq!(app.releases.apply_due_schedules().await.unwrap(), 1);
+    assert_eq!(
+        app.releases.apply_due_schedules().await.unwrap(),
+        0,
+        "it is recorded once, not on every pass"
+    );
+    let admin = session_from(&sign_in(&app, ADMIN_EMAIL, ADMIN_PASSWORD).await);
+    let applied = call(
+        &app,
+        "GET",
+        &format!("/projects/{p}/audit?action=release.schedule_applied"),
+        None,
+        &admin,
+    )
+    .await;
+    assert_eq!(applied.body["total"], 1, "{}", applied.body);
+    assert!(
+        applied.body["items"][0]["actor"].is_null(),
+        "no person applied it: {}",
+        applied.body
+    );
+}
+
+#[sqlx::test(migrator = "donka_db::MIGRATOR")]
+async fn cancelling_a_schedule_puts_back_what_is_in_force(db: PgPool) {
+    let app = with_database(db);
+    let (admin, grace, alan, p, first) = staged(&app).await;
+    // A release in force, with no date.
+    to_production(&app, &grace, &alan, &p, &first).await;
+    let live_version = production_config(&app)["release"]["version"].clone();
+
+    // A second release, approved to take effect in a month.
+    let second = release(&app, &grace, &p, "minor", "Q1 limits").await;
+    let second = second.body["id"].as_str().unwrap().to_owned();
+    assert_eq!(
+        deploy(&app, &grace, &p, "staging", &second).await.status,
+        StatusCode::ACCEPTED
+    );
+    app.releases.publish_due().await.unwrap();
+    let effective_at = now(&app) + Duration::days(30);
+    let stamped = effective_at.to_rfc3339();
+    let asked = schedule(
+        &app,
+        &grace,
+        &p,
+        &second,
+        json!({ "effectiveAt": effective_at }),
+    )
+    .await;
+    assert_eq!(asked.status, StatusCode::CREATED, "{}", asked.body);
+    let request_id = asked.body["id"].as_str().unwrap().to_owned();
+    assert_eq!(
+        decide(&app, &alan, &p, &request_id, "approve", None)
+            .await
+            .status,
+        StatusCode::OK
+    );
+    app.releases.publish_due().await.unwrap();
+    assert_eq!(
+        production_config(&app)["release"]["effectiveAt"],
+        json!(stamped)
+    );
+
+    // Cancelling publishes what is in force again, with no date: that is what the Runtime
+    // reads to drop the release it was holding.
+    let path = format!("/projects/{p}/environments/production/schedule/cancel");
+    let cancelled = call(&app, "POST", &path, None, &admin).await;
+    assert_eq!(cancelled.status, StatusCode::OK, "{}", cancelled.body);
+    app.releases.publish_due().await.unwrap();
+    let config = production_config(&app);
+    assert_eq!(config["release"]["version"], live_version);
+    assert!(
+        config["release"]["effectiveAt"].is_null(),
+        "the artifact in force carries no date: {config}"
+    );
+
+    // Cancelling is audited, and there is nothing left to cancel.
+    let audited = call(
+        &app,
+        "GET",
+        &format!("/projects/{p}/audit?action=release.schedule_cancelled"),
+        None,
+        &admin,
+    )
+    .await;
+    assert_eq!(audited.body["total"], 1, "{}", audited.body);
+    assert_error(
+        &call(&app, "POST", &path, None, &admin).await,
+        StatusCode::UNPROCESSABLE_ENTITY,
+        "NO_SCHEDULE",
+    );
+
+    // The instant passes with nothing waiting: nothing is recorded as applied.
+    app.clock.advance(Duration::days(31));
+    assert_eq!(app.releases.apply_due_schedules().await.unwrap(), 0);
+    // A month of clock is more than a session lasts.
+    let admin = session_from(&sign_in(&app, ADMIN_EMAIL, ADMIN_PASSWORD).await);
+
+    // An editor cannot cancel: the schedule is part of what owners approved.
+    let vera = signed_in_user(&app, VERA, false).await;
+    add(&app, &admin, &p, VERA, "editor").await;
+    assert_error(
+        &call(&app, "POST", &path, None, &vera).await,
+        StatusCode::FORBIDDEN,
+        "FORBIDDEN",
+    );
 }

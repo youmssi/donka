@@ -26,8 +26,8 @@ Status: **Done** · **P1**, **P2**, **P3** (phase) · **Later** (candidate, not 
 | Impact of a change on past decisions (swap-in/out) | P2 | DNK-56, DNK-58 |
 | Branches, several approvers, webhooks, Git sync | P2 | Delivery plan, Phase 2 |
 | Document-assisted authoring and chat edits accepted as a diff | P2 | Delivery plan, Phase 2 |
-| Policies effective from a date | P2 | DNK-78 |
-| Rules document for auditors (PDF) | P2 | DNK-79 |
+| Policies effective from a date | Done | DNK-78 |
+| Rules document for auditors (PDF) | Done | DNK-79 |
 | Batch evaluation of a portfolio | P2 | DNK-70 |
 | Decision-path coverage, policy-document editor, global roles | P3 | Delivery plan, Phase 3 |
 | Process orchestration (BPMN), case management, manual review queue | Customer / P3 | The lender's loan system; Case Tracker in Phase 3 |
@@ -43,7 +43,7 @@ Status: **Done** · **P1**, **P2**, **P3** (phase) · **Later** (candidate, not 
 | Every decision logged, encrypted, searchable, replayable | Done | DNK-18, DNK-40 |
 | Plain-language explanation, customer-chosen model | Done | DNK-19 |
 | Statistical scorecards (binning, WoE, scaling) proven equal in Studio | P2 | DNK-61 (`donka-scorecard`) |
-| Decision mix and population stability (SSI/CSI) | P2 | DNK-57 |
+| Decision mix and population stability (SSI/CSI) | Done | DNK-57 |
 | Protected characteristics kept out of decisions | P2 | DNK-71 |
 | Repayment performance: default rate by band, Gini/KS in production | Later | Needs labelled outcomes from the core banking system |
 | Shadow evaluation, then champion/challenger | Later | Needs repayment performance first |

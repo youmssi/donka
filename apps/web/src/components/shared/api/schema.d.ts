@@ -1203,6 +1203,28 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/projects/{project_id}/environments/production/schedule/cancel': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Cancels a production release waiting for its effective date (owners).
+     * @description The release in force now is published again with no date, which is what the Runtime reads
+     *     to drop what it is holding. When nothing is in force yet, the waiting artifact is withdrawn
+     *     and the environment serves nothing, as it did before the schedule.
+     */
+    post: operations['cancel_schedule'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/projects/{project_id}/environments/{environment}/deployments': {
     parameters: {
       query?: never;
@@ -1450,6 +1472,27 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/projects/{project_id}/releases/{release_id}/document': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * The release as a document: its decisions, their rules and contracts, the versions they
+     *     froze, the approvals that released it and the tests that ran on it, as a PDF in English or
+     *     French (any member). Audited once (`release.document_exported`).
+     */
+    get: operations['document'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/projects/{project_id}/restore': {
     parameters: {
       query?: never;
@@ -1536,6 +1579,27 @@ export interface paths {
      *     reason and without a new approval (owners).
      */
     post: operations['rollback'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/projects/{project_id}/stability': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The snapshots taken for one decision, newest first. */
+    get: operations['snapshots'];
+    put?: never;
+    /**
+     * Takes a population stability snapshot: the decision mix by week, and the shift of the chosen
+     *     output and each input between a reference period and a recent one.
+     */
+    post: operations['take_snapshot'];
     delete?: never;
     options?: never;
     head?: never;
@@ -1840,6 +1904,7 @@ export interface components {
       | 'approval.rejected'
       | 'approval.withdrawn'
       | 'decision_record.viewed'
+      | 'decision_records.aggregated'
       | 'decision_record.replayed'
       | 'decision_log.purged'
       | 'decision_log.resealed'
@@ -1861,7 +1926,12 @@ export interface components {
       | 'installation.organisation_renamed'
       | 'installation.modules_changed'
       | 'analysis.run_started'
-      | 'analysis.run_completed';
+      | 'stability.snapshot_taken'
+      | 'analysis.run_completed'
+      | 'release.document_exported'
+      | 'release.scheduled'
+      | 'release.schedule_cancelled'
+      | 'release.schedule_applied';
     AddMemberRequest: {
       /** @description Email of an existing Studio account. */
       email: string;
@@ -1888,6 +1958,11 @@ export interface components {
        * @description The production deployment the approval queued.
        */
       deploymentId?: string | null;
+      /**
+       * Format: date-time
+       * @description When the release takes effect, when the request named a date (DNK-78).
+       */
+      effectiveAt?: string | null;
       /** Format: uuid */
       id: string;
       /** @description Why the requester says protected fields are needed by this release. */
@@ -1905,6 +1980,8 @@ export interface components {
       /** @description Who asked for production: they cannot approve it either. */
       requestedBy: components['schemas']['PersonRef'];
       status: components['schemas']['ApprovalStatusResponse'];
+      /** @description The zone that date was written in, for a reader; the instant decides. */
+      timeZone?: string | null;
     };
     /** @description What an approver reviews: the request, production now, what changes and the tests. */
     ApprovalReviewResponse: components['schemas']['ApprovalResponse'] & {
@@ -1937,6 +2014,11 @@ export interface components {
        */
       total: number;
     };
+    /**
+     * @description What a shift index says about one measure.
+     * @enum {string}
+     */
+    Band: 'stable' | 'moved' | 'shifted';
     /**
      * @description Which part of the version the release raises.
      * @enum {string}
@@ -2183,10 +2265,21 @@ export interface components {
     DeploymentReasonResponse: 'deploy' | 'tokens' | 'rollback';
     DeploymentResponse: {
       /**
+       * Format: date-time
+       * @description When Studio recorded the instant had passed. Absent while it is still waiting.
+       */
+      appliedAt?: string | null;
+      /**
        * Format: int32
        * @description Writes tried so far.
        */
       attempts: number;
+      /**
+       * Format: date-time
+       * @description When this release takes effect, for one approved with a date (DNK-78). Published
+       *     immediately; the Runtime holds it and switches at the instant.
+       */
+      effectiveAt?: string | null;
       environment: components['schemas']['EnvironmentName'];
       /** Format: uuid */
       id: string;
@@ -2209,6 +2302,8 @@ export interface components {
       /** @description Why production was rolled back, for a rollback. */
       rollbackReason?: string | null;
       status: components['schemas']['DeploymentStatusResponse'];
+      /** @description The zone the date was written in, for a reader; the instant decides. */
+      timeZone?: string | null;
     };
     /** @enum {string} */
     DeploymentStatusResponse: 'pending' | 'retrying' | 'failed' | 'published' | 'superseded';
@@ -2459,6 +2554,17 @@ export interface components {
       actual?: unknown;
       expected?: unknown;
       path: string;
+    };
+    /** @description One week of the decision mix: how the outcomes divided that week. */
+    MixWeek: {
+      /** Format: int64 */
+      records: number;
+      /** @description Share per outcome, summing to one when the week holds any record. */
+      shares: {
+        [key: string]: number;
+      };
+      /** @description The Monday of the week, as `YYYY-MM-DD`. */
+      week: string;
     };
     NewContestRequest: {
       /** @description Why the person contests the decision: 1 to 2000 characters. */
@@ -2739,6 +2845,12 @@ export interface components {
       language: components['schemas']['ExplainLanguage'];
     };
     RequestApprovalRequest: {
+      /**
+       * Format: date-time
+       * @description When the release should take effect, for a policy published with an effective date
+       *     (DNK-78). Absent deploys as soon as it is approved. Must be in the future.
+       */
+      effectiveAt?: string | null;
       /** @description Why the production release reads protected fields. */
       justification?: string;
       /**
@@ -2746,6 +2858,7 @@ export interface components {
        * @description The release live on staging.
        */
       releaseId: string;
+      timeZone?: string;
     };
     RestoreRequest: {
       /**
@@ -2909,6 +3022,36 @@ export interface components {
       /** @description Policy requires a second step of this person: it cannot be turned off. */
       required: boolean;
     };
+    /** @description One characteristic's shift between a reference period and a recent one. */
+    Shift: {
+      band?: null | components['schemas']['Band'];
+      /** @description Per-bin detail, suppressed bins already removed. */
+      bins: components['schemas']['ShiftBin'][];
+      /** @description The output field for SSI, or the dotted input path for CSI. */
+      field: string;
+      /**
+       * Format: double
+       * @description `None` when the measure could not be taken; `reason` then says why.
+       */
+      index?: number | null;
+      reason?: null | components['schemas']['Unmeasurable'];
+      /** Format: int64 */
+      recentRecords: number;
+      /** Format: int64 */
+      referenceRecords: number;
+      /** @description Bins dropped because either period held fewer records than the minimum. */
+      suppressedBins: number;
+    };
+    /** @description One bin's share in each period, and its contribution to the index. */
+    ShiftBin: {
+      /** Format: double */
+      contribution: number;
+      label: string;
+      /** Format: double */
+      recentShare: number;
+      /** Format: double */
+      referenceShare: number;
+    };
     SignInRequest: {
       email: string;
       password: string;
@@ -2939,6 +3082,53 @@ export interface components {
       result: Record<string, never>;
       /** @description Per-node trace: inputs, outputs and timing of each node. */
       trace: Record<string, never>;
+    };
+    /** @description A stored snapshot. */
+    Snapshot: {
+      /** Format: date-time */
+      createdAt: string;
+      decisionKey: string;
+      /** Format: uuid */
+      id: string;
+      /** Format: int64 */
+      minimumBin: number;
+      /** @description The decision mix of the recent period, by week. */
+      mix: components['schemas']['MixWeek'][];
+      /** Format: date-time */
+      recentFrom: string;
+      /** Format: date-time */
+      recentUntil: string;
+      /** Format: int64 */
+      recordsRead: number;
+      /** Format: date-time */
+      referenceFrom: string;
+      /** Format: date-time */
+      referenceUntil: string;
+      /** @description One shift per measured characteristic. */
+      shifts: components['schemas']['Shift'][];
+      thresholds: components['schemas']['Thresholds'];
+      /** @description The worst band across `shifts`; `Stable` when nothing could be measured. */
+      worstBand: components['schemas']['Band'];
+    };
+    /** @description Which decision to measure, over which two periods, and what to take the indices on. */
+    SnapshotBody: {
+      decisionKey: string;
+      /** @description Dotted paths of the contract inputs to measure. */
+      inputFields?: string[];
+      outputBins?: number[];
+      /**
+       * @description The numeric output the shift index is taken on, usually the score, and its bin edges.
+       *     Omitted measures the contract inputs alone.
+       */
+      outputField?: string | null;
+      /** Format: date-time */
+      recentFrom: string;
+      /** Format: date-time */
+      recentUntil: string;
+      /** Format: date-time */
+      referenceFrom: string;
+      /** Format: date-time */
+      referenceUntil: string;
     };
     StartAnalysisBody: {
       decisionKey: string;
@@ -3118,6 +3308,16 @@ export interface components {
       /** Format: int64 */
       passed: number;
     };
+    /**
+     * @description The thresholds a snapshot was measured against, recorded with it so a later reader is not
+     *     left guessing which configuration produced a band.
+     */
+    Thresholds: {
+      /** Format: double */
+      shiftedAt: number;
+      /** Format: double */
+      stableBelow: number;
+    };
     TokenListResponse: {
       items: components['schemas']['TokenResponse'][];
     };
@@ -3150,6 +3350,12 @@ export interface components {
       count: number;
       records: string[];
     };
+    /**
+     * @description Why a measure has no index. A period that cannot answer says so instead of showing a number
+     *     that would be read as "stable".
+     * @enum {string}
+     */
+    Unmeasurable: 'tooFewRecords' | 'noComparableValues';
     UpdateProjectRequest: {
       description?: string;
       name: string;
@@ -6503,6 +6709,55 @@ export interface operations {
       };
     };
   };
+  cancel_schedule: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The deployment that puts the live release back, if there was one */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': null | components['schemas']['DeploymentResponse'];
+        };
+      };
+      /** @description Owners only (FORBIDDEN) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description PROJECT_NOT_FOUND */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description Nothing is scheduled (NO_SCHEDULE) */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
   deployments: {
     parameters: {
       query?: {
@@ -7369,6 +7624,45 @@ export interface operations {
       };
     };
   };
+  document: {
+    parameters: {
+      query?: {
+        /**
+         * @description The language to write it in; the reader's own by default. Inlined, so the generated
+         *     reference describes the two languages where the parameter is read rather than
+         *     pointing at a schema a query parameter never registers.
+         */
+        language?: 'en' | 'fr';
+      };
+      header?: never;
+      path: {
+        project_id: string;
+        release_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The document, `policy-<version>.pdf` */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/pdf': unknown;
+        };
+      };
+      /** @description PROJECT_NOT_FOUND or RELEASE_NOT_FOUND */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
   restore: {
     parameters: {
       query?: never;
@@ -7622,6 +7916,100 @@ export interface operations {
       };
       /** @description NEVER_APPROVED or ALREADY_LIVE */
       422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  snapshots: {
+    parameters: {
+      query: {
+        /** @description Only this decision, by key. */
+        decisionKey: string;
+      };
+      header?: never;
+      path: {
+        project_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Snapshot'][];
+        };
+      };
+      /** @description Only project owners may read snapshots */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description Analysis is disabled */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  take_snapshot: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SnapshotBody'];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Snapshot'];
+        };
+      };
+      /** @description Only project owners may take a snapshot */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description A period ends before it starts */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description Analysis is disabled */
+      503: {
         headers: {
           [name: string]: unknown;
         };

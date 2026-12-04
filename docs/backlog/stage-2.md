@@ -116,15 +116,31 @@ Confirmed 2026-10-25:
 - Bins with fewer than a configured number of records are hidden, so a person cannot be
   singled out.
 
-[INTERACTIVE STEP] at story start: whether a breach emails the owners or stays on the screen
-until webhooks exist.
+Confirmed 2026-11-27:
+- A breach emails the project owners through the existing approval email outbox, configurable
+  and **off by default**, so no installation starts sending mail on upgrade. An owner is mailed
+  once when a measure crosses into breach, not on every snapshot, so an expected drift does not
+  become a recurring alert.
+- Snapshots run **on demand**. Webhooks remain a later candidate and will sit alongside the
+  email rather than replace it.
+
+Amended 2026-11-27, during implementation: the **configured schedule is deferred** and is not
+part of this story. A scheduled pass has no user, but `Access` proves a real user's membership
+and is constructed only by the project crate; there is no system actor in Studio. The stability
+pass cannot avoid it the way `purge` and `publish_due` do, because it calls the decision log's
+aggregate read, which is access-scoped by design since it decrypts personal data. The three ways
+round it were to run the pass as a real owner, which puts an action in the audit log that the
+person did not take; to add a background `Access`, which weakens that invariant in the one module
+that decrypts personal data; or to defer. The owner chose to defer. Raise the system actor as its
+own story: webhooks, scheduled reports and DNK-58 will each need it.
 
 #### Acceptance criteria
-- [ ] The decision mix shows each outcome's share per week for a chosen period
-- [ ] SSI on the chosen output and CSI per input use configured bins for numbers and the values for enums; a period with too few records says so instead of showing a value
-- [ ] Small bins are suppressed; personal fields show only aggregated bins
-- [ ] Each snapshot records its periods, bins and thresholds; project isolation matches the decision log; viewing is audited
-- [ ] Strings in English and French; tests cover each criterion above, including the PSI arithmetic against a worked example
+- [x] The decision mix shows each outcome's share per week for a chosen period
+- [x] A measure crossing into breach emails the project owners once while alerts are configured on, and nothing is sent while they are off
+- [x] SSI on the chosen output and CSI per input use configured bins for numbers and the values for enums; a period with too few records says so instead of showing a value
+- [x] Small bins are suppressed; personal fields show only aggregated bins
+- [x] Each snapshot records its periods, bins and thresholds; project isolation matches the decision log; viewing is audited
+- [x] Strings in English and French; tests cover each criterion above, including the PSI arithmetic against a worked example
 
 #### Out of scope
 Default rate, Gini or KS in production (need repayment outcomes); automatic rule changes.
@@ -195,10 +211,10 @@ Confirmed 2026-10-25 as a Phase 2 candidate: a batch endpoint on the Runtime eva
 inputs against one release, each logged as an ordinary record with a shared batch reference.
 
 #### Acceptance criteria
-- [ ] One request evaluates up to a configured number of inputs and returns each result or error in order
-- [ ] Each evaluation is recorded in the decision log with its own reference and the batch's
-- [ ] Contract validation, connectors, rate limits and tokens apply per evaluation as for single calls
-- [ ] Studio's decision log filters by batch; tests cover limits, partial failures and isolation
+- [x] One request evaluates up to a configured number of inputs and returns each result or error in order
+- [x] Each evaluation is recorded in the decision log with its own reference and the batch's
+- [x] Contract validation, connectors, rate limits and tokens apply per evaluation as for single calls
+- [x] Studio's decision log filters by batch; tests cover limits, partial failures and isolation
 
 ---
 
@@ -268,10 +284,32 @@ XLSForm import and export.
 Banks publish credit policies effective from a set date and time. Today someone must deploy
 at that moment.
 
+#### Decisions
+Confirmed 2026-11-28 (Runtime) and 2026-11-30 (Studio):
+- **The switch lands on a refresh tick**, within one `POLL_INTERVAL` of the instant (5 s by
+  default). A timer per project would be tighter, but every instance would hold its own and they
+  drift apart on a cluster; this way each reaches the same conclusion from its own clock.
+- **A Runtime holding only a release not yet in force serves nothing for that project.** A policy
+  the bank said is not yet in force must never decide a real case, and an instance that applied
+  it early is the failure this story exists to prevent.
+- **Cancelling is a deployment**: the release in force is published again with no date, which is
+  what the Runtime reads to drop what it holds. No second field, and no state a Runtime must be
+  taught to ignore.
+- **Production only.** An effective date is about what decides real cases; staging keeps
+  deploying immediately, which is what it is for.
+- **The date is set on the approval request**, so the second owner approves the release and its
+  date together. The effective date is a policy decision, not a deployment detail.
+- **Studio shows it as in force at the instant, by its own clock**, and says on the page that the
+  switch itself is the Runtime's, so an operator knows where to look if one is down.
+- The schedule lives in `.config/project.json` as `release.effectiveAt`. A second object
+  (`<environment>/<project-key>@next`) was rejected: providers discover projects by listing the
+  store, so an older Runtime would serve the future policy as its own project under a guessable
+  key.
+
 #### Acceptance criteria
-- [ ] An approved release can be scheduled for an environment at a date and time with its time zone
-- [ ] The Runtime switches at that time from the artifact it already holds, so a Studio outage does not delay it; the artifact format gains the schedule additively and the Runtime ships first
-- [ ] Scheduled, cancelled and applied changes are audited and visible on the environment
+- [x] An approved release can be scheduled for an environment at a date and time with its time zone
+- [x] The Runtime switches at that time from the artifact it already holds, so a Studio outage does not delay it; the artifact format gains the schedule additively and the Runtime ships first
+- [x] Scheduled, cancelled and applied changes are audited and visible on the environment
 
 ---
 
@@ -283,9 +321,24 @@ at that moment.
 Internal audit and supervisors ask for the policy in force as a document, with who changed and
 approved it. The data exists; the document does not.
 
+#### Decisions
+Confirmed 2026-11-28:
+- **Tables and expressions are rendered; every other node kind is named, never dropped.** A
+  decision table reads as its rows with their inputs, outputs and hit policy, an expression as
+  its text, and the contract as a field list. A switch, function, custom node or connector is
+  listed by name and type with a line saying its content is not rendered, because an audit
+  document that silently omits part of the policy is worse than one that says what it leaves out.
+- **Any project member may export it.** The document describes the rules in force, not personal
+  data, and a viewer can already read the decisions, the version history and the approvals on
+  screen. The export is audited whoever makes it.
+- **Any release exports**, and the document states where it is live now, or that it is not live
+  anywhere. Audit asks about the policy in force on a past date as often as the current one.
+- The layout is the one DNK-75 introduced, moved into `crates/shared` so both documents share a
+  single implementation rather than two that drift.
+
 #### Acceptance criteria
-- [ ] A release exports as a PDF (EN/FR): decisions, tables, expressions and contract in readable form, with version history, approvals and test results
-- [ ] The export is audited and states the release, environment and date it describes
+- [x] A release exports as a PDF (EN/FR): decisions, tables, expressions and contract in readable form, with version history, approvals and test results
+- [x] The export is audited and states the release, environment and date it describes
 
 ---
 

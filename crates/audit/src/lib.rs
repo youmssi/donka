@@ -151,6 +151,10 @@ pub enum Action {
     #[serde(rename = "decision_record.viewed")]
     #[sqlx(rename = "decision_record.viewed")]
     DecisionRecordViewed,
+    /// A stability snapshot read many records as bin counts (DNK-57).
+    #[serde(rename = "decision_records.aggregated")]
+    #[sqlx(rename = "decision_records.aggregated")]
+    DecisionRecordsAggregated,
     #[serde(rename = "decision_record.replayed")]
     #[sqlx(rename = "decision_record.replayed")]
     DecisionRecordReplayed,
@@ -231,10 +235,33 @@ pub enum Action {
     #[serde(rename = "analysis.run_started")]
     #[sqlx(rename = "analysis.run_started")]
     AnalysisRunStarted,
+    /// A population stability snapshot was taken (DNK-57).
+    #[serde(rename = "stability.snapshot_taken")]
+    #[sqlx(rename = "stability.snapshot_taken")]
+    StabilitySnapshotTaken,
     /// A decision analysis ended; details include records read and terminal status.
     #[serde(rename = "analysis.run_completed")]
     #[sqlx(rename = "analysis.run_completed")]
     AnalysisRunCompleted,
+    /// A release was exported as a policy document (DNK-79); details state the release, the
+    /// environments it was live in and the language it was written in.
+    #[serde(rename = "release.document_exported")]
+    #[sqlx(rename = "release.document_exported")]
+    ReleaseDocumentExported,
+    /// A production release was approved to take effect at a set instant (DNK-78); details
+    /// state the release, the instant and the zone it was written in.
+    #[serde(rename = "release.scheduled")]
+    #[sqlx(rename = "release.scheduled")]
+    ReleaseScheduled,
+    /// A schedule was cancelled before its instant; the release live now was published again.
+    #[serde(rename = "release.schedule_cancelled")]
+    #[sqlx(rename = "release.schedule_cancelled")]
+    ReleaseScheduleCancelled,
+    /// A scheduled release reached its instant. No actor: the clock, not a person, and the
+    /// switch itself is the Runtime's, from the artifact it already holds.
+    #[serde(rename = "release.schedule_applied")]
+    #[sqlx(rename = "release.schedule_applied")]
+    ReleaseScheduleApplied,
 }
 
 impl Action {
@@ -280,6 +307,7 @@ impl Action {
             Self::ApprovalRejected => "approval.rejected",
             Self::ApprovalWithdrawn => "approval.withdrawn",
             Self::DecisionRecordViewed => "decision_record.viewed",
+            Self::DecisionRecordsAggregated => "decision_records.aggregated",
             Self::DecisionRecordReplayed => "decision_record.replayed",
             Self::DecisionLogPurged => "decision_log.purged",
             Self::DecisionLogResealed => "decision_log.resealed",
@@ -301,7 +329,12 @@ impl Action {
             Self::InstallationOrganisationRenamed => "installation.organisation_renamed",
             Self::InstallationModulesChanged => "installation.modules_changed",
             Self::AnalysisRunStarted => "analysis.run_started",
+            Self::StabilitySnapshotTaken => "stability.snapshot_taken",
             Self::AnalysisRunCompleted => "analysis.run_completed",
+            Self::ReleaseDocumentExported => "release.document_exported",
+            Self::ReleaseScheduled => "release.scheduled",
+            Self::ReleaseScheduleCancelled => "release.schedule_cancelled",
+            Self::ReleaseScheduleApplied => "release.schedule_applied",
         }
     }
 }

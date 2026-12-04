@@ -325,6 +325,86 @@ pulling the images, `donka-admin init --demo` and `docker compose up` reach a Ru
 recorded in Studio in under five minutes. CI measures it after each published image and fails
 above that.
 
+### Watching the population (DNK-57)
+
+A project owner can take a **stability snapshot**: the decision mix week by week, and how far the
+population has moved between a reference period and a recent one. The shift index is the one risk
+teams publish, called PSI on a score and CSI on an input; it is the same arithmetic either way.
+Below `DONKA_STABILITY_STABLE_BELOW` the population reads as stable, at or above
+`DONKA_STABILITY_SHIFTED_AT` as shifted, with 0.1 and 0.25 the published defaults. A snapshot
+records the thresholds and the bin floor it was measured against, so a reading months later can
+still be interpreted.
+
+Bins holding fewer records than `DONKA_STABILITY_MINIMUM_BIN` are hidden and counted rather than
+shown, so a bin cannot point at one person; five is the usual smallest cell in disclosure control,
+and installations serving a small population should raise it. A bin that emptied entirely is kept,
+because it names nobody and is exactly the shift worth seeing. A period holding too few records
+says so instead of showing a number that would read as stable.
+
+Set `DONKA_STABILITY_ALERTS=true` and a measure crossing into a worse band emails the project's
+owners once, through the same outbox as the approval emails, so SMTP must work. An owner is not
+told again until it worsens further; silence is not recovery. Alerts are off unless set.
+
+Snapshots hold counts, shares and indices — never a decrypted value and never a record
+identifier — so they outlive the records they measured and need no purging when those age out.
+Reading the records is audited once per period, not once per record.
+
+What a snapshot does not say: a shift is not proof of a problem, and this does not measure risk.
+Past declines have no repayment history, so it measures volume and mix, and tells you when the
+people being decided about are no longer the people the rules were tuned on.
+
+### Policies that take effect on a date (DNK-78)
+
+A bank publishes a credit policy effective from a set instant: the rules change at midnight on
+the first of the month, not when someone happens to deploy. Asking for production takes an
+optional **effective date**, and the second owner approves the release and its date together —
+the date is part of what is being approved.
+
+Studio publishes the artifact as soon as it is approved, carrying the instant. The Runtime loads
+it, keeps serving what it already holds, and switches on its first refresh after the instant.
+**The switch needs nothing from Studio**: an outage here, or an unreachable object store, cannot
+delay a policy taking effect. It also means the Runtime must be at least the version that
+understands the date; an older one applies the policy when it is published.
+
+The environment shows a release that is waiting, with its instant and the zone the date was
+written in, and says that the Runtime is what switches — so if a policy does not take effect,
+look at the Runtime and its clock, not at Studio.
+
+A date already past is refused: publishing it would take effect at once, which is a deployment
+rather than a schedule. Until the instant, the release before it is still the one deciding, so
+a rollback or a new request compares against that one.
+
+An owner can **cancel** a schedule from the environment. Cancelling publishes the release in
+force again with no date, which is what the Runtime reads to drop the one it was holding; when
+nothing is in force yet, the waiting artifact is withdrawn instead.
+
+Scheduling, cancelling and the instant passing are all audited (`release.scheduled`,
+`release.schedule_cancelled`, `release.schedule_applied`). The last has no actor: the clock
+acted, not a person.
+
+### The rules as a document (DNK-79)
+
+Any member of a project can export a release as a **policy document**: a PDF of the rules that
+release holds, from the release list. It is written in the language the reader is
+reading Studio in — the interface sends it, since an account's language is not always the one its
+owner is reading today — or in the one asked for with `?language=en` or `?language=fr`; an API
+client that asks for neither gets the account's own. It is saved as `policy-<version>.pdf`.
+
+The document states the release, who made it, when, and which environments it is live in — or
+that it is live nowhere. It then lists the approvals that released it, with who asked, who
+decided, the justification a release reading a protected characteristic must carry (DNK-71) and
+the reason a rejection gives. Each decision follows with the contract a request must carry, its
+rules, its version history up to the version this release froze, and how its scenarios ran.
+
+Decision tables are written out as their rows, in the order they are read, with the hit policy
+stated; expressions are written as their text. **A part of a decision that is not written out is
+named with its kind rather than left out**, so a reader always knows that it is there. A document
+that silently omitted part of the policy would be worse than one that says what it does not show.
+
+Exporting is audited (`release.document_exported`) with the release, where it was live and the
+language, and the document carries the same instant it was recorded at, so a file found later can
+be matched to the export that produced it.
+
 ## 2. Smoke test after each deploy
 
 `scripts/smoke.sh` checks that Studio answers and reaches its database, that the decision
