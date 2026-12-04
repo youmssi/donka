@@ -119,6 +119,24 @@ any tag. Trivy scans that layout for **fixable HIGH and CRITICAL** findings and 
 nonzero status on a match. The action is pinned by commit and uses Trivy 0.76.1. A failed scan
 stops publication. The ordinary PR image jobs scan too.
 
+### Time-boxed exceptions
+
+A finding that cannot reach the product may be excepted in `.trivyignore.yaml` at the root of
+each repository, read by both of that repository's scans. The gate is otherwise unchanged.
+
+Every entry states why the finding cannot reach us and carries an `expiredAt` date. When that
+date passes the entry stops applying and the gate fails again, so an exception cannot outlive
+its justification unnoticed — which is how these otherwise become permanent. An exception is
+for a finding in a base-layer package the product does not use; a finding in code we ship is
+fixed, not excepted. The owner decides each one, and the reason belongs in the entry rather
+than in a commit message nobody reads again.
+
+Current entries: CVE-2026-107494 and CVE-2026-124709, OpenSSL QUIC denial of service in
+`libssl3t64` of the `gcr.io/distroless/cc-debian13` base layer. Studio and the Runtime use
+rustls and link no libssl. Debian fixes both in 3.5.10-1~deb13u1 and the base is referenced by
+the moving `:nonroot` tag, so its next rebuild removes the findings and the entries should then
+be deleted rather than left to expire.
+
 After a successful scan, Skopeo copies the entire OCI index with `--all --preserve-digests`.
 The workflow verifies that the registry's index hashes to the build digest. This preserves
 the scanned content and its attestation manifests rather than rebuilding after the scan.
