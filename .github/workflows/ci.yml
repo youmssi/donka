@@ -176,6 +176,7 @@ jobs:
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: '1'
+          trivyignores: .trivyignore.yaml
       # The installation from the images (DNK-64): donka-admin init, docker compose up, a
       # release the staging Runtime serves from the shared volume, its decision in Studio's log.
       - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6

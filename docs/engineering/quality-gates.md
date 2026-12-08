@@ -9,7 +9,7 @@ exclude a source file to make it pass.
 
 | Repository | Measured business logic | Gate |
 | --- | --- | --- |
-| Studio Rust | The eleven business crates listed in `scripts/rust-coverage.json`: audit, decision, decision-log, engine, explain, identity, installation, licence, pack, project and release | Each crate independently reaches 70% |
+| Studio Rust | The twelve business crates listed in `scripts/rust-coverage.json`: analysis, audit, decision, decision-log, engine, explain, identity, installation, licence, pack, project and release, and the document layout `crates/shared/src/pdf.rs` that two of them share | Each entry independently reaches 70% |
 | Studio web | All `.ts` files under `src/modules` and `src/components/shared/api`, including service responses, schemas, hooks and transformations | Combined executable lines reach 70% |
 | Runtime | Connectors, contracts, release/access data, immutable loading, engine access, decision records, throttling, rule specifications, schema derivation, secret-file resolution, ZIP publication and prefix handling, listed in its `scripts/rust-coverage.json` | Each listed file or module independently reaches 70% |
 | CLI | All executable `src/**/*.ts`, including commands, artifact handling, forms and the MCP bridge | Combined executable lines reach 70% |
@@ -27,7 +27,8 @@ later changes from inflating the denominator with test code.
 Web rendering lives in `.tsx` and has component, Storybook and live-browser checks. Its
 service and state logic in `.ts` remains in the line gate. Declaration files, tests and barrel
 re-exports contribute no business behavior and are outside that measurement. New business
-modules must join the applicable policy in the same story.
+modules must join the applicable policy in the same story. Business logic moved into the
+shared crate stays measured as its own entry, so a move cannot quietly leave the gate.
 
 The Rust checker rejects malformed reports, duplicate files, missing modules and zero-line
 modules. It compares exact covered/total counts, without rounding or pooling modules. Web
@@ -117,6 +118,24 @@ Both product image workflows build an OCI layout, with SBOM and provenance, befo
 any tag. Trivy scans that layout for **fixable HIGH and CRITICAL** findings and returns a
 nonzero status on a match. The action is pinned by commit and uses Trivy 0.76.1. A failed scan
 stops publication. The ordinary PR image jobs scan too.
+
+### Time-boxed exceptions
+
+A finding that cannot reach the product may be excepted in `.trivyignore.yaml` at the root of
+each repository, read by both of that repository's scans. The gate is otherwise unchanged.
+
+Every entry states why the finding cannot reach us and carries an `expiredAt` date. When that
+date passes the entry stops applying and the gate fails again, so an exception cannot outlive
+its justification unnoticed — which is how these otherwise become permanent. An exception is
+for a finding in a base-layer package the product does not use; a finding in code we ship is
+fixed, not excepted. The owner decides each one, and the reason belongs in the entry rather
+than in a commit message nobody reads again.
+
+Current entries: CVE-2026-107494 and CVE-2026-124709, OpenSSL QUIC denial of service in
+`libssl3t64` of the `gcr.io/distroless/cc-debian13` base layer. Studio and the Runtime use
+rustls and link no libssl. Debian fixes both in 3.5.10-1~deb13u1 and the base is referenced by
+the moving `:nonroot` tag, so its next rebuild removes the findings and the entries should then
+be deleted rather than left to expire.
 
 After a successful scan, Skopeo copies the entire OCI index with `--all --preserve-digests`.
 The workflow verifies that the registry's index hashes to the build digest. This preserves

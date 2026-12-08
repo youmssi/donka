@@ -1,4 +1,5 @@
-//! Background publishing of the release artifacts queued by deployments.
+//! Background publishing of the release artifacts queued by deployments, and the record of
+//! a scheduled release reaching its instant (DNK-78).
 
 use donka_release::Releases;
 use std::time::Duration;
@@ -12,6 +13,11 @@ pub async fn run(releases: Releases) {
     loop {
         if let Err(err) = releases.publish_due().await {
             tracing::warn!(%err, "publishing pass failed");
+        }
+        // Nothing is switched here: the Runtime does that from the artifact it already holds.
+        // This only records that the instant passed, so an environment and its audit say so.
+        if let Err(err) = releases.apply_due_schedules().await {
+            tracing::warn!(%err, "recording due schedules failed");
         }
         tokio::select! {
             () = releases.deployment_queued() => {}

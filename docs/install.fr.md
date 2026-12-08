@@ -347,6 +347,95 @@ référence, le téléchargement des images, `donka-admin init --demo` et `docke
 mènent à une décision du Runtime enregistrée dans Studio en moins de cinq minutes. La CI le
 mesure après chaque image publiée et échoue au-delà.
 
+### Surveiller la population (DNK-57)
+
+Un propriétaire de projet peut prendre un **instantané de stabilité** : la répartition des
+décisions semaine par semaine, et l'écart de la population entre une période de référence et une
+période récente. L'indice d'écart est celui que publient les équipes risque, appelé PSI sur un
+score et CSI sur une entrée ; l'arithmétique est la même dans les deux cas. En dessous de
+`DONKA_STABILITY_STABLE_BELOW` la population est lue comme stable, à partir de
+`DONKA_STABILITY_SHIFTED_AT` comme ayant changé, 0,1 et 0,25 étant les valeurs publiées par
+défaut. Un instantané conserve les seuils et le plancher de tranche avec lesquels il a été mesuré,
+afin qu'une lecture faite des mois plus tard reste interprétable.
+
+Les tranches comptant moins d'enregistrements que `DONKA_STABILITY_MINIMUM_BIN` sont masquées et
+comptées plutôt qu'affichées : une tranche ne peut pas désigner une seule personne. Cinq est la
+plus petite cellule usuelle en contrôle de divulgation ; une installation servant une population
+restreinte devrait l'augmenter. Une tranche devenue vide est conservée : elle ne désigne personne
+et constitue précisément l'écart qu'il faut voir. Une période comptant trop peu d'enregistrements
+l'indique au lieu d'afficher un nombre qui se lirait comme « stable ».
+
+Avec `DONKA_STABILITY_ALERTS=true`, une mesure passant dans une bande plus défavorable prévient
+les propriétaires du projet par courriel, une seule fois, via la même file d'attente que les
+courriels d'approbation : SMTP doit donc fonctionner. Le propriétaire n'est pas prévenu à nouveau
+avant que la mesure ne se dégrade encore ; le silence ne signifie pas un retour à la normale. Les
+alertes sont désactivées sauf si la variable est définie.
+
+Un instantané ne contient que des effectifs, des parts et des indices — jamais une valeur
+déchiffrée ni un identifiant d'enregistrement : il survit donc aux enregistrements qu'il a mesurés
+et n'a pas besoin d'être purgé lorsque ceux-ci atteignent leur limite de conservation. La lecture
+des enregistrements est journalisée une fois par période, et non une fois par enregistrement.
+
+Ce qu'un instantané ne dit pas : un écart ne prouve pas qu'il y a un problème et ne mesure pas le
+risque. Les refus passés n'ont pas d'historique de remboursement ; l'instantané mesure le volume
+et la répartition, et signale que les personnes concernées ne sont plus celles sur lesquelles les
+règles ont été calibrées.
+
+### Les politiques qui prennent effet à une date (DNK-78)
+
+Une banque publie une politique de crédit effective à un instant donné : les règles changent à
+minuit le premier du mois, pas quand quelqu'un déploie. La demande de production accepte une
+**date d'effet** facultative, et le second propriétaire approuve la version et sa date ensemble —
+la date fait partie de ce qui est approuvé.
+
+Studio publie l'artefact dès l'approbation, avec l'instant. Le Runtime le charge, continue de
+servir ce qu'il détient déjà, et bascule au premier rafraîchissement après l'instant. **La
+bascule n'a besoin de rien venant de Studio** : une panne ici, ou un stockage d'objets
+injoignable, ne peut pas retarder la prise d'effet. Cela suppose aussi un Runtime au moins à la
+version qui comprend la date ; un plus ancien applique la politique dès sa publication.
+
+L'environnement affiche la version en attente, avec son instant et le fuseau dans lequel la date
+a été écrite, et indique que c'est le Runtime qui bascule — donc si une politique ne prend pas
+effet, regardez le Runtime et son horloge, pas Studio.
+
+Une date déjà passée est refusée : la publier prendrait effet immédiatement, ce qui est un
+déploiement et non une programmation. Jusqu'à l'instant, c'est la version précédente qui décide,
+et un retour arrière ou une nouvelle demande se compare à celle-là.
+
+Un propriétaire peut **annuler** une programmation depuis l'environnement. L'annulation publie à
+nouveau la version en service sans date, ce que le Runtime lit pour abandonner celle qu'il
+détenait ; quand rien n'est encore en service, l'artefact en attente est retiré.
+
+La programmation, l'annulation et le passage de l'instant sont journalisés
+(`release.scheduled`, `release.schedule_cancelled`, `release.schedule_applied`). Le dernier n'a
+pas d'auteur : c'est l'horloge qui a agi, pas une personne.
+
+### Les règles comme document (DNK-79)
+
+Tout membre d'un projet peut exporter une version en **document de politique** : un PDF des
+règles que porte cette version, depuis la liste des releases. Il est écrit dans la langue dans laquelle le lecteur
+lit Studio — l'interface l'envoie, car la langue d'un compte n'est pas toujours celle que son
+titulaire lit aujourd'hui — ou dans celle demandée par `?language=en` ou `?language=fr` ; un
+client d'API qui n'en demande aucune obtient celle du compte. Il est enregistré sous
+`policy-<version>.pdf`.
+
+Le document indique la version, qui l'a créée, quand, et dans quels environnements elle est en
+service — ou qu'elle ne l'est nulle part. Viennent ensuite les approbations qui l'ont libérée,
+avec qui a demandé, qui a décidé, la justification qu'une version lisant une caractéristique
+protégée doit porter (DNK-71) et le motif d'un refus. Chaque décision suit, avec le contrat
+qu'une demande doit porter, ses règles, l'historique de ses versions jusqu'à celle que cette
+version a figée, et le résultat de ses scénarios.
+
+Les tables de décision sont écrites ligne par ligne, dans l'ordre où elles sont lues, avec leur
+politique de correspondance ; les expressions sont écrites telles quelles. **Une partie d'une
+décision qui n'est pas détaillée est nommée avec son type plutôt qu'omise**, pour qu'un lecteur
+sache toujours qu'elle existe. Un document qui tairait une partie de la politique serait pire
+qu'un document qui dit ce qu'il ne montre pas.
+
+L'export est journalisé (`release.document_exported`) avec la version, les environnements où elle
+était en service et la langue, et le document porte l'instant qui a été enregistré, pour qu'un
+fichier retrouvé plus tard puisse être rattaché à l'export qui l'a produit.
+
 ## 2. Test de fumée après chaque déploiement
 
 `scripts/smoke.sh` vérifie que Studio répond et joint sa base de données, que le moteur de

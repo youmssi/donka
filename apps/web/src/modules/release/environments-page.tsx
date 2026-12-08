@@ -1,6 +1,6 @@
 'use client';
 
-import { CircleAlert, KeyRound, Plus, Rocket, RotateCcw, ShieldCheck } from 'lucide-react';
+import { CalendarClock, CircleAlert, KeyRound, Plus, Rocket, RotateCcw, ShieldCheck } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Fragment, useId, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
@@ -33,6 +33,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
 import {
   Item,
   ItemActions,
@@ -53,7 +54,14 @@ import { approvalHref, ProjectFrame, type Project } from '@/modules/project';
 
 import { canRelease } from './releases-page';
 import { RollbackButton } from './rollback-dialog';
-import { deployRelease, issueToken, requestApproval, retryDeployment, revokeToken } from './release.service';
+import {
+  cancelSchedule,
+  deployRelease,
+  issueToken,
+  requestApproval,
+  retryDeployment,
+  revokeToken,
+} from './release.service';
 import {
   inFlight,
   TOKEN_NAME_MAX,
@@ -162,6 +170,10 @@ function EnvironmentCard({
           ) : null}
         </section>
         {pending ? <PendingDeployment project={project} deployment={pending} /> : null}
+        {/* A release published but not yet in force: the Runtime holds it until the instant. */}
+        {state.live?.effectiveAt && !state.live.appliedAt ? (
+          <ScheduledRelease project={project} deployment={state.live} />
+        ) : null}
         {env === 'staging' ? (
           canRelease(project) ? (
             <div data-tour="env-deploy">
@@ -218,7 +230,9 @@ function ProductionRequest({
   const [busy, setBusy] = useState(false);
   const [protectedFields, setProtectedFields] = useState<string[] | null>(null);
   const [justification, setJustification] = useState('');
+  const [effectiveAt, setEffectiveAt] = useState('');
   const justificationId = useId();
+  const effectiveId = useId();
   const pending = approvals?.ok ? approvals.data.items.find((approval) => approval.status === 'pending') : undefined;
 
   if (pending) {
@@ -257,6 +271,7 @@ function ProductionRequest({
       project.id,
       staging.releaseId,
       protectedFields ? justification.trim() : undefined,
+      effectiveAt ? { effectiveAt: new Date(effectiveAt).toISOString(), timeZone: timeZone() } : undefined,
     );
     setBusy(false);
     changed();
@@ -293,6 +308,7 @@ function ProductionRequest({
           if (!open) {
             setProtectedFields(null);
             setJustification('');
+            setEffectiveAt('');
           }
         }}
       >
@@ -301,6 +317,24 @@ function ProductionRequest({
             <AlertDialogTitle>{t('requestTitle', { version: staging.releaseVersion })}</AlertDialogTitle>
             <AlertDialogDescription>{t('requestConfirm')}</AlertDialogDescription>
           </AlertDialogHeader>
+          <div className="grid gap-2">
+            <Field>
+              <FieldLabel htmlFor={effectiveId}>{t('effectiveAt')}</FieldLabel>
+              <Input
+                id={effectiveId}
+                type="datetime-local"
+                value={effectiveAt}
+                min={localNow()}
+                onChange={(event) => setEffectiveAt(event.target.value)}
+                aria-describedby={`${effectiveId}-hint`}
+              />
+              <p id={`${effectiveId}-hint`} className="text-sm text-muted-foreground">
+                {/* The browser's zone is the one the person is reading the date in, and the
+                    one the bank publishes in; it travels with the instant for the reader. */}
+                {t('effectiveAtHint', { zone: timeZone() })}
+              </p>
+            </Field>
+          </div>
           {protectedFields ? (
             <div className="grid gap-3">
               <p className="text-sm">{t('protectedFieldsRequired')}</p>
@@ -341,6 +375,58 @@ function ProductionRequest({
       </AlertDialog>
     </div>
   );
+}
+
+/** A production release waiting for its date, with the way to call it off. */
+function ScheduledRelease({ project, deployment }: { project: Project; deployment: Deployment }) {
+  const t = useTranslations('environments');
+  const errors = useTranslations('errors');
+  const changed = useReleasesChanged(project.id);
+  const [cancelling, setCancelling] = useState(false);
+
+  async function onCancel() {
+    setCancelling(true);
+    const result = await cancelSchedule(project.id);
+    setCancelling(false);
+    changed();
+    if (result.ok) toast.success(t('scheduleCancelled', { version: deployment.releaseVersion }));
+    else toast.error(errors(result.error.code));
+  }
+
+  return (
+    <Alert className="border-sky-500/40 bg-sky-500/10">
+      <CalendarClock className="text-sky-600" aria-hidden />
+      <AlertTitle>{t('scheduledTitle', { version: deployment.releaseVersion })}</AlertTitle>
+      <AlertDescription className="text-foreground">
+        <p>
+          {t('scheduledFor', {
+            when: new Date(deployment.effectiveAt ?? '').toLocaleString(),
+            zone: deployment.timeZone ?? timeZone(),
+          })}
+        </p>
+        {/* Studio publishes; the Runtime switches. Say so, so an operator knows where to look. */}
+        <p className="text-muted-foreground">{t('scheduledRuntime')}</p>
+        {canRelease(project) && project.role === 'owner' ? (
+          <Button size="sm" variant="outline" className="mt-2" disabled={cancelling} onClick={() => void onCancel()}>
+            {cancelling ? <Spinner /> : null}
+            {t('cancelSchedule')}
+          </Button>
+        ) : null}
+      </AlertDescription>
+    </Alert>
+  );
+}
+
+/** The reader's own zone: the one they are writing the date in. */
+function timeZone(): string {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone;
+}
+
+/** Now, as a `datetime-local` value, so the field refuses a date already past. */
+function localNow(): string {
+  const now = new Date();
+  now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+  return now.toISOString().slice(0, 16);
 }
 
 /** A deployment on its way, retrying, or given up: said plainly, with what to do. */
