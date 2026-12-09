@@ -184,12 +184,12 @@ Confirmed 2026-10-25:
 - Validation is reported, not assumed: out-of-time sample, Gini, KS and stability.
 
 #### Acceptance criteria
-- [ ] `donka-scorecard build <config>` writes a pack in format v1: points tables per characteristic (missing and special bins included), the score, bands and decision, the input contract, guides EN/FR
-- [ ] The pack's scenarios are real sample rows with the score computed in Python; importing the pack in Studio runs them and they all pass
-- [ ] A model report states the target, windows, sample sizes, bins, WoE/IV, out-of-time Gini/KS and the known limits (accepted-only bias, small samples)
-- [ ] A run with too few bad outcomes for the configured minimum stops with a clear message
-- [ ] The same configuration and data give the same pack
-- [ ] Tests, CI, licence and contribution files are in place; the README explains the Studio import
+- [x] `donka-scorecard build <config>` writes a pack in format v1: points tables per characteristic (missing and special bins included), the score, bands and decision, the input contract, guides EN/FR
+- [x] The pack's scenarios are real sample rows with the score computed in Python; importing the pack in Studio runs them and they all pass
+- [x] A model report states the target, windows, sample sizes, bins, WoE/IV, out-of-time Gini/KS and the known limits (accepted-only bias, small samples)
+- [x] A run with too few bad outcomes for the configured minimum stops with a clear message
+- [x] The same configuration and data give the same pack
+- [x] Tests, CI, licence and contribution files are in place; the README explains the Studio import
 
 #### Out of scope
 Reject inference (documented as a limitation); machine-learning models other than the
