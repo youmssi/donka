@@ -2082,16 +2082,16 @@ affected JavaScript chunk returned with `Content-Encoding: zstd` and failed at l
 
 #### Acceptance criteria
 
-- [ ] Firefox does not execute compressed bytes as JavaScript; the app has a regression proving
+- [x] Firefox does not execute compressed bytes as JavaScript; the app has a regression proving
   a Zstandard-only client receives an uncompressed response.
-- [ ] The second-step journey finds its own account regardless of its position in the paginated
+- [x] The second-step journey finds its own account regardless of its position in the paginated
   people list.
-- [ ] Synthetic project and account identifiers are collision-resistant across the full matrix.
-- [ ] The editor journey connects all three nodes through real pointer interactions at 390 px
+- [x] Synthetic project and account identifiers are collision-resistant across the full matrix.
+- [x] The editor journey connects all three nodes through real pointer interactions at 390 px
   and desktop widths in all three engines.
-- [ ] Firefox onboarding completes with no invalid-character JavaScript errors, closed-page
+- [x] Firefox onboarding completes with no invalid-character JavaScript errors, closed-page
   timeouts, or unexplained browser renderer failures.
-- [ ] The full 672-case release suite passes without retries or skips; the independent security
+- [x] The full 672-case release suite passes without retries or skips; the independent security
   suite remains unchanged.
 
 ---
@@ -2121,11 +2121,11 @@ trusted-proxy default and the live 429 assertions unchanged.
 
 #### Acceptance criteria
 
-- [ ] Each security probe's API requests and browser UI requests use the same unique client identity.
-- [ ] The CI-only proxy trust setting is scoped to the isolated rate-limit service and Docker bridge.
-- [ ] Sign-in and password-reset probes still assert the real 429 response, Retry-After header, and translated UI guidance.
-- [ ] Production proxy trust remains empty unless an installation explicitly configures it.
-- [ ] The release security suite passes in Chromium, Firefox and WebKit without retries or skipped cases.
+- [x] Each security probe's API requests and browser UI requests use the same unique client identity.
+- [x] The CI-only proxy trust setting is scoped to the isolated rate-limit service and Docker bridge.
+- [x] Sign-in and password-reset probes still assert the real 429 response, Retry-After header, and translated UI guidance.
+- [x] Production proxy trust remains empty unless an installation explicitly configures it.
+- [x] The release security suite passes in Chromium, Firefox and WebKit without retries or skipped cases.
 
 #### Out of scope
 
@@ -2158,9 +2158,9 @@ settle before the journey ends. Keep the page-error assertion and all release br
 
 #### Acceptance criteria
 
-- [ ] The signed-out journey confirms the localized sign-in route before finishing.
-- [ ] WebKit French mobile sign-out completes without a pending route fetch being reported as a page error.
-- [ ] The full 672-case release matrix passes without retries or skipped cases.
+- [x] The signed-out journey confirms the localized sign-in route before finishing.
+- [x] WebKit French mobile sign-out completes without a pending route fetch being reported as a page error.
+- [x] The full 672-case release matrix passes without retries or skipped cases.
 
 #### Out of scope
 
