@@ -74,7 +74,9 @@ test('invitation, password setup, independent visibility, sign-in and sign-out',
   await page.getByRole('button', { name: m.common.account, exact: true }).click();
   await page.getByRole('menuitem', { name: m.common.signOut, exact: true }).click();
   await expect(page.getByLabel(m.signIn.email, { exact: true })).toBeVisible();
-  await expect(page).toHaveURL(new RegExp(`/${appLocale}/sign-in/?(?:\\?.*)?$`));
+  // One navigation only, to the page that confirms the sign-out (DNK-94).
+  await expect(page).toHaveURL(new RegExp(`/${appLocale}/sign-in/?\\?signedOut=1$`));
+  await expect(page.getByText(m.signIn.signedOut, { exact: true })).toBeVisible();
   await page.waitForLoadState('networkidle');
   expect((await page.request.get('/api/v1/auth/me')).status()).toBe(401);
 });

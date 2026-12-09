@@ -99,13 +99,10 @@ export function useDisableSecondStep() {
   return useSecondStepMutation(disableSecondStep);
 }
 
+/**
+ * Ends the session. The caller then loads the sign-in page in full, which drops everything cached
+ * for the user who left; clearing the cache here would make signed-in pages redirect on their own.
+ */
 export function useSignOut() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: signOut,
-    onSuccess: (result) => {
-      // Forget everything cached for the previous user.
-      if (result.ok) queryClient.clear();
-    },
-  });
+  return useMutation({ mutationFn: signOut });
 }
