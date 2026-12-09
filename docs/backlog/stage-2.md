@@ -36,13 +36,13 @@ Confirmed 2026-11-19: first provider sign-in links only an account already invit
 The provider does not provision new Studio accounts.
 
 #### Acceptance criteria
-- [ ] Issuer, client, secret, scopes and the group claim come from `DONKA_OIDC_*` configuration; a wrong issuer fails at start
-- [ ] Sign-in through the provider opens an ordinary Studio session (same idle timeout, CSRF, sign-out); state, nonce and PKCE are checked
-- [ ] A person is matched by the provider's subject, not only by email; an email change at the provider does not create a second account
-- [ ] The configured group grants or removes instance administrator at each sign-in; the change is audited
-- [ ] Local password sign-in can be limited to named break-glass accounts
-- [ ] Provider errors show a generic message and are logged without tokens
-- [ ] Strings in English and French; integration tests against Keycloak and a live Playwright journey
+- [x] Issuer, client, secret, scopes and the group claim come from `DONKA_OIDC_*` configuration; a wrong issuer fails at start
+- [x] Sign-in through the provider opens an ordinary Studio session (same idle timeout, CSRF, sign-out); state, nonce and PKCE are checked
+- [x] A person is matched by the provider's subject, not only by email; an email change at the provider does not create a second account
+- [x] The configured group grants or removes instance administrator at each sign-in; the change is audited
+- [x] Local password sign-in can be limited to named break-glass accounts
+- [x] Provider errors show a generic message and are logged without tokens
+- [x] Strings in English and French; integration tests against Keycloak and a live Playwright journey
 
 #### Out of scope
 SAML; mapping provider groups to project roles (Phase 3 global roles); SCIM provisioning.
@@ -84,10 +84,10 @@ Confirmed 2026-11-19:
 
 #### Acceptance criteria
 - [ ] An owner starts a run for a decision and period; it reports progress, can be cancelled, and a second run for the project waits
-- [ ] The result shows records compared, the outcome mix before and after and the outcome-to-outcome table; each changed cell lists its records
+- [x] The result shows records compared, the outcome mix before and after and the outcome-to-outcome table; each changed cell lists its records
 - [ ] Records that cannot be compared (a connector call the original did not make, input the new contract rejects, an evaluation error, a time-dependent expression) are counted by reason, never dropped
 - [ ] Runs are bounded by configuration and audited with the number of records read; personal input stays encrypted at rest
-- [ ] Another project's members see nothing; an empty period shows an empty state
+- [x] Another project's members see nothing; an empty period shows an empty state
 - [ ] The table scrolls inside its area at 390 px; strings in English and French; tests cover each criterion above
 
 #### Out of scope
@@ -232,10 +232,10 @@ next to the existing personal-data flag. Using a protected field in a rule warns
 blocks the production approval unless an owner records a justification.
 
 #### Acceptance criteria
-- [ ] Contract fields can be marked protected; the mark is visible in the editor and the contract diff
-- [ ] Saving a decision that reads a protected field warns, naming the node and field
-- [ ] Requesting production for such a release requires a recorded justification, shown in the approval and the audit log
-- [ ] Packs ship with their protected fields marked; tests cover each rule above
+- [x] Contract fields can be marked protected; the mark is visible in the editor and the contract diff
+- [x] Saving a decision that reads a protected field warns, naming the node and field
+- [x] Requesting production for such a release requires a recorded justification, shown in the approval and the audit log
+- [x] Packs ship with their protected fields marked; tests cover each rule above
 
 ---
 
