@@ -22,9 +22,10 @@ Confirmed 2026-12-09 by the owner, at the planning of the Fieldkit story (ADR-00
   Runtime and Studio. Follow-up by analysts stays in Studio (DNK-81).
 - No desktop executable (Tauri, Electron); a progressive web app at most.
 - `fieldkit` is MIT-licensed.
-- Fieldkit work starts after the Phase 1 exit gate. The order from there: DNK-93, DNK-80,
-  DNK-81, DNK-82, then Fieldkit Terrain with DNK-72, DNK-58, the rest of DNK-56, and the
-  assisted rule creation stories.
+- Fieldkit Web (DNK-93) starts now, in parallel with the last Phase 1 stories, as an owner
+  exception to the Phase 1 exit gate; the other Phase 2 stories still wait for it. The order:
+  DNK-93, DNK-80, DNK-81, DNK-82, then Fieldkit Terrain with DNK-72, DNK-58, the rest of
+  DNK-56, and the assisted rule creation stories.
 
 ---
 
@@ -358,7 +359,7 @@ Confirmed 2026-11-28:
 
 ### DNK-93 — Fieldkit Web: a form drawn from the published release
 
-**Type:** feature · **Repos:** Fieldkit, S · **Dependencies:** Phase 1 exit, DNK-37 (merged), DNK-44 (merged) · **Size:** L
+**Type:** feature · **Repos:** Fieldkit, S · **Dependencies:** DNK-37 (merged), DNK-44 (merged) · **Size:** L
 
 #### Why
 A bank publishes a credit product in Studio and wants applicants, or its branch staff with a
