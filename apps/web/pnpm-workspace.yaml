@@ -14,3 +14,7 @@ overrides:
   '@gorules/jdm-editor>antd': 5.29.3
   # Scalar's JSON magic uses Undici for outbound fetches; keep it on the patched release.
   '@scalar/json-magic>undici': 7.30.1
+  # exceljs pins unzipper ^0.10.11, which Zip Slips (GHSA-vxpw-j846-p89q); the fix is 0.12.4.
+  # Reading a workbook is the path that extracts, and nothing here does: the backend is Rust
+  # and the browser bundle drops it. Pinned rather than excepted so the tree is clean.
+  'exceljs>unzipper': 0.12.5
