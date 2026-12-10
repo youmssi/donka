@@ -1,6 +1,6 @@
 # ADR-009: Fieldkit Web draws its forms from the published release
 
-- **Status:** accepted
+- **Status:** accepted; points 2 and 4 amended by [ADR-010](010-fieldkit-stands-alone.md)
 - **Date:** 2026-12-09
 - **Story:** DNK-93
 

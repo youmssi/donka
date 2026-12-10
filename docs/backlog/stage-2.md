@@ -21,10 +21,14 @@ Confirmed 2026-12-09 by the owner, at the planning of the Fieldkit story (ADR-00
 - A `fieldkit-server` service in the `fieldkit` repository is the only part that calls the
   Runtime and Studio. Follow-up by analysts stays in Studio (DNK-81).
 - No desktop executable (Tauri, Electron); a progressive web app at most.
+- Confirmed 2026-12-10 (ADR-010): Fieldkit is usable on its own, like Tally, by organisations
+  without Donka: forms from Fieldkit's editor, a JSON Schema file or a Donka release; responses to
+  Fieldkit, a webhook or Donka; accounts, workspaces, a visual editor, a responses table and CSV
+  export (DNK-95 to DNK-99). This work runs with DNK-93, before DNK-80.
 - `fieldkit` is MIT-licensed.
 - Fieldkit Web (DNK-93) starts now, in parallel with the last Phase 1 stories, as an owner
   exception to the Phase 1 exit gate; the other Phase 2 stories still wait for it. The order:
-  DNK-93, DNK-80, DNK-81, DNK-82, then Fieldkit Terrain with DNK-72, DNK-58, the rest of
+  DNK-93 with DNK-95 to DNK-99, DNK-80, DNK-81, DNK-82, then Fieldkit Terrain with DNK-72, DNK-58, the rest of
   DNK-56, and the assisted rule creation stories.
 
 ---
@@ -273,7 +277,7 @@ The Fieldkit story is written to meet it, then to add what only Fieldkit does:
 
 ### DNK-72 — Fieldkit on its own, and with XLSForm
 
-**Type:** feature · **Repos:** Fieldkit · **Dependencies:** DNK-93, Fieldkit Terrain · **Size:** M
+**Type:** feature · **Repos:** Fieldkit · **Dependencies:** DNK-95, DNK-97 · **Size:** M
 
 #### Why
 Field teams in Africa largely collect with KoboToolbox and ODK, which use XLSForm. Fieldkit
@@ -282,10 +286,10 @@ reaches beyond Donka customers if it runs without Studio and speaks that format.
 #### Decisions
 Confirmed 2026-10-25 as a Phase 2 candidate, its scope set with the Fieldkit story at phase
 entry: a standalone mode (forms from a JSON Schema contract, submissions to a webhook) and
-XLSForm import and export.
+XLSForm import and export. Amended 2026-12-10 (ADR-010): the standalone mode moved to DNK-95;
+this story keeps XLSForm.
 
 #### Acceptance criteria
-- [ ] Fieldkit renders and validates a form from a JSON Schema contract with no Studio, and posts submissions to a configured webhook
 - [ ] An XLSForm imports into a Fieldkit form, and a Fieldkit form exports to XLSForm; unsupported constructs are listed, never dropped silently
 - [ ] With Studio, the same form still decides through the published release
 
@@ -384,9 +388,115 @@ desktop build; MIT. The `fieldkit` repository follows the playbook from its firs
 - [ ] Installed on the internal network only, the self-service mode is off and the assisted mode works from a branch browser; the deployment guide shows both network layouts
 - [ ] Signed image, SBOM and provenance like Studio and the Runtime; CI with format, lint, types, tests, audit and live browser journeys in EN/FR, light/dark, desktop and 390 px
 
+Amended 2026-12-10 (ADR-010): Fieldkit also stands alone; forms without Donka, accounts, the
+editor, responses and sharing are DNK-95 to DNK-99. The form uses shadcn/ui components and
+TanStack Form field validation as published, reused from Studio where Studio has them.
+
 #### Out of scope
-The offline field product (Fieldkit Terrain), XLSForm (DNK-72), a form designer, analyst
-screens in Fieldkit, desktop or app-store builds.
+The offline field product (Fieldkit Terrain), XLSForm (DNK-72), Fieldkit's own editor and
+responses (DNK-95 to DNK-99), analyst screens for Donka requests in Fieldkit, desktop or
+app-store builds.
+
+---
+
+### DNK-95 — Fieldkit forms without Donka: sources and destinations
+
+**Type:** feature · **Repos:** Fieldkit · **Dependencies:** DNK-93 (core, form, server merged) · **Size:** M
+
+#### Why
+An organisation without Donka wants to publish a questionnaire and receive the answers. Fieldkit
+draws forms only from a Donka release and sends answers only to the Runtime today.
+
+#### Decisions
+Confirmed 2026-12-10 (ADR-010): a form has one source (Fieldkit form, JSON Schema file, Donka
+release) and one or more destinations (Fieldkit's store, a signed webhook, Donka). The form
+definition stays draft-07 JSON Schema with `x-donka` hints.
+
+#### Acceptance criteria
+- [ ] `fieldkit-server` serves a form from a JSON Schema file with no Runtime configured; the same checks run in the browser and on the server
+- [ ] A submission goes to a configured webhook, signed with HMAC-SHA256 over the body and a timestamp; failed deliveries are retried with backoff and visible in the log
+- [ ] Donka stays a source and a destination: a Donka form still decides through the published release, unchanged
+- [ ] A form without a result block thanks the respondent and shows the reference code
+- [ ] Core, form and server packages no longer assume Donka in their names, configuration or messages; Donka-specific code sits behind the Donka source and destination
+
+#### Out of scope
+XLSForm (DNK-72); the editor (DNK-97).
+
+---
+
+### DNK-96 — Fieldkit accounts and workspaces
+
+**Type:** feature · **Repos:** Fieldkit · **Dependencies:** DNK-95 · **Size:** M
+
+#### Why
+A form owner needs to sign in, keep their forms and share them with colleagues.
+
+#### Decisions
+Confirmed 2026-12-10 (ADR-010): email and password or OpenID Connect; workspaces with owners and
+editors; PostgreSQL; respondents never need an account. Sessions and CSRF follow Studio's ADR-007.
+
+#### Acceptance criteria
+- [ ] Sign up, sign in, sign out, password reset by email; passwords hashed with Argon2id; sign-in attempts limited
+- [ ] OpenID Connect sign-in from `FIELDKIT_OIDC_*` configuration, matched by subject
+- [ ] A workspace has owners and editors; an owner invites, changes roles and removes members; every change is audited
+- [ ] Without a database configured, `fieldkit-server` keeps serving Donka and file forms and offers no sign-in
+- [ ] Strings in English and French; live browser journeys for sign-up, invitation and sign-out
+
+---
+
+### DNK-97 — Build a form in Fieldkit's visual editor
+
+**Type:** feature · **Repos:** Fieldkit · **Dependencies:** DNK-96 · **Size:** L
+
+#### Why
+Organisations without Donka must build forms without writing JSON Schema, as they do in Tally.
+
+#### Decisions
+Confirmed 2026-12-10 (ADR-010): questions dragged into order and pages with dnd-kit; shadcn/ui
+components; the saved form is a draft-07 JSON Schema with `x-donka` hints, so the same form
+renders it. A Donka release opens read-only.
+
+#### Acceptance criteria
+- [ ] Add, edit, duplicate, delete and reorder questions by drag and drop and by keyboard; group them into pages
+- [ ] Question types: short and long text, number, email, date, yes/no, single choice, multiple choice; required flag, limits, help, labels in English and French
+- [ ] A live preview shows the form as a respondent sees it, at desktop width and at 390 px
+- [ ] Publishing creates a version; drafts never reach respondents; a published form's link and embed snippet are shown
+- [ ] Result wording per outcome, title and theme colours are set in the editor for Fieldkit forms
+- [ ] Unsaved changes survive a reload; every action is reachable by keyboard and announced to screen readers
+
+---
+
+### DNK-98 — Read a form's responses and export them
+
+**Type:** feature · **Repos:** Fieldkit · **Dependencies:** DNK-96 · **Size:** M
+
+#### Why
+A form owner needs to read what respondents sent and take it elsewhere.
+
+#### Decisions
+Confirmed 2026-12-10 (ADR-010): Fieldkit stores responses for its own forms only; Donka forms are
+followed up in Studio.
+
+#### Acceptance criteria
+- [ ] A table lists responses with the form version, date and reference; columns follow the questions; filter by date and search by reference
+- [ ] One response opens in full; it can be deleted, and the deletion is audited
+- [ ] CSV export of all or filtered responses, UTF-8 with a header row, formulas neutralised
+- [ ] Each form sets a retention period; older responses are deleted automatically
+- [ ] Reading and exporting responses is audited with who and when
+
+---
+
+### DNK-99 — Share a form by link or embed it in a website
+
+**Type:** feature · **Repos:** Fieldkit · **Dependencies:** DNK-97 · **Size:** S
+
+#### Why
+Respondents reach a form from a message, a QR code or the organisation's own website.
+
+#### Acceptance criteria
+- [ ] Each published form has a short public link and a QR code
+- [ ] An embed snippet shows the form in an iframe that resizes to its content; the embedding sites are listed per form and enforced with `frame-ancestors`
+- [ ] A form can be closed, which shows a closing message instead of the questions
 
 ---
 

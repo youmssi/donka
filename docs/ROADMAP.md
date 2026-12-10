@@ -101,7 +101,7 @@ webhooks, GitSync and more connectors remain in this phase. Agreed candidates in
 on past decisions, DNK-57 decision mix and stability, DNK-58 the same in the playground, and
 DNK-61 the open-source `donka-scorecard` package, with DNK-70 batch evaluation, DNK-71
 protected characteristics and DNK-72 Fieldkit on its own with XLSForm. From the first bank
-pilot's requirements: DNK-93 Fieldkit Web (ADR-009), then DNK-80 pre-qualification on the lender's website without documents, DNK-81
+pilot's requirements: DNK-93 Fieldkit Web (ADR-009) with DNK-95 to DNK-99, Fieldkit on its own like Tally (ADR-010), then DNK-80 pre-qualification on the lender's website without documents, DNK-81
 the intake queue for branch staff and DNK-82 verified evaluation with declared-versus-verified
 gaps. Define and agree the detailed
 story order at phase entry; see the [approved scope](delivery-plan.md#phase-2--assisted-creation-fieldkit-and-governance).
