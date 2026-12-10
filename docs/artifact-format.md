@@ -150,6 +150,28 @@ a release without parsing graphs.
   hides. Adding or changing a condition is a breaking change (the field becomes required for
   some requests); removing one is compatible. Studio's field table writes both parts and reads
   back only an `allOf` it would write itself; any other `allOf` is edited as JSON.
+- Since DNK-97 (additive), for forms built in Fieldkit's editor, which have no decision behind
+  them:
+  - a string field's `x-donka.widget: "long"` asks for several lines of text;
+  - a multiple-choice field is an array of allowed values, labelled like a single choice, with
+    `"minItems": 1` when an answer is required:
+
+    ```json
+    "channels": {
+      "type": "array",
+      "items": { "type": "string", "enum": ["phone", "email", "branch"] },
+      "uniqueItems": true,
+      "x-donka": { "label": { "en": "How can we reach you?", "fr": "Comment vous joindre ?" },
+                   "options": { "phone": { "en": "Phone", "fr": "Téléphone" } } }
+    }
+    ```
+
+  - the root's `x-donka.form.title` names the form, `x-donka.form.steps` groups its questions
+    into pages (`[{ "title": { … }, "fields": ["channels", …] }]`), `x-donka.form.ending`
+    (`{ "title": { … }, "text": { … } }`) is the screen shown with the reference once the answers
+    are sent, and `x-donka.form.theme.primary` (`"#00529b"`) is the form's own colour.
+
+  A decision's contract may use them too; Studio's field table edits an array field as JSON.
 - Entries under `.config/` are not decisions: Runtimes skip them when loading, so older Runtimes
   read these artifacts unchanged.
 - A Runtime refuses a request that breaks the contract with `400`; see the Runtime's
