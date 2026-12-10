@@ -14,6 +14,7 @@ import {
   personReport,
   reviewContest,
   getRecord,
+  getRequest,
   getSettings,
   listTokens,
   replayRecord,
@@ -26,6 +27,7 @@ const keys = {
   search: (projectId: string, query: LogQuery, offset: number) =>
     ['project', projectId, 'decision-log', 'search', query, offset] as const,
   record: (projectId: string, id: string) => ['project', projectId, 'decision-log', 'record', id] as const,
+  request: (projectId: string, id: string) => ['project', projectId, 'requests', id] as const,
   settings: (projectId: string) => ['project', projectId, 'decision-log', 'settings'] as const,
   tokens: ['decision-log-tokens'] as const,
   rules: (projectId: string) => ['project', projectId, 'retention-rules'] as const,
@@ -47,6 +49,17 @@ export function useRecord(projectId: string, id: string) {
   return useQuery({
     queryKey: keys.record(projectId, id),
     queryFn: () => getRecord(projectId, id),
+    enabled: id !== '',
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+  });
+}
+
+/** A request never changes; opening it is audited, so it is asked for once per visit. */
+export function useRequest(projectId: string, id: string) {
+  return useQuery({
+    queryKey: keys.request(projectId, id),
+    queryFn: () => getRequest(projectId, id),
     enabled: id !== '',
     staleTime: Infinity,
     refetchOnWindowFocus: false,

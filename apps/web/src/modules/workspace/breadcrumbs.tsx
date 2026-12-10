@@ -53,10 +53,10 @@ export function Breadcrumbs() {
             { label: project.name, href: projectHome(project.key) },
             ...(place.section === 'decision'
               ? [{ label: sections('decisions'), href: projectHome(project.key) }, { label: decisionKey }]
-              : place.section === 'decision-record'
+              : place.section === 'decision-record' || place.section === 'request'
                 ? [
                     { label: sections('decision-log'), href: projectHref('decision-log', project.key) },
-                    { label: sections('decision-record') },
+                    { label: sections(place.section) },
                   ]
                 : [{ label: sections(place.section) }]),
           ]

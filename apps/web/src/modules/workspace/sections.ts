@@ -46,11 +46,11 @@ export const RUNTIMES_ICON = RadioTower;
 export const SETTINGS_ICON = Settings;
 
 /** The section a page belongs to in the navigation: a decision's editor is under Decisions,
- * a request's review under Approvals, a record under the Decision log. */
+ * a request's review under Approvals, a record and a Fieldkit request under the Decision log. */
 export function navSection(section: ProjectSection): ProjectSection {
   if (section === 'decision') return 'decisions';
   if (section === 'approval') return 'approvals';
-  if (section === 'decision-record') return 'decision-log';
+  if (section === 'decision-record' || section === 'request') return 'decision-log';
   return section;
 }
 

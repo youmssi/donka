@@ -85,7 +85,8 @@ Runtime): a bounded queue, batches, retries with backoff; when the queue is full
 dropped and counted rather than slowing answers. The Runtime authenticates with a
 **decision-log token** an administrator issued for its environment, so a staging Runtime cannot
 write production records. Studio stores a record only when its release was published to that
-environment of its project. The feed format: [`decision-log-feed.md`](decision-log-feed.md).
+environment of its project. The feed format: [`decision-log-feed.md`](decision-log-feed.md). Fieldkit sends
+the requests it collects to the intake route with the same tokens: [`intake-route.md`](intake-route.md).
 
 `crates/decision-log` owns the records. Search fields stay readable; what the decision read and
 answered is encrypted with AES-256-GCM (`DONKA_DECISION_LOG_KEY`). Every member can search;

@@ -126,6 +126,20 @@ impl FromRequestParts<AppState> for RecordId {
     }
 }
 
+/// The intake request in the `{request_id}` path segment; a malformed id is `404 REQUEST_NOT_FOUND`.
+pub struct RequestId(pub Uuid);
+
+impl FromRequestParts<AppState> for RequestId {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, ApiError> {
+        path_id(parts, state, "request_id")
+            .await
+            .map(Self)
+            .ok_or(ApiError::RequestNotFound)
+    }
+}
+
 /// The retention rule in the `{rule_id}` path segment; a malformed id is `404 RETENTION_RULE_NOT_FOUND`.
 pub struct RuleId(pub Uuid);
 

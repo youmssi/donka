@@ -11,6 +11,7 @@ export type ProjectSection =
   | 'decision-log'
   | 'stability'
   | 'decision-record'
+  | 'request'
   | 'people-requests'
   | 'members'
   | 'settings'
@@ -35,6 +36,11 @@ export function decisionHref(projectKey: string, decisionKey: string): string {
 /** The review of one production request (`/projects/approval?p=credit-pme&a=<id>`). */
 export function approvalHref(projectKey: string, id: string): string {
   return projectHref('approval', projectKey, { a: id });
+}
+
+/** One request sent from Fieldkit (`/projects/request?p=credit-pme&r=<id>`). */
+export function requestHref(projectKey: string, id: string): string {
+  return projectHref('request', projectKey, { r: id });
 }
 
 /** One decision the Runtime made (`/projects/decision-record?p=credit-pme&r=<id>`). */

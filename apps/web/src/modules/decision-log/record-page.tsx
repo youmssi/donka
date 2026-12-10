@@ -178,7 +178,7 @@ function Summary({ record }: { record: DecisionRecord }) {
   );
 }
 
-function Detail({ label, children }: { label: string; children: ReactNode }) {
+export function Detail({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="grid gap-0.5">
       <dt className="text-xs text-muted-foreground">{label}</dt>
@@ -232,7 +232,7 @@ function ReplayResult({ record, replay }: { record: DecisionRecord; replay: Repl
   );
 }
 
-function JsonCard({ title, description, value }: { title: string; description?: string; value: unknown }) {
+export function JsonCard({ title, description, value }: { title: string; description?: string; value: unknown }) {
   return (
     <Card className="min-w-0">
       <CardHeader>
