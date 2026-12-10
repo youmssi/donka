@@ -25,10 +25,14 @@ Confirmed 2026-12-09 by the owner, at the planning of the Fieldkit story (ADR-00
   without Donka: forms from Fieldkit's editor, a JSON Schema file or a Donka release; responses to
   Fieldkit, a webhook or Donka; accounts, workspaces, a visual editor, a responses table and CSV
   export (DNK-95 to DNK-99). This work runs with DNK-93, before DNK-80.
+- Confirmed 2026-12-10 (ADR-011): a portal per organisation on its own domain, hosted or
+  installed; the Donka catalogue published from Studio; one question per screen (shadcn
+  Questionnaire) or pages (TanStack Form groups); Fieldkit's own theme with the organisation's
+  brand (DNK-99 to DNK-103).
 - `fieldkit` is MIT-licensed.
 - Fieldkit Web (DNK-93) starts now, in parallel with the last Phase 1 stories, as an owner
   exception to the Phase 1 exit gate; the other Phase 2 stories still wait for it. The order:
-  DNK-93 with DNK-95 to DNK-99, DNK-80, DNK-81, DNK-82, then Fieldkit Terrain with DNK-72, DNK-58, the rest of
+  DNK-93 with DNK-95 to DNK-103, DNK-80, DNK-81, DNK-82, then Fieldkit Terrain with DNK-72, DNK-58, the rest of
   DNK-56, and the assisted rule creation stories.
 
 ---
@@ -486,17 +490,107 @@ followed up in Studio.
 
 ---
 
-### DNK-99 — Share a form by link or embed it in a website
+### DNK-99 — A portal on the organisation's own domain
 
-**Type:** feature · **Repos:** Fieldkit · **Dependencies:** DNK-97 · **Size:** S
+**Type:** feature · **Repos:** Fieldkit · **Dependencies:** DNK-95, DNK-100, DNK-103 · **Size:** L
 
 #### Why
-Respondents reach a form from a message, a QR code or the organisation's own website.
+A bank wants one address on its own domain where a visitor picks a product and answers its
+questionnaire, with nothing to build or deploy beyond pointing the domain at Fieldkit.
+
+#### Decisions
+Confirmed 2026-12-10 (ADR-011): a portal per organisation; hosted and self-installed alike;
+pointing the domain is enough.
 
 #### Acceptance criteria
-- [ ] Each published form has a short public link and a QR code
-- [ ] An embed snippet shows the form in an iframe that resizes to its content; the embedding sites are listed per form and enforced with `frame-ancestors`
+- [ ] The portal shows the organisation's logo, headline, sections and a card per form; a card opens the form's page (what is asked, what is not, consent), then the questions, a summary to review and edit, and the result or a thank-you with the reference
+- [ ] A Donka portal is configured by naming a Donka project: every published decision with a catalogue entry appears, in its section and order; a newly published product appears without restarting Fieldkit
+- [ ] Fieldkit serves the portal whose domain the request names; an unknown domain gets a plain "not found" page
+- [ ] Hosted: an owner adds a domain, proves it with a DNS TXT record, and Fieldkit obtains and renews its certificate; installed: `FIELDKIT_PUBLIC_HOSTS` maps domains to portals behind the organisation's proxy
+- [ ] Each form keeps a direct link and a QR code; an embed snippet shows it in an iframe that resizes to its content, limited to the sites listed per form with `frame-ancestors`
 - [ ] A form can be closed, which shows a closing message instead of the questions
+- [ ] Live browser journeys at 390 px and desktop, EN/FR, light/dark: portal, product page, questions, review, result
+
+---
+
+### DNK-100 — Fieldkit's own theme, and the organisation's brand
+
+**Type:** feature · **Repos:** Fieldkit · **Dependencies:** DNK-93 · **Size:** M
+
+#### Why
+Fieldkit is a product of its own; it should not look like Donka Studio, and each organisation
+wants its portal in its colours.
+
+#### Decisions
+Confirmed 2026-12-10 (ADR-011): Fieldkit's own shadcn style and palette; an organisation sets
+logo, main colour, font, corner radius and light or dark; contrast is checked.
+
+#### Acceptance criteria
+- [ ] Fieldkit has its own shadcn style and palette, chosen from shadcn's current styles, light and dark
+- [ ] An organisation's brand (logo, main colour, font from a short list, radius, light/dark/device) becomes the theme's CSS variables, served by the server; no build per organisation
+- [ ] A main colour whose text contrast is below WCAG AA is refused with the reason, or paired with a readable foreground
+- [ ] The brand applies to the portal, the forms and the result; a preview shows it before saving
+
+---
+
+### DNK-101 — One question per screen, or pages of questions
+
+**Type:** feature · **Repos:** Fieldkit · **Dependencies:** DNK-93 · **Size:** M
+
+#### Why
+On a phone, one question per screen is faster and clearer for the public; a branch agent typing
+quickly prefers pages of several questions.
+
+#### Decisions
+Confirmed 2026-12-10 (ADR-011): shadcn's Questionnaire for one question per screen, TanStack Form
+1.33.6 form groups for pages; the owner chooses per form; the same contract and checks.
+
+#### Acceptance criteria
+- [ ] One question per screen uses shadcn's Questionnaire (Radix): choices, typed answers (number, date, email, phone), progress, keyboard shortcuts, skip for optional questions, resume after a reload
+- [ ] Pages use TanStack Form form groups; each page validates on its own before the next opens
+- [ ] Both read the same contract and show the contract's checks as errors in the respondent's language; no hand-written step logic remains
+- [ ] The default is one question per screen for the public and pages for the assisted mode; the form's owner can change it
+
+---
+
+### DNK-102 — Questions that depend on an earlier answer
+
+**Type:** feature · **Repos:** S, R, Fieldkit · **Dependencies:** DNK-37 (merged) · **Size:** M
+
+#### Why
+Some questions apply only to some applicants: years with the bank only for existing clients,
+company size only for businesses.
+
+#### Decisions
+Confirmed 2026-12-10 (ADR-011): `x-donka.when` on a field (`{ "field": "client", "equals": true }`
+or `"in": [...]`); Studio writes the matching draft-07 `if`/`then` so the Runtime requires the
+field only when it applies. Whether an applicant is a client is an answer the rules use.
+
+#### Acceptance criteria
+- [ ] Studio's contract editor sets a field's condition; the published contract carries `x-donka.when` and the matching `if`/`then`
+- [ ] The Runtime refuses a request missing a field whose condition holds, and accepts it when the condition does not hold
+- [ ] Fieldkit shows a question only when its condition holds, leaves its answer out otherwise, and checks it only when shown
+- [ ] `docs/artifact-format.md` documents `x-donka.when`; older readers ignore it
+
+---
+
+### DNK-103 — Publish a product catalogue from Studio
+
+**Type:** feature · **Repos:** S, Fieldkit · **Dependencies:** DNK-93 · **Size:** S
+
+#### Why
+The bank decides in Studio which products it offers and to whom; the portal should follow without
+a second configuration.
+
+#### Decisions
+Confirmed 2026-12-10 (ADR-011): the catalogue entry is set on each decision's form in Studio and
+published with the release (`x-donka.form.catalogue`: section, order, summary, duration, in
+English and French). A Fieldkit form's entry is set in Fieldkit's editor.
+
+#### Acceptance criteria
+- [ ] Studio sets, per decision, whether it appears in the portal, its section (for example Individuals, Businesses), order, summary and expected duration in EN/FR; the entry is published with the release and covered by its approval
+- [ ] Fieldkit lists a Donka project's catalogue from the Runtime's rules document, grouped by section and ordered
+- [ ] `docs/artifact-format.md` documents `x-donka.form.catalogue`; older readers ignore it
 
 ---
 
