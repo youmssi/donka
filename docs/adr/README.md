@@ -11,6 +11,7 @@
 | [007](007-sessions-on-our-own-pool.md) | Sessions on Studio's own pool; hashed tokens; CSRF header |
 | [008](008-hardware-matched-performance-baselines.md) | Studio performance baselines compare matching hardware and samples |
 | [009](009-fieldkit-web-from-the-release-contract.md) | Fieldkit Web draws its forms from the published release; `fieldkit-server` alone calls Donka |
+| [010](010-fieldkit-stands-alone.md) | Fieldkit stands alone: forms from Fieldkit, a JSON Schema file or a Donka release; responses to Fieldkit, a webhook or Donka |
 
 ## Product decisions (signed off 2026-09-28)
 
@@ -26,7 +27,7 @@
 | First customer | Bank or microfinance lender; starter pack: person scorecard, SME treasury evaluation |
 | Languages | English and French |
 | Licensing | Studio proprietary with a license key; Runtime and CLI MIT |
-| Fieldkit | Keeps its name, "by Donka"; separate open-source repo (`fieldkit`, MIT); server-side Runtime calls only (ADR-009) |
+| Fieldkit | Keeps its name, "by Donka"; separate open-source repo (`fieldkit`, MIT); server-side Runtime calls only (ADR-009); usable without Donka (ADR-010) |
 | Pricing structure | Annual license per deployment, tiered by environments and features |
 | Workflow | Tickets `DNK-<n>`; story PRs squash-merged by their author once CI is green |
 | Releases | release-please on `main` generates versions and changelogs (DNK-30); nothing published to registries under GoRules names |
