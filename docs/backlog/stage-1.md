@@ -2166,3 +2166,30 @@ settle before the journey ends. Keep the page-error assertion and all release br
 
 - Changing sign-out behavior, authentication APIs, or the suite's page-error checks.
 
+---
+
+### DNK-94 — Sign out in one navigation
+
+**Type:** fix · **Repos:** S · **Dependencies:** DNK-91 (merged) · **Size:** S
+
+#### Why
+The release matrix of Studio 0.2.0 failed two WebKit cases at sign-out: a Next.js route fetch
+for the sign-in page was cancelled and reported as a page error. Signing out cleared the whole
+query cache, so the signed-in frame read the session again, found none and sent the browser to
+sign-in on its own, while the account menu was sending it to the signed-out confirmation. The
+two navigations raced: WebKit reported the cancelled one, and a person could land on sign-in
+without the confirmation.
+
+#### Decisions
+Recorded 2026-12-10. After the session ends, the account menu loads the sign-in page in full
+(`/<locale>/sign-in?signedOut=1`): one navigation, and a page load that drops everything held
+in memory for the person who left. The sign-out mutation no longer clears the cache. When the
+server cannot be reached, the menu still leaves the signed-in pages with a client navigation.
+
+#### Acceptance criteria
+- [ ] Signing out makes exactly one navigation, to the sign-in page with the signed-out confirmation shown
+- [ ] Nothing cached for the person who left survives the sign-out
+- [ ] The full release matrix passes in Chromium, Firefox and WebKit without retries or skipped cases
+
+#### Out of scope
+Changing the session API, the sign-in page or the suite's page-error checks.

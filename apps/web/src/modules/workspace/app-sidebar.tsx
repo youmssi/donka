@@ -271,9 +271,16 @@ function AccountMenu() {
 
   async function handleSignOut() {
     const result = await signOut.mutateAsync();
-    // Even if the server could not be reached, leave the signed-in pages; the
-    // cookie then expires on its own.
-    router.replace(result.ok ? '/sign-in?signedOut=1' : '/sign-in');
+    if (result.ok) {
+      // A full page load, not a client navigation: it drops everything held in memory for the
+      // user who left, and it is the only navigation. Clearing the cache here instead made the
+      // signed-in frame see no session and start a second navigation to sign-in.
+      window.location.replace(`/${locale}/sign-in?signedOut=1`);
+      return;
+    }
+    // The server could not be reached: leave the signed-in pages; the cookie then expires on
+    // its own.
+    router.replace('/sign-in');
   }
 
   return (
