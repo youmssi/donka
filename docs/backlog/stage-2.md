@@ -384,10 +384,10 @@ desktop build; MIT. The `fieldkit` repository follows the playbook from its firs
 
 #### Acceptance criteria
 - [x] Choosing a product shows its questionnaire drawn from the published release's contract: labels and help in English and French, allowed values, required fields and validation identical to the Runtime's; no form is configured outside Studio
-- [ ] Studio defines, next to the contract and published with the release, the order of questions in steps, a label per allowed value in English and French, the wording of each result and the bank's name and colours; a rule change publishes a new form
+- [ ] Studio defines, next to the contract and published with the release, the order of questions in steps, a label per allowed value in English and French and the wording of each result; a rule change publishes a new form (the bank's name and colours are set in Fieldkit, DNK-100)
 - [x] The self-service mode needs no account, accepts no file, identity or account number, shows one step at a time with progress, keeps answers across a lost connection, and reads well at 390 px
 - [ ] The assisted mode requires a signed-in agent with a second sign-in step; the agent fills the same form with the client and opens the request in Studio
-- [ ] `fieldkit-server` holds the Runtime token, limits requests, rejects automated submissions, issues the reference code and records consent; the browser never reaches the Runtime or Studio, and only its two calls cross into the internal zone
+- [x] `fieldkit-server` holds the Runtime token, limits requests, rejects automated submissions, issues the reference code and records consent; the browser never reaches the Runtime or Studio, and only its two calls cross into the internal zone
 - [ ] Each request reaches Studio's dedicated route with the answers, the release version and the decision reference; a Runtime or Studio outage keeps the answers and shows a clear message
 - [ ] Installed on the internal network only, the self-service mode is off and the assisted mode works from a branch browser; the deployment guide shows both network layouts
 - [ ] Signed image, SBOM and provenance like Studio and the Runtime; CI with format, lint, types, tests, audit and live browser journeys in EN/FR, light/dark, desktop and 390 px
@@ -395,6 +395,17 @@ desktop build; MIT. The `fieldkit` repository follows the playbook from its firs
 Amended 2026-12-10 (ADR-010): Fieldkit also stands alone; forms without Donka, accounts, the
 editor, responses and sharing are DNK-95 to DNK-99. The form uses shadcn/ui components and
 TanStack Form field validation as published, reused from Studio where Studio has them.
+
+Amended 2026-12-10 (product owner):
+- **Brand:** the bank's name, logo and colours are set in Fieldkit by the workspace's owner,
+  with a preview (DNK-100); Studio publishes only the presentation that belongs to the decision
+  (steps, value labels, result wording).
+- **Studio's intake route:** `fieldkit-server` calls it with a Fieldkit token issued in Studio.
+  Studio stores each request with its answers, the release version, the decision reference and
+  the consent given. The agent's "open in Studio" link points to that request; the queue
+  screens to follow requests up come with DNK-81.
+- **Assisted mode:** an agent signs in to Fieldkit with a second step before filling a form
+  with a client.
 
 #### Out of scope
 The offline field product (Fieldkit Terrain), XLSForm (DNK-72), Fieldkit's own editor and
@@ -501,6 +512,10 @@ questionnaire, with nothing to build or deploy beyond pointing the domain at Fie
 #### Decisions
 Confirmed 2026-12-10 (ADR-011): a portal per organisation; hosted and self-installed alike;
 pointing the domain is enough.
+
+Amended 2026-12-10 (product owner): hosted domains run behind Caddy with on-demand TLS. Fieldkit
+records the domains an owner adds, checks each one's DNS TXT proof, and answers Caddy's `ask`
+endpoint, so a certificate is issued only for a proven domain.
 
 #### Acceptance criteria
 - [x] The portal shows the organisation's logo, headline, sections and a card per form; a card opens the form's page (what is asked, what is not, consent), then the questions, a summary to review and edit, and the result or a thank-you with the reference
