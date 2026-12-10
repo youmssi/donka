@@ -133,7 +133,8 @@
     "clientId": "Utilisez 1 à {max} caractères.",
     "scopes": "Séparez les portées par des espaces ; sans guillemets ni barres obliques inverses, 20 au plus.",
     "oneLine": "Écrivez-le sur une seule ligne.",
-    "wholeNumber": "Saisissez un nombre entier."
+    "wholeNumber": "Saisissez un nombre entier.",
+    "conditionValues": "Saisissez une ou plusieurs réponses acceptées par ce champ, séparées par des virgules."
   },
   "signIn": {
     "title": "Connexion",
@@ -1198,7 +1199,17 @@
     "orderHint": "Le plus petit en premier dans la rubrique.",
     "minutes": "Temps de réponse (minutes)",
     "minutesHint": "Affiché au demandeur ; laissez vide pour ne rien indiquer.",
-    "saveCatalogue": "Enregistrer l'entrée du portail"
+    "saveCatalogue": "Enregistrer l'entrée du portail",
+    "conditional": "Conditionnel",
+    "askedWhen": "posé si {field} vaut {values}",
+    "askWhen": "Poser seulement si",
+    "askWhenHint": "Un champ précédent dont la réponse décide. La question est alors obligatoire.",
+    "always": "Toujours",
+    "whenValues": "Sa réponse est",
+    "whenValuesHint": "Séparées par des virgules, par ex. private, public.",
+    "whenValuesBoolean": "true ou false.",
+    "whenValuesOneOf": "Séparées par des virgules, parmi {values}.",
+    "removeDependents": "D’autres champs sont posés selon celui-ci : {fields}. Changez d’abord leur condition."
   },
   "tableChecks": {
     "button": "Contrôle des tables",

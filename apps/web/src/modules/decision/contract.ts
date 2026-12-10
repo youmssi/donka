@@ -36,6 +36,15 @@ export interface InputField {
   identifier: boolean;
   /** Marked by the project owner for decision governance. */
   protected: boolean;
+  /** Asked only when an earlier answer calls for it, and then required (DNK-102). */
+  when?: Condition;
+}
+
+/** A field's condition: the answer at `field` is one of `values`. */
+export interface Condition {
+  /** Dotted path of the field whose answer decides. */
+  field: string;
+  values: (string | number | boolean)[];
 }
 
 type Json = Record<string, unknown>;
@@ -56,6 +65,8 @@ const LEAF_KEYS = new Set([
   HINTS,
 ]);
 const OBJECT_KEYS = new Set(['type', 'properties', 'required', '$schema', 'title', 'description', HINTS]);
+/** The root may also carry the conditions the table writes itself (`allOf` of `if`/`then`). */
+const ROOT_KEYS = new Set([...OBJECT_KEYS, 'allOf']);
 
 function isObject(value: unknown): value is Json {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -136,7 +147,8 @@ export function schemaToFields(schema: Json | null): InputField[] | null {
   if (schema === null) return [];
   const fields: InputField[] = [];
   const walk = (node: Json, prefix: string, parentRequired: boolean): boolean => {
-    if (Object.keys(node).some((key) => !OBJECT_KEYS.has(key))) return false;
+    const keys = prefix ? OBJECT_KEYS : ROOT_KEYS;
+    if (Object.keys(node).some((key) => !keys.has(key))) return false;
     if (node.type !== 'object' || (node.properties !== undefined && !isObject(node.properties))) return false;
     const required = new Set(Array.isArray(node.required) ? node.required.filter((r) => typeof r === 'string') : []);
     for (const [name, property] of Object.entries(isObject(node.properties) ? node.properties : {})) {
@@ -170,15 +182,76 @@ export function schemaToFields(schema: Json | null): InputField[] | null {
         pii: hints.pii === true || hints.identifier === true,
         identifier: hints.identifier === true,
         protected: hints.protected === true,
+        ...(readCondition(hints.when) ?? {}),
       });
     }
     return true;
   };
-  return walk(schema, '', true) ? fields : null;
+  if (!walk(schema, '', true)) return null;
+  // The conditions must be exactly the ones the table writes; anything else is edited as JSON.
+  const expected = conditions(fields);
+  const actual = schema.allOf;
+  if (actual === undefined ? expected !== undefined : JSON.stringify(actual) !== JSON.stringify(expected)) return null;
+  return fields;
+}
+
+function readCondition(value: unknown): { when: Condition } | undefined {
+  if (!isObject(value) || typeof value.field !== 'string' || !isValidPath(value.field)) return undefined;
+  const isValue = (v: unknown): v is string | number | boolean =>
+    typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean';
+  if (isValue(value.equals)) return { when: { field: value.field, values: [value.equals] } };
+  if (Array.isArray(value.in) && value.in.length > 0 && value.in.every(isValue)) {
+    return { when: { field: value.field, values: value.in } };
+  }
+  return undefined;
+}
+
+/** The hint for a condition: `equals` for one value, `in` for several. */
+function writeCondition(condition: Condition): Json {
+  return condition.values.length === 1
+    ? { field: condition.field, equals: condition.values[0] }
+    : { field: condition.field, in: condition.values };
+}
+
+/** A schema that holds `inner` at `path`, every object on the way required. */
+function nested(path: string[], inner: () => Json): Json {
+  const [name = '', ...rest] = path;
+  return {
+    required: [name],
+    properties: { [name]: rest.length === 0 ? inner() : nested(rest, inner) },
+  };
+}
+
+/**
+ * The draft-07 rules that make each conditional field required when its condition holds, so the
+ * engine and the Runtime refuse what the form would: `if` the answer is one of the values, `then`
+ * the field is there. `undefined` when no field has a condition.
+ */
+function conditions(fields: InputField[]): Json[] | undefined {
+  const blocks = fields.flatMap((field) => {
+    if (!field.when) return [];
+    const { values } = field.when;
+    const match: Json = values.length === 1 ? { const: values[0] } : { enum: values };
+    const segments = field.path.split('.');
+    const parent = segments.slice(0, -1);
+    const last = segments[segments.length - 1];
+    return [
+      {
+        if: nested(field.when.field.split('.'), () => match),
+        then: parent.length === 0 ? { required: [last] } : nested(parent, () => ({ required: [last] })),
+      },
+    ];
+  });
+  return blocks.length > 0 ? blocks : undefined;
+}
+
+/** Fields whose condition reads `path`: they cannot stay once it is removed or renamed. */
+export function dependentsOf(fields: InputField[], path: string): InputField[] {
+  return fields.filter((field) => field.when?.field === path);
 }
 
 /** The hints the table edits on a field; every other hint (option labels, widget…) is kept as it was. */
-const TABLE_HINTS = new Set(['label', 'help', 'pii', 'identifier', 'protected']);
+const TABLE_HINTS = new Set(['label', 'help', 'pii', 'identifier', 'protected', 'when']);
 
 /** The node at a dotted path of a schema, if it is there. */
 function nodeAt(schema: Json | null | undefined, path: string[]): Json | undefined {
@@ -213,8 +286,8 @@ export function fieldsToSchema(fields: InputField[], previous: Json | null = nul
       const properties = node.properties as Json;
       const last = index === segments.length - 1;
       const required = last
-        ? field.required
-        : fields.some((f) => f.path.startsWith(`${segments.slice(0, index + 1).join('.')}.`) && f.required);
+        ? isRequired(field)
+        : fields.some((f) => f.path.startsWith(`${segments.slice(0, index + 1).join('.')}.`) && isRequired(f));
       if (required) {
         const list = (node.required as string[] | undefined) ?? [];
         if (!list.includes(segment)) node.required = [...list, segment];
@@ -228,7 +301,14 @@ export function fieldsToSchema(fields: InputField[], previous: Json | null = nul
       }
     });
   }
+  const rules = conditions(fields);
+  if (rules) root.allOf = rules;
   return root;
+}
+
+/** A conditional field is required only when its condition holds, never always. */
+function isRequired(field: InputField): boolean {
+  return field.required && !field.when;
 }
 
 function leaf(field: InputField, previous?: Json): Json {
@@ -249,6 +329,7 @@ function leaf(field: InputField, previous?: Json): Json {
   if (field.pii || field.identifier) hints.pii = true;
   if (field.identifier) hints.identifier = true;
   if (field.protected) hints.protected = true;
+  if (field.when) hints.when = writeCondition(field.when);
   if (Object.keys(hints).length > 0) schema[HINTS] = hints;
   return schema;
 }

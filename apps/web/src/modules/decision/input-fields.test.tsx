@@ -172,3 +172,46 @@ it("lists the decision in the organisation's portal, published with the contract
   await user.click(within(sheet).getByRole('button', { name: 'Save portal entry' }));
   expect(readInputSchema(onChange.mock.lastCall?.[0])).toBeNull();
 });
+
+it('asks a question only for some answers to an earlier one, and keeps that one while it is used', async () => {
+  const user = userEvent.setup();
+  const onChange = vi.fn();
+  const contract = {
+    type: 'object',
+    properties: { employment: { type: 'string', enum: ['public', 'private'] } },
+    required: ['employment'],
+  };
+  const withContract = {
+    ...graph,
+    nodes: graph.nodes.map((node) =>
+      node.type === 'inputNode' ? { ...node, content: { schema: JSON.stringify(contract) } } : node,
+    ),
+  };
+  renderWithProviders(<Harness initial={withContract} onChange={onChange} />);
+  const sheet = await screen.findByRole('dialog', { name: 'Input fields' });
+
+  await user.click(within(sheet).getByRole('button', { name: 'Add field' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Add an input field' });
+  await user.click(within(dialog).getByLabelText('Field'));
+  await user.paste('employer');
+  await user.click(within(dialog).getByRole('combobox', { name: 'Ask only when' }));
+  await user.click(await screen.findByRole('option', { name: 'employment' }));
+  expect(within(dialog).getByRole('checkbox', { name: 'Required' })).toBeDisabled();
+  await user.click(within(dialog).getByLabelText('Its answer is'));
+  await user.paste('self-employed');
+  await user.click(within(dialog).getByRole('button', { name: 'Save field' }));
+  expect(await within(dialog).findByText(/one or more answers this field accepts/)).toBeInTheDocument();
+  await user.clear(within(dialog).getByLabelText('Its answer is'));
+  await user.paste('private');
+  await user.click(within(dialog).getByRole('button', { name: 'Save field' }));
+
+  expect(await within(sheet).findByText('asked when employment is private')).toBeInTheDocument();
+  expect(within(sheet).getByText('Conditional')).toBeInTheDocument();
+  expect(within(sheet).getByRole('button', { name: 'Remove employment' })).toBeDisabled();
+  const schema = readInputSchema(onChange.mock.lastCall?.[0]);
+  expect(schema).toMatchObject({
+    required: ['employment'],
+    properties: { employer: { 'x-donka': { when: { field: 'employment', equals: 'private' } } } },
+    allOf: [{ if: { properties: { employment: { const: 'private' } } }, then: { required: ['employer'] } }],
+  });
+});
