@@ -132,7 +132,8 @@
     "notPast": "Choose today or a later day.",
     "clientId": "Use 1 to {max} characters.",
     "scopes": "Separate scopes with spaces; no quotes or backslashes, at most 20.",
-    "oneLine": "Write it on one line."
+    "oneLine": "Write it on one line.",
+    "wholeNumber": "Enter a whole number."
   },
   "signIn": {
     "title": "Sign in",
@@ -1185,7 +1186,19 @@
     "protected": "{node} reads protected field {path}. Review this use before production.",
     "protectedLong": "Protected field",
     "review": "Review input fields",
-    "dismiss": "Dismiss"
+    "dismiss": "Dismiss",
+    "portalTab": "Portal",
+    "portalDescription": "Whether this decision appears in the organisation's Fieldkit portal, and where. The entry is published with the release.",
+    "listed": "Show in the portal",
+    "sectionEn": "Section (English)",
+    "sectionFr": "Section (French)",
+    "summaryEn": "Summary (English)",
+    "summaryFr": "Summary (French)",
+    "order": "Order",
+    "orderHint": "Smallest first within the section.",
+    "minutes": "Time to answer (minutes)",
+    "minutesHint": "Shown to the applicant; leave empty to say nothing.",
+    "saveCatalogue": "Save portal entry"
   },
   "tableChecks": {
     "button": "Table checks",

@@ -108,8 +108,29 @@ a release without parsing graphs.
 - Draft-07, the version the engine validates with. The root is always `"type": "object"`: the
   request's `context`.
 - Presentation hints sit beside the standard keywords under `x-donka`, which validation ignores:
-  `label` and `help` (`{ "en": …, "fr": … }`), `widget`, `order`, `step`, and `pii: true` for
-  personal data. Studio removes `pii` fields from what it sends to be explained.
+  `label` and `help` (`{ "en": …, "fr": … }`), `widget` (`"phone"` asks for a telephone number),
+  `order`, `step`, and `pii: true` for personal data. Studio removes `pii` fields from what it
+  sends to be explained. Readers ignore a hint they do not know, and Studio's field table keeps
+  the hints it does not edit.
+- Since DNK-103 (additive), the root's `x-donka.form.catalogue` lists the decision in the
+  organisation's Fieldkit portal; a decision without one is not listed. Studio sets it in the
+  contract's **Portal** tab, and it is published, and approved, with the release:
+
+  ```json
+  "x-donka": {
+    "form": {
+      "catalogue": {
+        "section": { "en": "Individuals", "fr": "Particuliers" },
+        "order": 1,
+        "summary": { "en": "For salaried employees", "fr": "Pour les salariés" },
+        "minutes": 3
+      }
+    }
+  }
+  ```
+
+  Entries with the same `section` are grouped, smallest `order` first; `summary` and `minutes`
+  (how long answering takes) are optional.
 - Entries under `.config/` are not decisions: Runtimes skip them when loading, so older Runtimes
   read these artifacts unchanged.
 - A Runtime refuses a request that breaks the contract with `400`; see the Runtime's

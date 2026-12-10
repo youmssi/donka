@@ -25,17 +25,21 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 
 import {
+  contractText,
   emptyField,
   FIELD_TYPES,
   fieldsToSchema,
   hasInputNode,
   isValidPath,
   parseValues,
+  readCatalogue,
   readInputSchema,
   schemaText,
   schemaToFields,
   STRING_FORMATS,
+  writeCatalogue,
   writeInputSchema,
+  type Catalogue,
   type InputField,
 } from './contract';
 import { parseObject } from './schema';
@@ -61,7 +65,7 @@ export function InputFieldsSheet({ graph, onChange, editable, open, onOpenChange
   const [editing, setEditing] = useState<{ index: number | null; field: InputField } | null>(null);
 
   function writeFields(next: InputField[]) {
-    onChange(writeInputSchema(graph, next.length === 0 ? '' : schemaText(fieldsToSchema(next))));
+    onChange(writeInputSchema(graph, contractText(fieldsToSchema(next, schema ?? null))));
   }
 
   return (
@@ -81,6 +85,7 @@ export function InputFieldsSheet({ graph, onChange, editable, open, onOpenChange
         <Tabs defaultValue="fields" className="min-h-0 flex-1 gap-3 overflow-y-auto px-4 pb-4">
           <TabsList>
             <TabsTrigger value="fields">{t('fieldsTab')}</TabsTrigger>
+            <TabsTrigger value="portal">{t('portalTab')}</TabsTrigger>
             <TabsTrigger value="json">{t('jsonTab')}</TabsTrigger>
           </TabsList>
           <TabsContent value="fields" className="grid gap-3">
@@ -111,6 +116,17 @@ export function InputFieldsSheet({ graph, onChange, editable, open, onOpenChange
                 </Button>
               </div>
             ) : null}
+          </TabsContent>
+          <TabsContent value="portal">
+            <CatalogueForm
+              // A new form when the entry changes elsewhere (the JSON tab, another draft).
+              key={JSON.stringify(schema === undefined ? null : readCatalogue(schema))}
+              initial={schema === undefined ? null : readCatalogue(schema)}
+              editable={canEdit && schema !== undefined}
+              onSave={(catalogue) =>
+                onChange(writeInputSchema(graph, contractText(writeCatalogue(schema ?? null, catalogue))))
+              }
+            />
           </TabsContent>
           <TabsContent value="json">
             <JsonEditor
@@ -573,5 +589,130 @@ function JsonEditor({
         </div>
       ) : null}
     </div>
+  );
+}
+
+const catalogueSchema = z
+  .object({
+    listed: z.boolean(),
+    sectionEn: z.string(),
+    sectionFr: z.string(),
+    order: z.string(),
+    summaryEn: z.string(),
+    summaryFr: z.string(),
+    minutes: z.string(),
+  })
+  .superRefine((value, ctx) => {
+    if (!value.listed) return;
+    for (const key of ['sectionEn', 'sectionFr'] as const) {
+      if (value[key].trim() === '') ctx.addIssue({ code: 'custom', path: [key], message: 'required' });
+    }
+    if (value.order.trim() !== '' && !Number.isInteger(Number(value.order))) {
+      ctx.addIssue({ code: 'custom', path: ['order'], message: 'wholeNumber' });
+    }
+    const minutes = Number(value.minutes);
+    if (value.minutes.trim() !== '' && (!Number.isInteger(minutes) || minutes < 1)) {
+      ctx.addIssue({ code: 'custom', path: ['minutes'], message: 'wholeNumber' });
+    }
+  });
+
+type CatalogueValues = z.infer<typeof catalogueSchema>;
+
+function catalogueValues(entry: Catalogue | null): CatalogueValues {
+  return {
+    listed: entry !== null,
+    sectionEn: entry?.section.en ?? '',
+    sectionFr: entry?.section.fr ?? '',
+    order: entry ? String(entry.order) : '',
+    summaryEn: entry?.summary.en ?? '',
+    summaryFr: entry?.summary.fr ?? '',
+    minutes: entry?.minutes === undefined ? '' : String(entry.minutes),
+  };
+}
+
+function toCatalogue(value: CatalogueValues): Catalogue | null {
+  if (!value.listed) return null;
+  const minutes = toNumber(value.minutes);
+  return {
+    section: { en: value.sectionEn.trim(), fr: value.sectionFr.trim() },
+    order: toNumber(value.order) ?? 0,
+    summary: { en: value.summaryEn.trim(), fr: value.summaryFr.trim() },
+    ...(minutes === undefined ? {} : { minutes }),
+  };
+}
+
+/**
+ * The decision's entry in the organisation's portal (DNK-103): whether Fieldkit lists it, under
+ * which section and in which order, with a summary and how long it takes. Saved with the draft,
+ * so it is published with the release and covered by its approval.
+ */
+function CatalogueForm({
+  initial,
+  editable,
+  onSave,
+}: {
+  initial: Catalogue | null;
+  editable: boolean;
+  onSave: (catalogue: Catalogue | null) => void;
+}) {
+  const t = useTranslations('inputFields');
+  const form = useAppForm({
+    defaultValues: catalogueValues(initial),
+    validators: { onChange: catalogueSchema, onSubmit: catalogueSchema },
+    onSubmit: ({ value }) => onSave(toCatalogue(value)),
+  });
+
+  return (
+    <form.AppForm>
+      <form.Form className="grid gap-4">
+        <p className="text-sm text-muted-foreground">{t('portalDescription')}</p>
+        <fieldset disabled={!editable} className="grid gap-4">
+          <FieldGroup className="gap-4">
+            <form.AppField name="listed">
+              {(field) => (
+                <field.CheckboxField label={t('listed')} className="w-auto gap-2" labelClassName="font-normal" />
+              )}
+            </form.AppField>
+            <form.Subscribe selector={(state) => state.values.listed}>
+              {(listed) =>
+                listed ? (
+                  <>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <form.AppField name="sectionEn">
+                        {(field) => <field.TextField label={t('sectionEn')} placeholder="Individuals" required />}
+                      </form.AppField>
+                      <form.AppField name="sectionFr">
+                        {(field) => <field.TextField label={t('sectionFr')} placeholder="Particuliers" required />}
+                      </form.AppField>
+                      <form.AppField name="summaryEn">
+                        {(field) => <field.TextField label={t('summaryEn')} multiline rows={2} />}
+                      </form.AppField>
+                      <form.AppField name="summaryFr">
+                        {(field) => <field.TextField label={t('summaryFr')} multiline rows={2} />}
+                      </form.AppField>
+                      <form.AppField name="order">
+                        {(field) => <field.TextField label={t('order')} hint={t('orderHint')} inputMode="numeric" />}
+                      </form.AppField>
+                      <form.AppField name="minutes">
+                        {(field) => (
+                          <field.TextField label={t('minutes')} hint={t('minutesHint')} inputMode="numeric" />
+                        )}
+                      </form.AppField>
+                    </div>
+                  </>
+                ) : null
+              }
+            </form.Subscribe>
+          </FieldGroup>
+        </fieldset>
+        {editable ? (
+          <div>
+            <Button type="submit" size="sm">
+              {t('saveCatalogue')}
+            </Button>
+          </div>
+        ) : null}
+      </form.Form>
+    </form.AppForm>
   );
 }

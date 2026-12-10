@@ -177,9 +177,35 @@ export function schemaToFields(schema: Json | null): InputField[] | null {
   return walk(schema, '', true) ? fields : null;
 }
 
-/** The schema for `fields`: objects for dotted paths, `required` where every field below is. */
-export function fieldsToSchema(fields: InputField[]): Json {
-  const root: Json = { $schema: SCHEMA_ID, type: 'object', properties: {} };
+/** The hints the table edits on a field; every other hint (option labels, widget…) is kept as it was. */
+const TABLE_HINTS = new Set(['label', 'help', 'pii', 'identifier', 'protected']);
+
+/** The node at a dotted path of a schema, if it is there. */
+function nodeAt(schema: Json | null | undefined, path: string[]): Json | undefined {
+  let node: unknown = schema;
+  for (const segment of path) {
+    if (!isObject(node) || !isObject(node.properties)) return undefined;
+    node = node.properties[segment];
+  }
+  return isObject(node) ? node : undefined;
+}
+
+/** What the table does not edit on an object (its title, description and hints), copied from before. */
+function kept(previous: Json | undefined): Json {
+  const out: Json = {};
+  for (const key of ['title', 'description', HINTS]) {
+    if (previous?.[key] !== undefined) out[key] = previous[key];
+  }
+  return out;
+}
+
+/**
+ * The schema for `fields`: objects for dotted paths, `required` where every field below is.
+ * What the table does not edit (the form's hints such as its catalogue entry, a group's label,
+ * a field's option labels) is kept from `previous`.
+ */
+export function fieldsToSchema(fields: InputField[], previous: Json | null = null): Json {
+  const root: Json = { $schema: SCHEMA_ID, ...kept(previous ?? undefined), type: 'object', properties: {} };
   for (const field of fields) {
     const segments = field.path.split('.');
     let node = root;
@@ -193,10 +219,11 @@ export function fieldsToSchema(fields: InputField[]): Json {
         const list = (node.required as string[] | undefined) ?? [];
         if (!list.includes(segment)) node.required = [...list, segment];
       }
+      const before = nodeAt(previous, segments.slice(0, index + 1));
       if (last) {
-        properties[segment] = leaf(field);
+        properties[segment] = leaf(field, before);
       } else {
-        properties[segment] ??= { type: 'object', properties: {} };
+        properties[segment] ??= { ...kept(before), type: 'object', properties: {} };
         node = properties[segment] as Json;
       }
     });
@@ -204,8 +231,10 @@ export function fieldsToSchema(fields: InputField[]): Json {
   return root;
 }
 
-function leaf(field: InputField): Json {
+function leaf(field: InputField, previous?: Json): Json {
   const schema: Json = { type: field.type };
+  if (typeof previous?.title === 'string') schema.title = previous.title;
+  if (typeof previous?.description === 'string') schema.description = previous.description;
   const numeric = field.type === 'number' || field.type === 'integer';
   if (numeric && field.minimum !== undefined) schema.minimum = field.minimum;
   if (numeric && field.maximum !== undefined) schema.maximum = field.maximum;
@@ -213,7 +242,8 @@ function leaf(field: InputField): Json {
   if (field.type === 'string' && field.maxLength !== undefined) schema.maxLength = field.maxLength;
   if (field.type === 'string' && field.format) schema.format = field.format;
   if (field.type !== 'boolean' && field.values.length > 0) schema.enum = field.values;
-  const hints: Json = {};
+  const before = isObject(previous?.[HINTS]) ? previous[HINTS] : {};
+  const hints: Json = Object.fromEntries(Object.entries(before).filter(([key]) => !TABLE_HINTS.has(key)));
   if (field.label.en || field.label.fr) hints.label = pick(field.label);
   if (field.help.en || field.help.fr) hints.help = pick(field.help);
   if (field.pii || field.identifier) hints.pii = true;
@@ -247,4 +277,69 @@ export function parseValues(text: string, type: FieldType): (string | number)[] 
 /** The schema as the editor stores it: indented JSON, or nothing when there are no fields. */
 export function schemaText(schema: Json | null): string {
   return schema === null ? '' : JSON.stringify(schema, null, 2);
+}
+
+/** The schema as stored, or nothing when it says nothing: no field, no hint, no other keyword. */
+export function contractText(schema: Json | null): string {
+  const empty =
+    schema === null ||
+    (Object.keys(schema).every((key) => ['$schema', 'type', 'properties'].includes(key)) &&
+      (!isObject(schema.properties) || Object.keys(schema.properties).length === 0));
+  return empty ? '' : schemaText(schema);
+}
+
+/**
+ * A decision's entry in the organisation's portal (DNK-103), published with the release under
+ * `x-donka.form.catalogue` on the contract's root. A decision without one is not listed.
+ */
+export interface Catalogue {
+  /** The portal's section, for example Individuals or Businesses; entries with the same section are grouped. */
+  section: Texts;
+  /** Position within its section, smallest first. */
+  order: number;
+  summary: Texts;
+  /** How long answering takes, in minutes; absent when not said. */
+  minutes?: number;
+}
+
+function formHints(schema: Json | null | undefined): Json {
+  const hints = isObject(schema?.[HINTS]) ? schema[HINTS] : {};
+  return isObject(hints.form) ? hints.form : {};
+}
+
+/** The decision's portal entry, or `null` when it is not listed. */
+export function readCatalogue(schema: Json | null | undefined): Catalogue | null {
+  const entry = formHints(schema).catalogue;
+  if (!isObject(entry)) return null;
+  const minutes = typeof entry.minutes === 'number' && entry.minutes > 0 ? entry.minutes : undefined;
+  return {
+    section: texts(entry.section),
+    order: typeof entry.order === 'number' && Number.isFinite(entry.order) ? entry.order : 0,
+    summary: texts(entry.summary),
+    ...(minutes === undefined ? {} : { minutes }),
+  };
+}
+
+/** The schema with its portal entry set, or removed for `null`; other hints stay as they were. */
+export function writeCatalogue(schema: Json | null, catalogue: Catalogue | null): Json | null {
+  if (schema === null && catalogue === null) return null;
+  const base: Json = schema ?? { $schema: SCHEMA_ID, type: 'object', properties: {} };
+  const hints: Json = { ...(isObject(base[HINTS]) ? base[HINTS] : {}) };
+  const form: Json = { ...formHints(base) };
+  if (catalogue === null) {
+    delete form.catalogue;
+  } else {
+    form.catalogue = {
+      section: pick(catalogue.section),
+      order: catalogue.order,
+      summary: pick(catalogue.summary),
+      ...(catalogue.minutes === undefined ? {} : { minutes: catalogue.minutes }),
+    };
+  }
+  if (Object.keys(form).length > 0) hints.form = form;
+  else delete hints.form;
+  const next: Json = { ...base };
+  if (Object.keys(hints).length > 0) next[HINTS] = hints;
+  else delete next[HINTS];
+  return next;
 }

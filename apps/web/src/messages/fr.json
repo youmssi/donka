@@ -132,7 +132,8 @@
     "notPast": "Choisissez aujourd'hui ou un jour suivant.",
     "clientId": "Utilisez 1 à {max} caractères.",
     "scopes": "Séparez les portées par des espaces ; sans guillemets ni barres obliques inverses, 20 au plus.",
-    "oneLine": "Écrivez-le sur une seule ligne."
+    "oneLine": "Écrivez-le sur une seule ligne.",
+    "wholeNumber": "Saisissez un nombre entier."
   },
   "signIn": {
     "title": "Connexion",
@@ -1185,7 +1186,19 @@
     "protected": "{node} lit le champ protégé {path}. Vérifiez cet usage avant la production.",
     "protectedLong": "Champ protégé",
     "review": "Revoir les champs d'entrée",
-    "dismiss": "Fermer"
+    "dismiss": "Fermer",
+    "portalTab": "Portail",
+    "portalDescription": "Si cette décision apparaît dans le portail Fieldkit de l'organisation, et où. L'entrée est publiée avec la version.",
+    "listed": "Afficher dans le portail",
+    "sectionEn": "Rubrique (anglais)",
+    "sectionFr": "Rubrique (français)",
+    "summaryEn": "Résumé (anglais)",
+    "summaryFr": "Résumé (français)",
+    "order": "Ordre",
+    "orderHint": "Le plus petit en premier dans la rubrique.",
+    "minutes": "Temps de réponse (minutes)",
+    "minutesHint": "Affiché au demandeur ; laissez vide pour ne rien indiquer.",
+    "saveCatalogue": "Enregistrer l'entrée du portail"
   },
   "tableChecks": {
     "button": "Contrôle des tables",
