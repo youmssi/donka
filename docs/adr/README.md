@@ -13,6 +13,7 @@
 | [009](009-fieldkit-web-from-the-release-contract.md) | Fieldkit Web draws its forms from the published release; `fieldkit-server` alone calls Donka |
 | [010](010-fieldkit-stands-alone.md) | Fieldkit stands alone: forms from Fieldkit, a JSON Schema file or a Donka release; responses to Fieldkit, a webhook or Donka |
 | [011](011-fieldkit-portal.md) | A Fieldkit portal per organisation on its own domain; catalogue published from Studio; one question per screen or pages; Fieldkit's own theme and the organisation's brand |
+| [012](012-fieldkit-accounts-on-better-auth.md) | Fieldkit form owners' accounts and workspaces on Better Auth, with Argon2id; session tokens not hashed, unlike Studio |
 
 ## Product decisions (signed off 2026-09-28)
 

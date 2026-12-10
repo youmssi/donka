@@ -437,7 +437,7 @@ A form owner needs to sign in, keep their forms and share them with colleagues.
 
 #### Decisions
 Confirmed 2026-12-10 (ADR-010): email and password or OpenID Connect; workspaces with owners and
-editors; PostgreSQL; respondents never need an account. Sessions and CSRF follow Studio's ADR-007.
+editors; PostgreSQL; respondents never need an account. Sessions and CSRF follow Studio's ADR-007; amended by ADR-012 (Better Auth).
 
 #### Acceptance criteria
 - [ ] Sign up, sign in, sign out, password reset by email; passwords hashed with Argon2id; sign-in attempts limited
