@@ -1,4 +1,5 @@
 import {
+  dependentsOf,
   emptyField,
   fieldsToSchema,
   isValidPath,
@@ -172,5 +173,71 @@ describe('the portal catalogue entry', () => {
     expect(writeCatalogue(created, null)).toEqual({ $schema: created?.$schema, type: 'object', properties: {} });
     expect(writeCatalogue(null, null)).toBeNull();
     expect(readCatalogue(fieldsToSchema([age]))).toBeNull();
+  });
+});
+
+describe('a question asked only for some answers (DNK-102)', () => {
+  const term: InputField = {
+    ...emptyField('loan.termMonths'),
+    type: 'integer',
+    required: true,
+    when: { field: 'applicant.employment', values: ['private'] },
+  };
+  const guarantor: InputField = {
+    ...emptyField('guarantor'),
+    when: { field: 'applicant.employment', values: ['public', 'private'] },
+  };
+
+  it('writes the condition as a hint and a draft-07 rule, never as always required', () => {
+    const schema = fieldsToSchema([employment, amount, term, guarantor]);
+    expect(schema.required).toBeUndefined();
+    expect(schema).toMatchObject({
+      properties: {
+        loan: {
+          properties: {
+            termMonths: {
+              type: 'integer',
+              'x-donka': { when: { field: 'applicant.employment', equals: 'private' } },
+            },
+          },
+        },
+        guarantor: { 'x-donka': { when: { field: 'applicant.employment', in: ['public', 'private'] } } },
+      },
+    });
+    expect(schema.allOf).toEqual([
+      {
+        if: {
+          required: ['applicant'],
+          properties: {
+            applicant: { required: ['employment'], properties: { employment: { const: 'private' } } },
+          },
+        },
+        then: { required: ['loan'], properties: { loan: { required: ['termMonths'] } } },
+      },
+      {
+        if: {
+          required: ['applicant'],
+          properties: {
+            applicant: { required: ['employment'], properties: { employment: { enum: ['public', 'private'] } } },
+          },
+        },
+        then: { required: ['guarantor'] },
+      },
+    ]);
+  });
+
+  it('reads back the conditions it wrote, and leaves rules it did not write to the JSON editor', () => {
+    const fields = [employment, amount, term, guarantor];
+    const schema = fieldsToSchema(fields);
+    expect(schemaToFields(schema)).toEqual(fields.map((f) => (f.when ? { ...f, required: false } : f)));
+
+    const edited = { ...schema, allOf: [{ if: { required: ['loan'] }, then: { required: ['applicant'] } }] };
+    expect(schemaToFields(edited)).toBeNull();
+    expect(schemaToFields({ ...schema, allOf: undefined })).toBeNull();
+  });
+
+  it('names the fields that depend on another', () => {
+    expect(dependentsOf([employment, term, guarantor], 'applicant.employment')).toEqual([term, guarantor]);
+    expect(dependentsOf([employment, term, guarantor], 'loan.termMonths')).toEqual([]);
   });
 });

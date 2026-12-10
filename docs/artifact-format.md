@@ -131,6 +131,25 @@ a release without parsing graphs.
 
   Entries with the same `section` are grouped, smallest `order` first; `summary` and `minutes`
   (how long answering takes) are optional.
+- Since DNK-102 (additive), a field's `x-donka.when` asks it only for some answers to an earlier
+  field: `{ "field": "applicant.employment", "equals": "private" }`, or `"in": [ … ]` for
+  several answers. Such a field is not in its object's `required`; the root's `allOf` holds one
+  draft-07 `if`/`then` per conditional field instead, so the engine and every Runtime refuse a
+  request that leaves it out while its condition holds, and accept one that leaves it out
+  otherwise:
+
+  ```json
+  "allOf": [{
+    "if": { "required": ["applicant"], "properties": { "applicant": {
+      "required": ["employment"], "properties": { "employment": { "const": "private" } } } } },
+    "then": { "required": ["loan"], "properties": { "loan": { "required": ["termMonths"] } } }
+  }]
+  ```
+
+  A form shows the field only while its condition holds, and leaves out the answers of fields it
+  hides. Adding or changing a condition is a breaking change (the field becomes required for
+  some requests); removing one is compatible. Studio's field table writes both parts and reads
+  back only an `allOf` it would write itself; any other `allOf` is edited as JSON.
 - Entries under `.config/` are not decisions: Runtimes skip them when loading, so older Runtimes
   read these artifacts unchanged.
 - A Runtime refuses a request that breaks the contract with `400`; see the Runtime's

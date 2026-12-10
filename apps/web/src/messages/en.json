@@ -133,7 +133,8 @@
     "clientId": "Use 1 to {max} characters.",
     "scopes": "Separate scopes with spaces; no quotes or backslashes, at most 20.",
     "oneLine": "Write it on one line.",
-    "wholeNumber": "Enter a whole number."
+    "wholeNumber": "Enter a whole number.",
+    "conditionValues": "Enter one or more answers this field accepts, separated by commas."
   },
   "signIn": {
     "title": "Sign in",
@@ -1198,7 +1199,17 @@
     "orderHint": "Smallest first within the section.",
     "minutes": "Time to answer (minutes)",
     "minutesHint": "Shown to the applicant; leave empty to say nothing.",
-    "saveCatalogue": "Save portal entry"
+    "saveCatalogue": "Save portal entry",
+    "conditional": "Conditional",
+    "askedWhen": "asked when {field} is {values}",
+    "askWhen": "Ask only when",
+    "askWhenHint": "An earlier field whose answer decides. The question is then required.",
+    "always": "Always",
+    "whenValues": "Its answer is",
+    "whenValuesHint": "Comma-separated, e.g. private, public.",
+    "whenValuesBoolean": "true or false.",
+    "whenValuesOneOf": "Comma-separated, among {values}.",
+    "removeDependents": "Other fields are asked depending on this one: {fields}. Change their condition first."
   },
   "tableChecks": {
     "button": "Table checks",

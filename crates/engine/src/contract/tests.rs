@@ -293,6 +293,31 @@ fn contract_changes_are_marked_breaking_or_compatible() {
         ]
     );
 
+    // A question asked only for some answers (DNK-102): adding or changing its condition is
+    // breaking, since it is then required; dropping the condition is compatible.
+    let mut conditional = contract();
+    conditional["properties"]["loan"]["properties"]["termMonths"] = json!({ "type": "integer" });
+    let mut asked = conditional.clone();
+    asked["properties"]["loan"]["properties"]["termMonths"]["x-donka"] =
+        json!({ "when": { "field": "applicant.employment", "equals": "private" } });
+    let mut changed = asked.clone();
+    changed["properties"]["loan"]["properties"]["termMonths"]["x-donka"]["when"] =
+        json!({ "field": "applicant.employment", "in": ["private", "public"] });
+    let kinds = |from: &Value, to: &Value| -> Vec<(String, ChangeKind, bool)> {
+        diff(Some(from), Some(to))
+            .into_iter()
+            .map(|c| (c.path, c.kind, c.breaking))
+            .collect()
+    };
+    let now_required = vec![("loan.termMonths".to_string(), ChangeKind::NowRequired, true)];
+    assert_eq!(kinds(&conditional, &asked), now_required);
+    assert_eq!(kinds(&asked, &changed), now_required);
+    assert_eq!(
+        kinds(&changed, &conditional),
+        [("loan.termMonths".into(), ChangeKind::NowOptional, false)]
+    );
+    assert!(kinds(&asked, &asked).is_empty());
+
     // A first contract only adds; dropping the contract removes everything.
     assert!(diff(None, Some(&before))
         .iter()
@@ -337,4 +362,37 @@ fn card_fields_are_found_by_name_and_by_card_like_value() {
             "payment.reference"
         ]
     );
+}
+
+#[test]
+fn a_conditional_question_is_required_only_when_its_condition_holds() {
+    // What Studio writes for "ask the term only to private-sector applicants" (DNK-102).
+    let mut schema = contract();
+    schema["properties"]["loan"]["properties"]["termMonths"] = json!({
+        "type": "integer",
+        "x-donka": { "when": { "field": "applicant.employment", "equals": "private" } }
+    });
+    schema["allOf"] = json!([{
+        "if": {
+            "required": ["applicant"],
+            "properties": { "applicant": {
+                "required": ["employment"],
+                "properties": { "employment": { "const": "private" } }
+            } }
+        },
+        "then": {
+            "required": ["loan"],
+            "properties": { "loan": { "required": ["termMonths"] } }
+        }
+    }]);
+    let graph = graph_with_schema(schema);
+    let request = |employment: &str, loan: Value| {
+        json!({
+            "applicant": { "age": 30, "nationalId": "X1", "employment": employment },
+            "loan": loan
+        })
+    };
+    assert!(!accepts_input(&graph, &request("private", json!({ "amount": 1000 }))).unwrap());
+    assert!(accepts_input(&graph, &request("private", json!({ "termMonths": 12 }))).unwrap());
+    assert!(accepts_input(&graph, &request("public", json!({ "amount": 1000 }))).unwrap());
 }

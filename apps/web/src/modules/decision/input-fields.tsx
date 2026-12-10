@@ -26,6 +26,7 @@ import { Textarea } from '@/components/ui/textarea';
 
 import {
   contractText,
+  dependentsOf,
   emptyField,
   FIELD_TYPES,
   fieldsToSchema,
@@ -142,10 +143,18 @@ export function InputFieldsSheet({ graph, onChange, editable, open, onOpenChange
           <FieldDialog
             initial={editing.field}
             taken={fields.filter((_, i) => i !== editing.index).map((f) => f.path)}
+            // A question can depend only on one asked before it, which also rules out loops.
+            earlier={editing.index === null ? fields : fields.slice(0, editing.index)}
             onCancel={() => setEditing(null)}
             onSave={(field) => {
+              const renamed = (f: InputField) =>
+                f.when?.field === editing.field.path && editing.index !== null
+                  ? { ...f, when: { ...f.when, field: field.path } }
+                  : f;
               const next =
-                editing.index === null ? [...fields, field] : fields.map((f, i) => (i === editing.index ? field : f));
+                editing.index === null
+                  ? [...fields, field]
+                  : fields.map((f, i) => (i === editing.index ? field : renamed(f)));
               writeFields(next);
               setEditing(null);
             }}
@@ -210,6 +219,7 @@ function FieldsTable({
                 <span className="block font-sans text-sm sm:hidden">{t(`types.${field.type}`)}</span>
                 <div className="mt-1 flex flex-wrap gap-1 font-sans">
                   {field.required ? <Badge variant="outline">{t('required')}</Badge> : null}
+                  {field.when ? <Badge variant="outline">{t('conditional')}</Badge> : null}
                   {field.identifier ? <Badge variant="secondary">{t('identifier')}</Badge> : null}
                   {field.pii && !field.identifier ? <Badge variant="secondary">{t('pii')}</Badge> : null}
                   {field.protected ? <Badge variant="destructive">{t('protected')}</Badge> : null}
@@ -244,6 +254,17 @@ function FieldsTable({
                       variant="ghost"
                       size="icon"
                       onClick={() => onRemove(index)}
+                      // A question others depend on stays until their condition changes.
+                      disabled={dependentsOf(fields, field.path).length > 0}
+                      title={
+                        dependentsOf(fields, field.path).length > 0
+                          ? t('removeDependents', {
+                              fields: dependentsOf(fields, field.path)
+                                .map((f) => f.path)
+                                .join(', '),
+                            })
+                          : undefined
+                      }
                       aria-label={t('remove', { path: field.path })}
                     >
                       <Trash2 aria-hidden />
@@ -277,12 +298,13 @@ function RulesSummary({ field }: { field: InputField }) {
   if (lengths) parts.push(t('characters', { range: lengths }));
   if (field.values.length > 0) parts.push(t('oneOf', { values: field.values.join(', ') }));
   if (field.format) parts.push(t(`formats.${field.format}`));
+  if (field.when) parts.push(t('askedWhen', { field: field.when.field, values: field.when.values.join(', ') }));
   return parts.length > 0 ? parts.join(' · ') : <span>—</span>;
 }
 
 const optionalNumber = z.string().refine((text) => text.trim() === '' || Number.isFinite(Number(text)), 'number');
 
-function fieldFormSchema(taken: string[]) {
+function fieldFormSchema(taken: string[], earlier: InputField[]) {
   return z
     .object({
       path: z
@@ -306,8 +328,14 @@ function fieldFormSchema(taken: string[]) {
       pii: z.boolean(),
       identifier: z.boolean(),
       protected: z.boolean(),
+      whenField: z.string(),
+      whenValues: z.string(),
     })
     .superRefine((value, ctx) => {
+      const decides = earlier.find((f) => f.path === value.whenField);
+      if (decides && conditionValues(value.whenValues, decides) === null) {
+        ctx.addIssue({ code: 'custom', path: ['whenValues'], message: 'conditionValues' });
+      }
       if (parseValues(value.values, value.type) === null) {
         ctx.addIssue({ code: 'custom', path: ['values'], message: 'allowedValues' });
       }
@@ -325,6 +353,26 @@ function fieldFormSchema(taken: string[]) {
 }
 
 type FieldValues = z.infer<ReturnType<typeof fieldFormSchema>>;
+
+/**
+ * The answers typed for a condition, checked against the field that decides: `true` or `false`
+ * for a yes/no field, numbers for a number field, and only its allowed values when it has some.
+ * `null` when one does not fit or none is given.
+ */
+export function conditionValues(text: string, decides: InputField): (string | number | boolean)[] | null {
+  const parts = text
+    .split(',')
+    .map((part) => part.trim())
+    .filter((part) => part !== '');
+  if (parts.length === 0) return null;
+  if (decides.type === 'boolean') {
+    return parts.every((part) => part === 'true' || part === 'false') ? parts.map((part) => part === 'true') : null;
+  }
+  const values = parseValues(text, decides.type);
+  if (values === null) return null;
+  const allowed = decides.values;
+  return allowed.length === 0 || values.every((v) => allowed.includes(v)) ? values : null;
+}
 
 function toNumber(text: string): number | undefined {
   return text.trim() === '' ? undefined : Number(text);
@@ -349,10 +397,14 @@ function toValues(field: InputField): FieldValues {
     pii: field.pii,
     identifier: field.identifier,
     protected: field.protected,
+    whenField: field.when?.field ?? '',
+    whenValues: field.when?.values.join(', ') ?? '',
   };
 }
 
-function toField(value: FieldValues): InputField {
+function toField(value: FieldValues, earlier: InputField[]): InputField {
+  const decides = earlier.find((f) => f.path === value.whenField);
+  const values = decides ? conditionValues(value.whenValues, decides) : null;
   const numeric = value.type === 'number' || value.type === 'integer';
   const text = value.type === 'string';
   return {
@@ -370,6 +422,7 @@ function toField(value: FieldValues): InputField {
     pii: value.pii || value.identifier,
     identifier: value.identifier,
     protected: value.protected,
+    ...(decides && values ? { when: { field: decides.path, values } } : {}),
   };
 }
 
@@ -436,21 +489,23 @@ const TypeRules = withForm({
 function FieldDialog({
   initial,
   taken,
+  earlier,
   onCancel,
   onSave,
 }: {
   initial: InputField;
   taken: string[];
+  earlier: InputField[];
   onCancel: () => void;
   onSave: (field: InputField) => void;
 }) {
   const t = useTranslations('inputFields');
   const common = useTranslations('common');
-  const schema = useMemo(() => fieldFormSchema(taken), [taken]);
+  const schema = useMemo(() => fieldFormSchema(taken, earlier), [taken, earlier]);
   const form = useAppForm({
     defaultValues: toValues(initial),
     validators: { onChange: schema, onSubmit: schema },
-    onSubmit: ({ value }) => onSave(toField(value)),
+    onSubmit: ({ value }) => onSave(toField(value, earlier)),
   });
 
   return (
@@ -486,11 +541,21 @@ function FieldDialog({
                 </form.AppField>
               </div>
               <div className="flex flex-wrap gap-6">
-                <form.AppField name="required">
-                  {(field) => (
-                    <field.CheckboxField label={t('required')} className="w-auto gap-2" labelClassName="font-normal" />
+                <form.Subscribe selector={(state) => state.values.whenField}>
+                  {(whenField) => (
+                    <form.AppField name="required">
+                      {(field) => (
+                        // A conditional question is required whenever it is asked.
+                        <field.CheckboxField
+                          label={t('required')}
+                          className="w-auto gap-2"
+                          labelClassName="font-normal"
+                          disabled={whenField !== ''}
+                        />
+                      )}
+                    </form.AppField>
                   )}
-                </form.AppField>
+                </form.Subscribe>
                 <form.AppField name="pii">
                   {(field) => (
                     <field.CheckboxField label={t('piiLong')} className="w-auto gap-2" labelClassName="font-normal" />
@@ -516,6 +581,44 @@ function FieldDialog({
                 </form.AppField>
               </div>
               <TypeRules form={form} />
+              {earlier.length > 0 ? (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <form.AppField name="whenField">
+                    {(field) => (
+                      <field.SelectField
+                        label={t('askWhen')}
+                        hint={t('askWhenHint')}
+                        emptyValue="__always"
+                        options={[
+                          { value: '__always', label: t('always') },
+                          ...earlier.map((f) => ({ value: f.path, label: f.path })),
+                        ]}
+                      />
+                    )}
+                  </form.AppField>
+                  <form.Subscribe selector={(state) => state.values.whenField}>
+                    {(whenField) => {
+                      const decides = earlier.find((f) => f.path === whenField);
+                      return decides ? (
+                        <form.AppField name="whenValues">
+                          {(field) => (
+                            <field.TextField
+                              label={t('whenValues')}
+                              hint={
+                                decides.type === 'boolean'
+                                  ? t('whenValuesBoolean')
+                                  : decides.values.length > 0
+                                    ? t('whenValuesOneOf', { values: decides.values.join(', ') })
+                                    : t('whenValuesHint')
+                              }
+                            />
+                          )}
+                        </form.AppField>
+                      ) : null;
+                    }}
+                  </form.Subscribe>
+                </div>
+              ) : null}
               <div className="grid gap-4 sm:grid-cols-2">
                 <form.AppField name="labelEn">{(field) => <field.TextField label={t('labelEn')} />}</form.AppField>
                 <form.AppField name="labelFr">{(field) => <field.TextField label={t('labelFr')} />}</form.AppField>

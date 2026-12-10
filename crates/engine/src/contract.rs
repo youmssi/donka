@@ -723,6 +723,14 @@ pub fn diff(before: Option<&Value>, after: Option<&Value>) -> Vec<Change> {
             push(path, ChangeKind::NowRequired, true);
         } else if !field.required && was.required {
             push(path, ChangeKind::NowOptional, false);
+        } else if !field.required {
+            // A field asked only when an earlier answer calls for it (DNK-102) is required then:
+            // a new or changed condition refuses requests the old contract accepted.
+            match (condition(&was.schema), condition(&field.schema)) {
+                (old, Some(new)) if old != Some(new) => push(path, ChangeKind::NowRequired, true),
+                (Some(_), None) => push(path, ChangeKind::NowOptional, false),
+                _ => {}
+            }
         }
         if was.schema.get("type") != field.schema.get("type") {
             push(path, ChangeKind::TypeChanged, true);
@@ -734,7 +742,7 @@ pub fn diff(before: Option<&Value>, after: Option<&Value>) -> Vec<Change> {
         } else if wider {
             push(path, ChangeKind::Widened, false);
         }
-        if was.schema.get(HINTS) != field.schema.get(HINTS)
+        if hints_without_condition(&was.schema) != hints_without_condition(&field.schema)
             || was.schema.get("title") != field.schema.get("title")
             || was.schema.get("description") != field.schema.get("description")
         {
@@ -742,6 +750,23 @@ pub fn diff(before: Option<&Value>, after: Option<&Value>) -> Vec<Change> {
         }
     }
     changes
+}
+
+/// The condition under which a field is asked and required (`x-donka.when`), if any.
+fn condition(schema: &Value) -> Option<&Value> {
+    schema.pointer(&format!("/{HINTS}/when"))
+}
+
+/// The field's hints apart from its condition, which `diff` reports on its own.
+fn hints_without_condition(schema: &Value) -> Option<Value> {
+    let mut hints = schema.get(HINTS)?.clone();
+    if let Some(object) = hints.as_object_mut() {
+        object.remove("when");
+        if object.is_empty() {
+            return None;
+        }
+    }
+    Some(hints)
 }
 
 /// Whether the new limits accept fewer values, more values, or both.
