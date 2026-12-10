@@ -294,8 +294,8 @@ XLSForm import and export. Amended 2026-12-10 (ADR-010): the standalone mode mov
 this story keeps XLSForm.
 
 #### Acceptance criteria
-- [ ] An XLSForm imports into a Fieldkit form, and a Fieldkit form exports to XLSForm; unsupported constructs are listed, never dropped silently
-- [ ] With Studio, the same form still decides through the published release
+- [x] An XLSForm imports into a Fieldkit form, and a Fieldkit form exports to XLSForm; unsupported constructs are listed, never dropped silently
+- [x] With Studio, the same form still decides through the published release
 
 ---
 
@@ -383,9 +383,9 @@ from the published release's input contract, with a presentation block defined i
 desktop build; MIT. The `fieldkit` repository follows the playbook from its first commit.
 
 #### Acceptance criteria
-- [ ] Choosing a product shows its questionnaire drawn from the published release's contract: labels and help in English and French, allowed values, required fields and validation identical to the Runtime's; no form is configured outside Studio
+- [x] Choosing a product shows its questionnaire drawn from the published release's contract: labels and help in English and French, allowed values, required fields and validation identical to the Runtime's; no form is configured outside Studio
 - [ ] Studio defines, next to the contract and published with the release, the order of questions in steps, a label per allowed value in English and French, the wording of each result and the bank's name and colours; a rule change publishes a new form
-- [ ] The self-service mode needs no account, accepts no file, identity or account number, shows one step at a time with progress, keeps answers across a lost connection, and reads well at 390 px
+- [x] The self-service mode needs no account, accepts no file, identity or account number, shows one step at a time with progress, keeps answers across a lost connection, and reads well at 390 px
 - [ ] The assisted mode requires a signed-in agent with a second sign-in step; the agent fills the same form with the client and opens the request in Studio
 - [ ] `fieldkit-server` holds the Runtime token, limits requests, rejects automated submissions, issues the reference code and records consent; the browser never reaches the Runtime or Studio, and only its two calls cross into the internal zone
 - [ ] Each request reaches Studio's dedicated route with the answers, the release version and the decision reference; a Runtime or Studio outage keeps the answers and shows a clear message
@@ -417,11 +417,11 @@ release) and one or more destinations (Fieldkit's store, a signed webhook, Donka
 definition stays draft-07 JSON Schema with `x-donka` hints.
 
 #### Acceptance criteria
-- [ ] `fieldkit-server` serves a form from a JSON Schema file with no Runtime configured; the same checks run in the browser and on the server
-- [ ] A submission goes to a configured webhook, signed with HMAC-SHA256 over the body and a timestamp; failed deliveries are retried with backoff and visible in the log
-- [ ] Donka stays a source and a destination: a Donka form still decides through the published release, unchanged
-- [ ] A form without a result block thanks the respondent and shows the reference code
-- [ ] Core, form and server packages no longer assume Donka in their names, configuration or messages; Donka-specific code sits behind the Donka source and destination
+- [x] `fieldkit-server` serves a form from a JSON Schema file with no Runtime configured; the same checks run in the browser and on the server
+- [x] A submission goes to a configured webhook, signed with HMAC-SHA256 over the body and a timestamp; failed deliveries are retried with backoff and visible in the log
+- [x] Donka stays a source and a destination: a Donka form still decides through the published release, unchanged
+- [x] A form without a result block thanks the respondent and shows the reference code
+- [x] Core, form and server packages no longer assume Donka in their names, configuration or messages; Donka-specific code sits behind the Donka source and destination
 
 #### Out of scope
 XLSForm (DNK-72); the editor (DNK-97).
@@ -440,11 +440,11 @@ Confirmed 2026-12-10 (ADR-010): email and password or OpenID Connect; workspaces
 editors; PostgreSQL; respondents never need an account. Sessions and CSRF follow Studio's ADR-007; amended by ADR-012 (Better Auth).
 
 #### Acceptance criteria
-- [ ] Sign up, sign in, sign out, password reset by email; passwords hashed with Argon2id; sign-in attempts limited
-- [ ] OpenID Connect sign-in from `FIELDKIT_OIDC_*` configuration, matched by subject
-- [ ] A workspace has owners and editors; an owner invites, changes roles and removes members; every change is audited
-- [ ] Without a database configured, `fieldkit-server` keeps serving Donka and file forms and offers no sign-in
-- [ ] Strings in English and French; live browser journeys for sign-up, invitation and sign-out
+- [x] Sign up, sign in, sign out, password reset by email; passwords hashed with Argon2id; sign-in attempts limited
+- [x] OpenID Connect sign-in from `FIELDKIT_OIDC_*` configuration, matched by subject
+- [x] A workspace has owners and editors; an owner invites, changes roles and removes members; every change is audited
+- [x] Without a database configured, `fieldkit-server` keeps serving Donka and file forms and offers no sign-in
+- [x] Strings in English and French; live browser journeys for sign-up, invitation and sign-out
 
 ---
 
@@ -461,12 +461,12 @@ components; the saved form is a draft-07 JSON Schema with `x-donka` hints, so th
 renders it. A Donka release opens read-only.
 
 #### Acceptance criteria
-- [ ] Add, edit, duplicate, delete and reorder questions by drag and drop and by keyboard; group them into pages
-- [ ] Question types: short and long text, number, email, date, yes/no, single choice, multiple choice; required flag, limits, help, labels in English and French
-- [ ] A live preview shows the form as a respondent sees it, at desktop width and at 390 px
-- [ ] Publishing creates a version; drafts never reach respondents; a published form's link and embed snippet are shown
-- [ ] Result wording per outcome, title and theme colours are set in the editor for Fieldkit forms
-- [ ] Unsaved changes survive a reload; every action is reachable by keyboard and announced to screen readers
+- [x] Add, edit, duplicate, delete and reorder questions by drag and drop and by keyboard; group them into pages
+- [x] Question types: short and long text, number, email, date, yes/no, single choice, multiple choice; required flag, limits, help, labels in English and French
+- [x] A live preview shows the form as a respondent sees it, at desktop width and at 390 px
+- [x] Publishing creates a version; drafts never reach respondents; a published form's link and embed snippet are shown
+- [x] Result wording per outcome, title and theme colours are set in the editor for Fieldkit forms
+- [x] Unsaved changes survive a reload; every action is reachable by keyboard and announced to screen readers
 
 ---
 
@@ -482,11 +482,11 @@ Confirmed 2026-12-10 (ADR-010): Fieldkit stores responses for its own forms only
 followed up in Studio.
 
 #### Acceptance criteria
-- [ ] A table lists responses with the form version, date and reference; columns follow the questions; filter by date and search by reference
-- [ ] One response opens in full; it can be deleted, and the deletion is audited
-- [ ] CSV export of all or filtered responses, UTF-8 with a header row, formulas neutralised
-- [ ] Each form sets a retention period; older responses are deleted automatically
-- [ ] Reading and exporting responses is audited with who and when
+- [x] A table lists responses with the form version, date and reference; columns follow the questions; filter by date and search by reference
+- [x] One response opens in full; it can be deleted, and the deletion is audited
+- [x] CSV export of all or filtered responses, UTF-8 with a header row, formulas neutralised
+- [x] Each form sets a retention period; older responses are deleted automatically
+- [x] Reading and exporting responses is audited with who and when
 
 ---
 
@@ -503,13 +503,13 @@ Confirmed 2026-12-10 (ADR-011): a portal per organisation; hosted and self-insta
 pointing the domain is enough.
 
 #### Acceptance criteria
-- [ ] The portal shows the organisation's logo, headline, sections and a card per form; a card opens the form's page (what is asked, what is not, consent), then the questions, a summary to review and edit, and the result or a thank-you with the reference
-- [ ] A Donka portal is configured by naming a Donka project: every published decision with a catalogue entry appears, in its section and order; a newly published product appears without restarting Fieldkit
-- [ ] Fieldkit serves the portal whose domain the request names; an unknown domain gets a plain "not found" page
+- [x] The portal shows the organisation's logo, headline, sections and a card per form; a card opens the form's page (what is asked, what is not, consent), then the questions, a summary to review and edit, and the result or a thank-you with the reference
+- [x] A Donka portal is configured by naming a Donka project: every published decision with a catalogue entry appears, in its section and order; a newly published product appears without restarting Fieldkit
+- [x] Fieldkit serves the portal whose domain the request names; an unknown domain gets a plain "not found" page
 - [ ] Hosted: an owner adds a domain, proves it with a DNS TXT record, and Fieldkit obtains and renews its certificate; installed: `FIELDKIT_PUBLIC_HOSTS` maps domains to portals behind the organisation's proxy
-- [ ] Each form keeps a direct link and a QR code; an embed snippet shows it in an iframe that resizes to its content, limited to the sites listed per form with `frame-ancestors`
-- [ ] A form can be closed, which shows a closing message instead of the questions
-- [ ] Live browser journeys at 390 px and desktop, EN/FR, light/dark: portal, product page, questions, review, result
+- [x] Each form keeps a direct link and a QR code; an embed snippet shows it in an iframe that resizes to its content, limited to the sites listed per form with `frame-ancestors`
+- [x] A form can be closed, which shows a closing message instead of the questions
+- [x] Live browser journeys at 390 px and desktop, EN/FR, light/dark: portal, product page, questions, review, result
 
 ---
 
@@ -526,9 +526,9 @@ Confirmed 2026-12-10 (ADR-011): Fieldkit's own shadcn style and palette; an orga
 logo, main colour, font, corner radius and light or dark; contrast is checked.
 
 #### Acceptance criteria
-- [ ] Fieldkit has its own shadcn style and palette, chosen from shadcn's current styles, light and dark
-- [ ] An organisation's brand (logo, main colour, font from a short list, radius, light/dark/device) becomes the theme's CSS variables, served by the server; no build per organisation
-- [ ] A main colour whose text contrast is below WCAG AA is refused with the reason, or paired with a readable foreground
+- [x] Fieldkit has its own shadcn style and palette, chosen from shadcn's current styles, light and dark
+- [x] An organisation's brand (logo, main colour, font from a short list, radius, light/dark/device) becomes the theme's CSS variables, served by the server; no build per organisation
+- [x] A main colour whose text contrast is below WCAG AA is refused with the reason, or paired with a readable foreground
 - [ ] The brand applies to the portal, the forms and the result; a preview shows it before saving
 
 ---
@@ -546,9 +546,9 @@ Confirmed 2026-12-10 (ADR-011): shadcn's Questionnaire for one question per scre
 1.33.6 form groups for pages; the owner chooses per form; the same contract and checks.
 
 #### Acceptance criteria
-- [ ] One question per screen uses shadcn's Questionnaire (Radix): choices, typed answers (number, date, email, phone), progress, keyboard shortcuts, skip for optional questions, resume after a reload
-- [ ] Pages use TanStack Form form groups; each page validates on its own before the next opens
-- [ ] Both read the same contract and show the contract's checks as errors in the respondent's language; no hand-written step logic remains
+- [x] One question per screen uses shadcn's Questionnaire (Radix): choices, typed answers (number, date, email, phone), progress, keyboard shortcuts, skip for optional questions, resume after a reload
+- [x] Pages use TanStack Form form groups; each page validates on its own before the next opens
+- [x] Both read the same contract and show the contract's checks as errors in the respondent's language; no hand-written step logic remains
 - [ ] The default is one question per screen for the public and pages for the assisted mode; the form's owner can change it
 
 ---
@@ -567,10 +567,10 @@ or `"in": [...]`); Studio writes the matching draft-07 `if`/`then` so the Runtim
 field only when it applies. Whether an applicant is a client is an answer the rules use.
 
 #### Acceptance criteria
-- [ ] Studio's contract editor sets a field's condition; the published contract carries `x-donka.when` and the matching `if`/`then`
-- [ ] The Runtime refuses a request missing a field whose condition holds, and accepts it when the condition does not hold
-- [ ] Fieldkit shows a question only when its condition holds, leaves its answer out otherwise, and checks it only when shown
-- [ ] `docs/artifact-format.md` documents `x-donka.when`; older readers ignore it
+- [x] Studio's contract editor sets a field's condition; the published contract carries `x-donka.when` and the matching `if`/`then`
+- [x] The Runtime refuses a request missing a field whose condition holds, and accepts it when the condition does not hold
+- [x] Fieldkit shows a question only when its condition holds, leaves its answer out otherwise, and checks it only when shown
+- [x] `docs/artifact-format.md` documents `x-donka.when`; older readers ignore it
 
 ---
 
@@ -588,9 +588,9 @@ published with the release (`x-donka.form.catalogue`: section, order, summary, d
 English and French). A Fieldkit form's entry is set in Fieldkit's editor.
 
 #### Acceptance criteria
-- [ ] Studio sets, per decision, whether it appears in the portal, its section (for example Individuals, Businesses), order, summary and expected duration in EN/FR; the entry is published with the release and covered by its approval
-- [ ] Fieldkit lists a Donka project's catalogue from the Runtime's rules document, grouped by section and ordered
-- [ ] `docs/artifact-format.md` documents `x-donka.form.catalogue`; older readers ignore it
+- [x] Studio sets, per decision, whether it appears in the portal, its section (for example Individuals, Businesses), order, summary and expected duration in EN/FR; the entry is published with the release and covered by its approval
+- [x] Fieldkit lists a Donka project's catalogue from the Runtime's rules document, grouped by section and ordered
+- [x] `docs/artifact-format.md` documents `x-donka.form.catalogue`; older readers ignore it
 
 ---
 
