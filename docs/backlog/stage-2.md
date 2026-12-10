@@ -3,7 +3,7 @@
 Scope and exit gates are in [`docs/delivery-plan.md`](../delivery-plan.md#phase-2--assisted-creation-fieldkit-and-governance).
 Stories here are **agreed candidates**: their final order, and the Fieldkit and AI-authoring
 stories, are set at phase entry. Nothing here starts before the Phase 1 exit gate. Repos:
-**S** = donka (Studio), **R** = donka-runtime, **C** = donka-cli, **K** = donka-scorecard. Every
+**S** = donka (Studio), **R** = donka-runtime, **C** = donka-cli, **K** = donka-scorecard, **Fieldkit** = fieldkit. Every
 story also carries the standing criteria of Stage 1, including live browser verification.
 
 Order agreed 2026-10-25 for these candidates: DNK-60, DNK-56, DNK-57, then DNK-58 once the
@@ -11,6 +11,21 @@ playground story exists. DNK-61 is a separate repository and runs in parallel. D
 DNK-71 are agreed candidates without a fixed slot; DNK-72 is scoped with the Fieldkit story.
 DNK-80, DNK-81 and DNK-82, recorded 2026-10-27 from the first bank pilot's requirements, follow
 the Fieldkit story in that order.
+
+Confirmed 2026-12-09 by the owner, at the planning of the Fieldkit story (ADR-009):
+- Fieldkit is delivered in two parts. **Fieldkit Web** (DNK-93) comes first and serves the pilot:
+  self-service and assisted modes, installed behind the DMZ or on the internal network only.
+  **Fieldkit Terrain**, the offline field product of the baseline below, follows the pilot,
+  when a customer needs it.
+- Forms are drawn from the release published in Studio; nothing is configured twice.
+- A `fieldkit-server` service in the `fieldkit` repository is the only part that calls the
+  Runtime and Studio. Follow-up by analysts stays in Studio (DNK-81).
+- No desktop executable (Tauri, Electron); a progressive web app at most.
+- `fieldkit` is MIT-licensed.
+- Fieldkit Web (DNK-93) starts now, in parallel with the last Phase 1 stories, as an owner
+  exception to the Phase 1 exit gate; the other Phase 2 stories still wait for it. The order:
+  DNK-93, DNK-80, DNK-81, DNK-82, then Fieldkit Terrain with DNK-72, DNK-58, the rest of
+  DNK-56, and the assisted rule creation stories.
 
 ---
 
@@ -258,7 +273,7 @@ The Fieldkit story is written to meet it, then to add what only Fieldkit does:
 
 ### DNK-72 — Fieldkit on its own, and with XLSForm
 
-**Type:** feature · **Repos:** Fieldkit · **Dependencies:** the Phase 2 Fieldkit story · **Size:** M
+**Type:** feature · **Repos:** Fieldkit · **Dependencies:** DNK-93, Fieldkit Terrain · **Size:** M
 
 #### Why
 Field teams in Africa largely collect with KoboToolbox and ODK, which use XLSForm. Fieldkit
@@ -342,9 +357,42 @@ Confirmed 2026-11-28:
 
 ---
 
+### DNK-93 — Fieldkit Web: a form drawn from the published release
+
+**Type:** feature · **Repos:** Fieldkit, S · **Dependencies:** DNK-37 (merged), DNK-44 (merged) · **Size:** L
+
+#### Why
+A bank publishes a credit product in Studio and wants applicants, or its branch staff with a
+client in front of them, to answer the product's questionnaire at once, without building or
+configuring a form a second time. Today the contract exists but nothing draws a form from it
+outside Studio.
+
+#### Decisions
+Confirmed 2026-12-09 (ADR-009): one Fieldkit Web product with a self-service mode and an
+assisted mode; installed behind the bank's DMZ or on its internal network only; the form comes
+from the published release's input contract, with a presentation block defined in Studio;
+`fieldkit-server` alone calls the Runtime and one Studio route; follow-up stays in Studio; no
+desktop build; MIT. The `fieldkit` repository follows the playbook from its first commit.
+
+#### Acceptance criteria
+- [ ] Choosing a product shows its questionnaire drawn from the published release's contract: labels and help in English and French, allowed values, required fields and validation identical to the Runtime's; no form is configured outside Studio
+- [ ] Studio defines, next to the contract and published with the release, the order of questions in steps, a label per allowed value in English and French, the wording of each result and the bank's name and colours; a rule change publishes a new form
+- [ ] The self-service mode needs no account, accepts no file, identity or account number, shows one step at a time with progress, keeps answers across a lost connection, and reads well at 390 px
+- [ ] The assisted mode requires a signed-in agent with a second sign-in step; the agent fills the same form with the client and opens the request in Studio
+- [ ] `fieldkit-server` holds the Runtime token, limits requests, rejects automated submissions, issues the reference code and records consent; the browser never reaches the Runtime or Studio, and only its two calls cross into the internal zone
+- [ ] Each request reaches Studio's dedicated route with the answers, the release version and the decision reference; a Runtime or Studio outage keeps the answers and shows a clear message
+- [ ] Installed on the internal network only, the self-service mode is off and the assisted mode works from a branch browser; the deployment guide shows both network layouts
+- [ ] Signed image, SBOM and provenance like Studio and the Runtime; CI with format, lint, types, tests, audit and live browser journeys in EN/FR, light/dark, desktop and 390 px
+
+#### Out of scope
+The offline field product (Fieldkit Terrain), XLSForm (DNK-72), a form designer, analyst
+screens in Fieldkit, desktop or app-store builds.
+
+---
+
 ### DNK-80 — Pre-qualification on the lender's website, without documents
 
-**Type:** feature · **Repos:** Fieldkit, S, R · **Dependencies:** the Phase 2 Fieldkit story, DNK-37 (merged) · **Size:** L
+**Type:** feature · **Repos:** Fieldkit, S, R · **Dependencies:** DNK-93, DNK-37 (merged) · **Size:** L
 
 #### Why
 The first bank pilot (Afriland First Bank Guinée, project "Niami") wants applicants to learn

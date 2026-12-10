@@ -65,8 +65,11 @@ The component-preview suite supports this evidence; it does not cover the full a
 ## Phase 2 — assisted creation, Fieldkit and governance
 
 Fieldkit and AI authoring belong together in this phase. Define individual stories and the
-architecture before implementation; no AI-authoring service or Fieldkit repository is created
-by this planning change. The approved product workflow is:
+architecture before implementation; no AI-authoring service is created by this planning change.
+Fieldkit's architecture is ADR-009 and its first story DNK-93 (confirmed 2026-12-09). By
+owner decision on the same day, DNK-93 runs in the `fieldkit` repository in parallel with the
+last Phase 1 stories; every other Phase 2 story still waits for the Phase 1 exit gate. The
+approved product workflow is:
 
 1. A project document library holds procedures and policies with versions and page/section
    references. Document access follows project permissions.
