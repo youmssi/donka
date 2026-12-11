@@ -172,6 +172,11 @@ autres modèles. Quelques millisecondes varient de plus de 20 % entre deux insta
 alors qu'un index perdu ou un parcours complet coûte des dizaines de millisecondes ou plus. Les
 tableaux ci-dessous consignent les premières exécutions d'étalonnage ; les moyennes actuelles et
 les exécutions qui les fondent sont dans `docs/performance.json`.
+Le 11 décembre 2026, le profil Studio de l'Intel 8573C a été reconstruit à partir des 19 exécutions
+enregistrées sur ce modèle : sa moyenne sur quatre exécutions reposait sur deux exécutions d'une
+instance inhabituellement rapide, et deux exécutions ultérieures, sans changement du code de
+recherche, échouaient face à elle de moins de 1,5 ms. Toutes les exécutions enregistrées passent
+face à la nouvelle moyenne.
 Le choix matériel est consigné dans [ADR-008](adr/008-hardware-matched-performance-baselines.md).
 
 Chaque exécution CI exige un profil comparable : processeur inconnu, volume ou nombre de

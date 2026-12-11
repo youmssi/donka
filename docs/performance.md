@@ -160,6 +160,10 @@ against a single-run 4.36 ms profile, and on 5 November the newest-records searc
 other models. A few milliseconds vary between runner instances by more than 20%, while a lost
 index or a full scan costs tens of milliseconds or more. The tables below record the first
 calibration runs; the current means and the runs behind them are in `docs/performance.json`.
+On 11 December 2026 the Intel 8573C Studio profile was rebuilt from all 19 runs recorded on that
+model: its four-run mean rested on two runs from an unusually fast instance, and two later runs on
+unchanged search code failed against it by less than 1.5 ms. Every recorded run passes against
+the new mean.
 The hardware policy is recorded in [ADR-008](adr/008-hardware-matched-performance-baselines.md).
 
 Every CI run requires a comparable profile: an unknown CPU, different corpus/request count,

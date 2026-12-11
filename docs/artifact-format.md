@@ -170,6 +170,9 @@ a release without parsing graphs.
     into pages (`[{ "title": { … }, "fields": ["channels", …] }]`), `x-donka.form.ending`
     (`{ "title": { … }, "text": { … } }`) is the screen shown with the reference once the answers
     are sent, and `x-donka.form.theme.primary` (`"#00529b"`) is the form's own colour.
+  - Since DNK-101 (additive), the root's `x-donka.form.layout` is how Fieldkit shows the form:
+    `"questions"` (one question per screen) or `"pages"` (the steps as pages of questions). Left
+    out, Fieldkit shows one question per screen to the public and pages to a branch agent.
 
   A decision's contract may use them too; Studio's field table edits an array field as JSON.
 - Entries under `.config/` are not decisions: Runtimes skip them when loading, so older Runtimes
