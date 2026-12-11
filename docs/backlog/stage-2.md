@@ -386,11 +386,11 @@ desktop build; MIT. The `fieldkit` repository follows the playbook from its firs
 - [x] Choosing a product shows its questionnaire drawn from the published release's contract: labels and help in English and French, allowed values, required fields and validation identical to the Runtime's; no form is configured outside Studio
 - [ ] Studio defines, next to the contract and published with the release, the order of questions in steps, a label per allowed value in English and French and the wording of each result; a rule change publishes a new form (the bank's name and colours are set in Fieldkit, DNK-100)
 - [x] The self-service mode needs no account, accepts no file, identity or account number, shows one step at a time with progress, keeps answers across a lost connection, and reads well at 390 px
-- [ ] The assisted mode requires a signed-in agent with a second sign-in step; the agent fills the same form with the client and opens the request in Studio
+- [x] The assisted mode requires a signed-in agent with a second sign-in step; the agent fills the same form with the client and opens the request in Studio
 - [x] `fieldkit-server` holds the Runtime token, limits requests, rejects automated submissions, issues the reference code and records consent; the browser never reaches the Runtime or Studio, and only its two calls cross into the internal zone
-- [ ] Each request reaches Studio's dedicated route with the answers, the release version and the decision reference; a Runtime or Studio outage keeps the answers and shows a clear message
-- [ ] Installed on the internal network only, the self-service mode is off and the assisted mode works from a branch browser; the deployment guide shows both network layouts
-- [ ] Signed image, SBOM and provenance like Studio and the Runtime; CI with format, lint, types, tests, audit and live browser journeys in EN/FR, light/dark, desktop and 390 px
+- [x] Each request reaches Studio's dedicated route with the answers, the release version and the decision reference; a Runtime or Studio outage keeps the answers and shows a clear message
+- [x] Installed on the internal network only, the self-service mode is off and the assisted mode works from a branch browser; the deployment guide shows both network layouts
+- [x] Signed image, SBOM and provenance like Studio and the Runtime; CI with format, lint, types, tests, audit and live browser journeys in EN/FR, light/dark, desktop and 390 px
 
 Amended 2026-12-10 (ADR-010): Fieldkit also stands alone; forms without Donka, accounts, the
 editor, responses and sharing are DNK-95 to DNK-99. The form uses shadcn/ui components and
@@ -521,7 +521,7 @@ endpoint, so a certificate is issued only for a proven domain.
 - [x] The portal shows the organisation's logo, headline, sections and a card per form; a card opens the form's page (what is asked, what is not, consent), then the questions, a summary to review and edit, and the result or a thank-you with the reference
 - [x] A Donka portal is configured by naming a Donka project: every published decision with a catalogue entry appears, in its section and order; a newly published product appears without restarting Fieldkit
 - [x] Fieldkit serves the portal whose domain the request names; an unknown domain gets a plain "not found" page
-- [ ] Hosted: an owner adds a domain, proves it with a DNS TXT record, and Fieldkit obtains and renews its certificate; installed: `FIELDKIT_PUBLIC_HOSTS` maps domains to portals behind the organisation's proxy
+- [x] Hosted: an owner adds a domain, proves it with a DNS TXT record, and Fieldkit obtains and renews its certificate; installed: `FIELDKIT_PUBLIC_HOSTS` maps domains to portals behind the organisation's proxy
 - [x] Each form keeps a direct link and a QR code; an embed snippet shows it in an iframe that resizes to its content, limited to the sites listed per form with `frame-ancestors`
 - [x] A form can be closed, which shows a closing message instead of the questions
 - [x] Live browser journeys at 390 px and desktop, EN/FR, light/dark: portal, product page, questions, review, result
@@ -544,7 +544,7 @@ logo, main colour, font, corner radius and light or dark; contrast is checked.
 - [x] Fieldkit has its own shadcn style and palette, chosen from shadcn's current styles, light and dark
 - [x] An organisation's brand (logo, main colour, font from a short list, radius, light/dark/device) becomes the theme's CSS variables, served by the server; no build per organisation
 - [x] A main colour whose text contrast is below WCAG AA is refused with the reason, or paired with a readable foreground
-- [ ] The brand applies to the portal, the forms and the result; a preview shows it before saving
+- [x] The brand applies to the portal, the forms and the result; a preview shows it before saving
 
 ---
 
@@ -567,7 +567,7 @@ so a form built in Fieldkit's editor or published by Studio carries it; a form l
 - [x] One question per screen uses shadcn's Questionnaire (Radix): choices, typed answers (number, date, email, phone), progress, keyboard shortcuts, skip for optional questions, resume after a reload
 - [x] Pages use TanStack Form form groups; each page validates on its own before the next opens
 - [x] Both read the same contract and show the contract's checks as errors in the respondent's language; no hand-written step logic remains
-- [ ] The default is one question per screen for the public and pages for the assisted mode; the form's owner can change it
+- [x] The default is one question per screen for the public and pages for the assisted mode; the form's owner can change it
 
 ---
 
