@@ -295,13 +295,16 @@ Chaque version publie des images signées sur GitHub Container Registry, avec un
 attestation de provenance : `ghcr.io/youmssi/donka-studio` (privée : Donka remet à chaque client
 un jeton de lecture) et `ghcr.io/youmssi/donka-runtime` (publique). `edge` suit le développement,
 pour la préproduction et les démonstrations seulement. Vérifiez une image avant de la lancer, avec
-[cosign](https://docs.sigstore.dev/cosign/system_config/installation/) et la clé publique
-`cosign.pub` de ce dépôt ; aucun accès réseau à un journal de transparence n'est nécessaire :
+[cosign](https://docs.sigstore.dev/cosign/system_config/installation/) et la clé publique de
+chaque dépôt : celle de Studio, `cosign.pub`, dans ce dépôt ; celle du Runtime dans
+[donka-runtime](https://github.com/youmssi/donka-runtime/blob/main/cosign.pub), enregistrée ici
+sous le nom `runtime-cosign.pub`. Aucun accès réseau à un journal de transparence n'est
+nécessaire :
 
 ```bash
 echo "$DONKA_REGISTRY_TOKEN" | docker login ghcr.io -u <votre utilisateur GitHub> --password-stdin
 cosign verify --key cosign.pub --insecure-ignore-tlog ghcr.io/youmssi/donka-studio:1.5.0
-cosign verify --key cosign.pub --insecure-ignore-tlog ghcr.io/youmssi/donka-runtime:1.5.0
+cosign verify --key runtime-cosign.pub --insecure-ignore-tlog ghcr.io/youmssi/donka-runtime:1.5.0
 docker buildx imagetools inspect ghcr.io/youmssi/donka-studio:1.5.0 --format '{{ json .SBOM }}'
 ```
 
@@ -541,8 +544,9 @@ Studio prévient les administrateurs quand une nouvelle version est publiée : i
 une fois par jour, et jamais avec `DONKA_UPDATE_CHECK=false` (que pose `donka-admin init
 --offline`). Lisez d'abord les notes de version ([releases](https://github.com/youmssi/donka/releases)), puis
 laissez `donka-admin upgrade` faire le reste. Lancez-le avec l'image de la version **installée
-aujourd'hui**, dans le dossier de l'installation, qui doit contenir la clé publique de Donka sous
-le nom `cosign.pub` :
+aujourd'hui**, dans le dossier de l'installation, qui doit contenir la clé publique de Studio
+sous le nom `cosign.pub` et celle du Runtime sous le nom `runtime-cosign.pub` (chacune tirée de
+son dépôt) :
 
 ```bash
 docker run --rm -u "$(id -u):$(id -g)" --group-add "$(stat -c %g /var/run/docker.sock)" \
@@ -551,8 +555,8 @@ docker run --rm -u "$(id -u):$(id -g)" --group-add "$(stat -c %g /var/run/docker
   ghcr.io/youmssi/donka-studio:1.5.0 donka-admin upgrade 1.6.0 --runtime-version 1.4.0
 ```
 
-1. **Vérifier.** Les signatures des nouvelles images sont contrôlées avec `cosign.pub` avant
-   toute utilisation ; une image qui ne se vérifie pas est refusée. `DONKA_REGISTRY_USER` et
+1. **Vérifier.** La nouvelle image de Studio est contrôlée avec `cosign.pub` et celle du
+   Runtime avec `runtime-cosign.pub` avant toute utilisation ; une image qui ne se vérifie pas est refusée. `DONKA_REGISTRY_USER` et
    `DONKA_REGISTRY_TOKEN` contiennent le jeton de lecture que Donka vous remet pour l'image de
    Studio.
 2. **Contrôler la compatibilité.** Chaque version indique depuis quelles versions installées
@@ -613,7 +617,7 @@ auto_upgrade: Sun 02:00-04:00
 
 L'assistant demande aussi la fenêtre (en options : `--role staging --auto-upgrade "Sun
 02:00-04:00"`) ; elle active le service `auto-upgrade`.
-Gardez le `cosign.pub` de Donka dans le dossier. Le service `auto-upgrade` regarde alors toutes
+Gardez `cosign.pub` et `runtime-cosign.pub` dans le dossier. Le service `auto-upgrade` regarde alors toutes
 les cinq minutes. Une fois par fenêtre, il met à jour vers la dernière version de la même version
 majeure, exactement comme `donka-admin upgrade` : vérifiée, sauvegardée, contrôlée, ramenée en
 arrière en cas d'échec, consignée dans `upgrades/`. Une nouvelle version majeure est seulement

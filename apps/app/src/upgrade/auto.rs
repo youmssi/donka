@@ -18,8 +18,10 @@ const LOOK_EVERY: Duration = Duration::from_secs(300);
 pub struct Settings {
     /// The installation folder.
     pub dir: PathBuf,
-    /// The key the new images must be signed with.
+    /// The key Studio's new images must be signed with.
     pub key: PathBuf,
+    /// The key the Runtime's new images must be signed with.
+    pub runtime_key: PathBuf,
     pub credentials: Option<(String, String)>,
 }
 
@@ -90,6 +92,7 @@ pub async fn tick(
         studio: new_studio,
         runtime: new_runtime,
         key: settings.key.clone(),
+        runtime_key: settings.runtime_key.clone(),
         credentials: settings.credentials.clone(),
     })
     .await?;
