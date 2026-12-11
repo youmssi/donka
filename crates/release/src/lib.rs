@@ -1018,6 +1018,24 @@ impl Releases {
         Ok(published)
     }
 
+    /// The project of `release` when it was ever published to `environment`: a service of
+    /// that environment, which knows only the release that answered it, sent something about
+    /// it. Asked for requests Fieldkit sends, so no member access is involved.
+    pub async fn published_project(
+        &self,
+        release: Uuid,
+        environment: Environment,
+    ) -> Result<Option<Uuid>, ReleaseError> {
+        Ok(sqlx::query_scalar(
+            "SELECT project_id FROM deployments \
+             WHERE release_id = $1 AND environment = $2 AND published_at IS NOT NULL LIMIT 1",
+        )
+        .bind(release)
+        .bind(environment.as_str())
+        .fetch_optional(&self.pool)
+        .await?)
+    }
+
     /// One decision `release` of `project` froze, as the Runtime evaluates it. Asked for
     /// records a Runtime sends, so no member access is involved.
     pub async fn decision_content(

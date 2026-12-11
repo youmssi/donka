@@ -415,6 +415,27 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/intake/requests': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Stores a request sent from Fieldkit (`Authorization: Bearer <decision-log token>`): the
+     *     release must have been published to the token's environment with this decision. Sent again
+     *     with the same reference, the stored request is returned.
+     */
+    post: operations['receive'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/licence': {
     parameters: {
       query?: never;
@@ -1493,6 +1514,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/projects/{project_id}/requests/{request_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * One request sent from Fieldkit (any member). Audited (`intake_request.viewed`): it holds
+     *     the applicant's answers.
+     */
+    get: operations['get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/projects/{project_id}/restore': {
     parameters: {
       query?: never;
@@ -1906,6 +1947,7 @@ export interface components {
       | 'decision_record.viewed'
       | 'decision_records.aggregated'
       | 'decision_record.replayed'
+      | 'intake_request.viewed'
       | 'decision_log.purged'
       | 'decision_log.resealed'
       | 'decision_log.settings_updated'
@@ -2412,6 +2454,65 @@ export interface components {
       /** @description The organisation the installation serves; absent until an administrator names it. */
       organisation?: string | null;
     };
+    /**
+     * @description Who filled the form.
+     * @enum {string}
+     */
+    IntakeModeName: 'self_service' | 'assisted';
+    IntakeReceipt: {
+      /** Format: uuid */
+      id: string;
+      /** @description Where a member opens the request in Studio. */
+      link: string;
+    };
+    IntakeRequestResponse: {
+      agent?: unknown;
+      answers: unknown;
+      consent?: unknown;
+      /**
+       * Format: uuid
+       * @description The decision record of the same evaluation, when the Runtime sent one.
+       */
+      decisionId?: string | null;
+      decisionKey: string;
+      environment: components['schemas']['EnvironmentName'];
+      /** Format: uuid */
+      id: string;
+      mode: components['schemas']['IntakeModeName'];
+      /** Format: date-time */
+      receivedAt: string;
+      reference: string;
+      /** Format: uuid */
+      releaseId: string;
+      result?: unknown;
+    };
+    /** @description A request, as fieldkit-server sends it once the Runtime has answered. */
+    IntakeSubmission: {
+      /** @description The agent who filled the form with the client (assisted mode). */
+      agent?: unknown;
+      /** @description The answers, as the Runtime evaluated them. */
+      answers: unknown;
+      /** @description The consent the applicant gave: when, and the text they read. */
+      consent?: unknown;
+      /**
+       * Format: uuid
+       * @description The decision record of the same evaluation (the Runtime's `X-Decision-Id`).
+       */
+      decisionId?: string | null;
+      decisionKey: string;
+      /** @description The language of `link`; English when left out. */
+      locale?: components['schemas']['LinkLocale'];
+      mode: components['schemas']['IntakeModeName'];
+      /** @description The code Fieldkit gave the applicant; a request sent again with it is stored once. */
+      reference: string;
+      /**
+       * Format: uuid
+       * @description The release that answered (the Runtime's `details.releaseId`).
+       */
+      releaseId: string;
+      /** @description What the Runtime answered. */
+      result?: unknown;
+    };
     InvitationRequest: {
       email: string;
       isAdmin?: boolean;
@@ -2503,6 +2604,11 @@ export interface components {
      * @enum {string}
      */
     LicensedModule: 'explain' | 'connectors' | 'analysis';
+    /**
+     * @description The language of the link back, as the form was filled.
+     * @enum {string}
+     */
+    LinkLocale: 'en' | 'fr';
     /**
      * @description Language of a user's emails and screens.
      * @enum {string}
@@ -4287,6 +4393,65 @@ export interface operations {
       };
       /** @description The first-run assistant is not finished (NOT_SET_UP) */
       409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  receive: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['IntakeSubmission'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['IntakeReceipt'];
+        };
+      };
+      /** @description Missing or too long reference or decision key, answers not an object, more than 256 KiB (INVALID_REQUEST) */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description Missing, unknown or revoked token (INVALID_TOKEN) */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description Another request has this reference (REFERENCE_TAKEN) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description Release not published to the token's environment with this decision (RELEASE_NOT_PUBLISHED) */
+      422: {
         headers: {
           [name: string]: unknown;
         };
@@ -7653,6 +7818,37 @@ export interface operations {
         };
       };
       /** @description PROJECT_NOT_FOUND or RELEASE_NOT_FOUND */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+        request_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['IntakeRequestResponse'];
+        };
+      };
+      /** @description Not a member, or no such request in this project (PROJECT_NOT_FOUND, REQUEST_NOT_FOUND) */
       404: {
         headers: {
           [name: string]: unknown;
