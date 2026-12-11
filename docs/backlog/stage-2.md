@@ -3,7 +3,7 @@
 Scope and exit gates are in [`docs/delivery-plan.md`](../delivery-plan.md#phase-2--assisted-creation-fieldkit-and-governance).
 Stories here are **agreed candidates**: their final order, and the Fieldkit and AI-authoring
 stories, are set at phase entry. Nothing here starts before the Phase 1 exit gate. Repos:
-**S** = donka (Studio), **R** = donka-runtime, **C** = donka-cli, **K** = donka-scorecard. Every
+**S** = donka (Studio), **R** = donka-runtime, **C** = donka-cli, **K** = donka-scorecard, **Fieldkit** = fieldkit. Every
 story also carries the standing criteria of Stage 1, including live browser verification.
 
 Order agreed 2026-10-25 for these candidates: DNK-60, DNK-56, DNK-57, then DNK-58 once the
@@ -11,6 +11,29 @@ playground story exists. DNK-61 is a separate repository and runs in parallel. D
 DNK-71 are agreed candidates without a fixed slot; DNK-72 is scoped with the Fieldkit story.
 DNK-80, DNK-81 and DNK-82, recorded 2026-10-27 from the first bank pilot's requirements, follow
 the Fieldkit story in that order.
+
+Confirmed 2026-12-09 by the owner, at the planning of the Fieldkit story (ADR-009):
+- Fieldkit is delivered in two parts. **Fieldkit Web** (DNK-93) comes first and serves the pilot:
+  self-service and assisted modes, installed behind the DMZ or on the internal network only.
+  **Fieldkit Terrain**, the offline field product of the baseline below, follows the pilot,
+  when a customer needs it.
+- Forms are drawn from the release published in Studio; nothing is configured twice.
+- A `fieldkit-server` service in the `fieldkit` repository is the only part that calls the
+  Runtime and Studio. Follow-up by analysts stays in Studio (DNK-81).
+- No desktop executable (Tauri, Electron); a progressive web app at most.
+- Confirmed 2026-12-10 (ADR-010): Fieldkit is usable on its own, like Tally, by organisations
+  without Donka: forms from Fieldkit's editor, a JSON Schema file or a Donka release; responses to
+  Fieldkit, a webhook or Donka; accounts, workspaces, a visual editor, a responses table and CSV
+  export (DNK-95 to DNK-99). This work runs with DNK-93, before DNK-80.
+- Confirmed 2026-12-10 (ADR-011): a portal per organisation on its own domain, hosted or
+  installed; the Donka catalogue published from Studio; one question per screen (shadcn
+  Questionnaire) or pages (TanStack Form groups); Fieldkit's own theme with the organisation's
+  brand (DNK-99 to DNK-103).
+- `fieldkit` is MIT-licensed.
+- Fieldkit Web (DNK-93) starts now, in parallel with the last Phase 1 stories, as an owner
+  exception to the Phase 1 exit gate; the other Phase 2 stories still wait for it. The order:
+  DNK-93 with DNK-95 to DNK-103, DNK-80, DNK-81, DNK-82, then Fieldkit Terrain with DNK-72, DNK-58, the rest of
+  DNK-56, and the assisted rule creation stories.
 
 ---
 
@@ -36,13 +59,13 @@ Confirmed 2026-11-19: first provider sign-in links only an account already invit
 The provider does not provision new Studio accounts.
 
 #### Acceptance criteria
-- [ ] Issuer, client, secret, scopes and the group claim come from `DONKA_OIDC_*` configuration; a wrong issuer fails at start
-- [ ] Sign-in through the provider opens an ordinary Studio session (same idle timeout, CSRF, sign-out); state, nonce and PKCE are checked
-- [ ] A person is matched by the provider's subject, not only by email; an email change at the provider does not create a second account
-- [ ] The configured group grants or removes instance administrator at each sign-in; the change is audited
-- [ ] Local password sign-in can be limited to named break-glass accounts
-- [ ] Provider errors show a generic message and are logged without tokens
-- [ ] Strings in English and French; integration tests against Keycloak and a live Playwright journey
+- [x] Issuer, client, secret, scopes and the group claim come from `DONKA_OIDC_*` configuration; a wrong issuer fails at start
+- [x] Sign-in through the provider opens an ordinary Studio session (same idle timeout, CSRF, sign-out); state, nonce and PKCE are checked
+- [x] A person is matched by the provider's subject, not only by email; an email change at the provider does not create a second account
+- [x] The configured group grants or removes instance administrator at each sign-in; the change is audited
+- [x] Local password sign-in can be limited to named break-glass accounts
+- [x] Provider errors show a generic message and are logged without tokens
+- [x] Strings in English and French; integration tests against Keycloak and a live Playwright journey
 
 #### Out of scope
 SAML; mapping provider groups to project roles (Phase 3 global roles); SCIM provisioning.
@@ -84,10 +107,10 @@ Confirmed 2026-11-19:
 
 #### Acceptance criteria
 - [ ] An owner starts a run for a decision and period; it reports progress, can be cancelled, and a second run for the project waits
-- [ ] The result shows records compared, the outcome mix before and after and the outcome-to-outcome table; each changed cell lists its records
+- [x] The result shows records compared, the outcome mix before and after and the outcome-to-outcome table; each changed cell lists its records
 - [ ] Records that cannot be compared (a connector call the original did not make, input the new contract rejects, an evaluation error, a time-dependent expression) are counted by reason, never dropped
 - [ ] Runs are bounded by configuration and audited with the number of records read; personal input stays encrypted at rest
-- [ ] Another project's members see nothing; an empty period shows an empty state
+- [x] Another project's members see nothing; an empty period shows an empty state
 - [ ] The table scrolls inside its area at 390 px; strings in English and French; tests cover each criterion above
 
 #### Out of scope
@@ -184,12 +207,12 @@ Confirmed 2026-10-25:
 - Validation is reported, not assumed: out-of-time sample, Gini, KS and stability.
 
 #### Acceptance criteria
-- [ ] `donka-scorecard build <config>` writes a pack in format v1: points tables per characteristic (missing and special bins included), the score, bands and decision, the input contract, guides EN/FR
-- [ ] The pack's scenarios are real sample rows with the score computed in Python; importing the pack in Studio runs them and they all pass
-- [ ] A model report states the target, windows, sample sizes, bins, WoE/IV, out-of-time Gini/KS and the known limits (accepted-only bias, small samples)
-- [ ] A run with too few bad outcomes for the configured minimum stops with a clear message
-- [ ] The same configuration and data give the same pack
-- [ ] Tests, CI, licence and contribution files are in place; the README explains the Studio import
+- [x] `donka-scorecard build <config>` writes a pack in format v1: points tables per characteristic (missing and special bins included), the score, bands and decision, the input contract, guides EN/FR
+- [x] The pack's scenarios are real sample rows with the score computed in Python; importing the pack in Studio runs them and they all pass
+- [x] A model report states the target, windows, sample sizes, bins, WoE/IV, out-of-time Gini/KS and the known limits (accepted-only bias, small samples)
+- [x] A run with too few bad outcomes for the configured minimum stops with a clear message
+- [x] The same configuration and data give the same pack
+- [x] Tests, CI, licence and contribution files are in place; the README explains the Studio import
 
 #### Out of scope
 Reject inference (documented as a limitation); machine-learning models other than the
@@ -232,10 +255,10 @@ next to the existing personal-data flag. Using a protected field in a rule warns
 blocks the production approval unless an owner records a justification.
 
 #### Acceptance criteria
-- [ ] Contract fields can be marked protected; the mark is visible in the editor and the contract diff
-- [ ] Saving a decision that reads a protected field warns, naming the node and field
-- [ ] Requesting production for such a release requires a recorded justification, shown in the approval and the audit log
-- [ ] Packs ship with their protected fields marked; tests cover each rule above
+- [x] Contract fields can be marked protected; the mark is visible in the editor and the contract diff
+- [x] Saving a decision that reads a protected field warns, naming the node and field
+- [x] Requesting production for such a release requires a recorded justification, shown in the approval and the audit log
+- [x] Packs ship with their protected fields marked; tests cover each rule above
 
 ---
 
@@ -258,7 +281,7 @@ The Fieldkit story is written to meet it, then to add what only Fieldkit does:
 
 ### DNK-72 — Fieldkit on its own, and with XLSForm
 
-**Type:** feature · **Repos:** Fieldkit · **Dependencies:** the Phase 2 Fieldkit story · **Size:** M
+**Type:** feature · **Repos:** Fieldkit · **Dependencies:** DNK-95, DNK-97 · **Size:** M
 
 #### Why
 Field teams in Africa largely collect with KoboToolbox and ODK, which use XLSForm. Fieldkit
@@ -267,12 +290,12 @@ reaches beyond Donka customers if it runs without Studio and speaks that format.
 #### Decisions
 Confirmed 2026-10-25 as a Phase 2 candidate, its scope set with the Fieldkit story at phase
 entry: a standalone mode (forms from a JSON Schema contract, submissions to a webhook) and
-XLSForm import and export.
+XLSForm import and export. Amended 2026-12-10 (ADR-010): the standalone mode moved to DNK-95;
+this story keeps XLSForm.
 
 #### Acceptance criteria
-- [ ] Fieldkit renders and validates a form from a JSON Schema contract with no Studio, and posts submissions to a configured webhook
-- [ ] An XLSForm imports into a Fieldkit form, and a Fieldkit form exports to XLSForm; unsupported constructs are listed, never dropped silently
-- [ ] With Studio, the same form still decides through the published release
+- [x] An XLSForm imports into a Fieldkit form, and a Fieldkit form exports to XLSForm; unsupported constructs are listed, never dropped silently
+- [x] With Studio, the same form still decides through the published release
 
 ---
 
@@ -342,9 +365,241 @@ Confirmed 2026-11-28:
 
 ---
 
+### DNK-93 — Fieldkit Web: a form drawn from the published release
+
+**Type:** feature · **Repos:** Fieldkit, S · **Dependencies:** DNK-37 (merged), DNK-44 (merged) · **Size:** L
+
+#### Why
+A bank publishes a credit product in Studio and wants applicants, or its branch staff with a
+client in front of them, to answer the product's questionnaire at once, without building or
+configuring a form a second time. Today the contract exists but nothing draws a form from it
+outside Studio.
+
+#### Decisions
+Confirmed 2026-12-09 (ADR-009): one Fieldkit Web product with a self-service mode and an
+assisted mode; installed behind the bank's DMZ or on its internal network only; the form comes
+from the published release's input contract, with a presentation block defined in Studio;
+`fieldkit-server` alone calls the Runtime and one Studio route; follow-up stays in Studio; no
+desktop build; MIT. The `fieldkit` repository follows the playbook from its first commit.
+
+#### Acceptance criteria
+- [x] Choosing a product shows its questionnaire drawn from the published release's contract: labels and help in English and French, allowed values, required fields and validation identical to the Runtime's; no form is configured outside Studio
+- [ ] Studio defines, next to the contract and published with the release, the order of questions in steps, a label per allowed value in English and French, the wording of each result and the bank's name and colours; a rule change publishes a new form
+- [x] The self-service mode needs no account, accepts no file, identity or account number, shows one step at a time with progress, keeps answers across a lost connection, and reads well at 390 px
+- [ ] The assisted mode requires a signed-in agent with a second sign-in step; the agent fills the same form with the client and opens the request in Studio
+- [ ] `fieldkit-server` holds the Runtime token, limits requests, rejects automated submissions, issues the reference code and records consent; the browser never reaches the Runtime or Studio, and only its two calls cross into the internal zone
+- [ ] Each request reaches Studio's dedicated route with the answers, the release version and the decision reference; a Runtime or Studio outage keeps the answers and shows a clear message
+- [ ] Installed on the internal network only, the self-service mode is off and the assisted mode works from a branch browser; the deployment guide shows both network layouts
+- [ ] Signed image, SBOM and provenance like Studio and the Runtime; CI with format, lint, types, tests, audit and live browser journeys in EN/FR, light/dark, desktop and 390 px
+
+Amended 2026-12-10 (ADR-010): Fieldkit also stands alone; forms without Donka, accounts, the
+editor, responses and sharing are DNK-95 to DNK-99. The form uses shadcn/ui components and
+TanStack Form field validation as published, reused from Studio where Studio has them.
+
+#### Out of scope
+The offline field product (Fieldkit Terrain), XLSForm (DNK-72), Fieldkit's own editor and
+responses (DNK-95 to DNK-99), analyst screens for Donka requests in Fieldkit, desktop or
+app-store builds.
+
+---
+
+### DNK-95 — Fieldkit forms without Donka: sources and destinations
+
+**Type:** feature · **Repos:** Fieldkit · **Dependencies:** DNK-93 (core, form, server merged) · **Size:** M
+
+#### Why
+An organisation without Donka wants to publish a questionnaire and receive the answers. Fieldkit
+draws forms only from a Donka release and sends answers only to the Runtime today.
+
+#### Decisions
+Confirmed 2026-12-10 (ADR-010): a form has one source (Fieldkit form, JSON Schema file, Donka
+release) and one or more destinations (Fieldkit's store, a signed webhook, Donka). The form
+definition stays draft-07 JSON Schema with `x-donka` hints.
+
+#### Acceptance criteria
+- [x] `fieldkit-server` serves a form from a JSON Schema file with no Runtime configured; the same checks run in the browser and on the server
+- [x] A submission goes to a configured webhook, signed with HMAC-SHA256 over the body and a timestamp; failed deliveries are retried with backoff and visible in the log
+- [x] Donka stays a source and a destination: a Donka form still decides through the published release, unchanged
+- [x] A form without a result block thanks the respondent and shows the reference code
+- [x] Core, form and server packages no longer assume Donka in their names, configuration or messages; Donka-specific code sits behind the Donka source and destination
+
+#### Out of scope
+XLSForm (DNK-72); the editor (DNK-97).
+
+---
+
+### DNK-96 — Fieldkit accounts and workspaces
+
+**Type:** feature · **Repos:** Fieldkit · **Dependencies:** DNK-95 · **Size:** M
+
+#### Why
+A form owner needs to sign in, keep their forms and share them with colleagues.
+
+#### Decisions
+Confirmed 2026-12-10 (ADR-010): email and password or OpenID Connect; workspaces with owners and
+editors; PostgreSQL; respondents never need an account. Sessions and CSRF follow Studio's ADR-007; amended by ADR-012 (Better Auth).
+
+#### Acceptance criteria
+- [x] Sign up, sign in, sign out, password reset by email; passwords hashed with Argon2id; sign-in attempts limited
+- [x] OpenID Connect sign-in from `FIELDKIT_OIDC_*` configuration, matched by subject
+- [x] A workspace has owners and editors; an owner invites, changes roles and removes members; every change is audited
+- [x] Without a database configured, `fieldkit-server` keeps serving Donka and file forms and offers no sign-in
+- [x] Strings in English and French; live browser journeys for sign-up, invitation and sign-out
+
+---
+
+### DNK-97 — Build a form in Fieldkit's visual editor
+
+**Type:** feature · **Repos:** Fieldkit · **Dependencies:** DNK-96 · **Size:** L
+
+#### Why
+Organisations without Donka must build forms without writing JSON Schema, as they do in Tally.
+
+#### Decisions
+Confirmed 2026-12-10 (ADR-010): questions dragged into order and pages with dnd-kit; shadcn/ui
+components; the saved form is a draft-07 JSON Schema with `x-donka` hints, so the same form
+renders it. A Donka release opens read-only.
+
+#### Acceptance criteria
+- [x] Add, edit, duplicate, delete and reorder questions by drag and drop and by keyboard; group them into pages
+- [x] Question types: short and long text, number, email, date, yes/no, single choice, multiple choice; required flag, limits, help, labels in English and French
+- [x] A live preview shows the form as a respondent sees it, at desktop width and at 390 px
+- [x] Publishing creates a version; drafts never reach respondents; a published form's link and embed snippet are shown
+- [x] Result wording per outcome, title and theme colours are set in the editor for Fieldkit forms
+- [x] Unsaved changes survive a reload; every action is reachable by keyboard and announced to screen readers
+
+---
+
+### DNK-98 — Read a form's responses and export them
+
+**Type:** feature · **Repos:** Fieldkit · **Dependencies:** DNK-96 · **Size:** M
+
+#### Why
+A form owner needs to read what respondents sent and take it elsewhere.
+
+#### Decisions
+Confirmed 2026-12-10 (ADR-010): Fieldkit stores responses for its own forms only; Donka forms are
+followed up in Studio.
+
+#### Acceptance criteria
+- [x] A table lists responses with the form version, date and reference; columns follow the questions; filter by date and search by reference
+- [x] One response opens in full; it can be deleted, and the deletion is audited
+- [x] CSV export of all or filtered responses, UTF-8 with a header row, formulas neutralised
+- [x] Each form sets a retention period; older responses are deleted automatically
+- [x] Reading and exporting responses is audited with who and when
+
+---
+
+### DNK-99 — A portal on the organisation's own domain
+
+**Type:** feature · **Repos:** Fieldkit · **Dependencies:** DNK-95, DNK-100, DNK-103 · **Size:** L
+
+#### Why
+A bank wants one address on its own domain where a visitor picks a product and answers its
+questionnaire, with nothing to build or deploy beyond pointing the domain at Fieldkit.
+
+#### Decisions
+Confirmed 2026-12-10 (ADR-011): a portal per organisation; hosted and self-installed alike;
+pointing the domain is enough.
+
+#### Acceptance criteria
+- [x] The portal shows the organisation's logo, headline, sections and a card per form; a card opens the form's page (what is asked, what is not, consent), then the questions, a summary to review and edit, and the result or a thank-you with the reference
+- [x] A Donka portal is configured by naming a Donka project: every published decision with a catalogue entry appears, in its section and order; a newly published product appears without restarting Fieldkit
+- [x] Fieldkit serves the portal whose domain the request names; an unknown domain gets a plain "not found" page
+- [ ] Hosted: an owner adds a domain, proves it with a DNS TXT record, and Fieldkit obtains and renews its certificate; installed: `FIELDKIT_PUBLIC_HOSTS` maps domains to portals behind the organisation's proxy
+- [x] Each form keeps a direct link and a QR code; an embed snippet shows it in an iframe that resizes to its content, limited to the sites listed per form with `frame-ancestors`
+- [x] A form can be closed, which shows a closing message instead of the questions
+- [x] Live browser journeys at 390 px and desktop, EN/FR, light/dark: portal, product page, questions, review, result
+
+---
+
+### DNK-100 — Fieldkit's own theme, and the organisation's brand
+
+**Type:** feature · **Repos:** Fieldkit · **Dependencies:** DNK-93 · **Size:** M
+
+#### Why
+Fieldkit is a product of its own; it should not look like Donka Studio, and each organisation
+wants its portal in its colours.
+
+#### Decisions
+Confirmed 2026-12-10 (ADR-011): Fieldkit's own shadcn style and palette; an organisation sets
+logo, main colour, font, corner radius and light or dark; contrast is checked.
+
+#### Acceptance criteria
+- [x] Fieldkit has its own shadcn style and palette, chosen from shadcn's current styles, light and dark
+- [x] An organisation's brand (logo, main colour, font from a short list, radius, light/dark/device) becomes the theme's CSS variables, served by the server; no build per organisation
+- [x] A main colour whose text contrast is below WCAG AA is refused with the reason, or paired with a readable foreground
+- [ ] The brand applies to the portal, the forms and the result; a preview shows it before saving
+
+---
+
+### DNK-101 — One question per screen, or pages of questions
+
+**Type:** feature · **Repos:** Fieldkit · **Dependencies:** DNK-93 · **Size:** M
+
+#### Why
+On a phone, one question per screen is faster and clearer for the public; a branch agent typing
+quickly prefers pages of several questions.
+
+#### Decisions
+Confirmed 2026-12-10 (ADR-011): shadcn's Questionnaire for one question per screen, TanStack Form
+1.33.6 form groups for pages; the owner chooses per form; the same contract and checks.
+The owner's choice travels in the contract as `x-donka.form.layout` (`docs/artifact-format.md`),
+so a form built in Fieldkit's editor or published by Studio carries it; a form listed in
+`FIELDKIT_FORMS` may set it there.
+
+#### Acceptance criteria
+- [x] One question per screen uses shadcn's Questionnaire (Radix): choices, typed answers (number, date, email, phone), progress, keyboard shortcuts, skip for optional questions, resume after a reload
+- [x] Pages use TanStack Form form groups; each page validates on its own before the next opens
+- [x] Both read the same contract and show the contract's checks as errors in the respondent's language; no hand-written step logic remains
+- [ ] The default is one question per screen for the public and pages for the assisted mode; the form's owner can change it
+
+---
+
+### DNK-102 — Questions that depend on an earlier answer
+
+**Type:** feature · **Repos:** S, R, Fieldkit · **Dependencies:** DNK-37 (merged) · **Size:** M
+
+#### Why
+Some questions apply only to some applicants: years with the bank only for existing clients,
+company size only for businesses.
+
+#### Decisions
+Confirmed 2026-12-10 (ADR-011): `x-donka.when` on a field (`{ "field": "client", "equals": true }`
+or `"in": [...]`); Studio writes the matching draft-07 `if`/`then` so the Runtime requires the
+field only when it applies. Whether an applicant is a client is an answer the rules use.
+
+#### Acceptance criteria
+- [x] Studio's contract editor sets a field's condition; the published contract carries `x-donka.when` and the matching `if`/`then`
+- [x] The Runtime refuses a request missing a field whose condition holds, and accepts it when the condition does not hold
+- [x] Fieldkit shows a question only when its condition holds, leaves its answer out otherwise, and checks it only when shown
+- [x] `docs/artifact-format.md` documents `x-donka.when`; older readers ignore it
+
+---
+
+### DNK-103 — Publish a product catalogue from Studio
+
+**Type:** feature · **Repos:** S, Fieldkit · **Dependencies:** DNK-93 · **Size:** S
+
+#### Why
+The bank decides in Studio which products it offers and to whom; the portal should follow without
+a second configuration.
+
+#### Decisions
+Confirmed 2026-12-10 (ADR-011): the catalogue entry is set on each decision's form in Studio and
+published with the release (`x-donka.form.catalogue`: section, order, summary, duration, in
+English and French). A Fieldkit form's entry is set in Fieldkit's editor.
+
+#### Acceptance criteria
+- [x] Studio sets, per decision, whether it appears in the portal, its section (for example Individuals, Businesses), order, summary and expected duration in EN/FR; the entry is published with the release and covered by its approval
+- [x] Fieldkit lists a Donka project's catalogue from the Runtime's rules document, grouped by section and ordered
+- [x] `docs/artifact-format.md` documents `x-donka.form.catalogue`; older readers ignore it
+
+---
+
 ### DNK-80 — Pre-qualification on the lender's website, without documents
 
-**Type:** feature · **Repos:** Fieldkit, S, R · **Dependencies:** the Phase 2 Fieldkit story, DNK-37 (merged) · **Size:** L
+**Type:** feature · **Repos:** Fieldkit, S, R · **Dependencies:** DNK-93, DNK-37 (merged) · **Size:** L
 
 #### Why
 The first bank pilot (Afriland First Bank Guinée, project "Niami") wants applicants to learn

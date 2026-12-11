@@ -63,10 +63,27 @@ test('input field types, validation and raw schema survive a fresh editor load',
     await expect(dialog).toBeHidden();
   }
   const sheet = page.getByRole('dialog', { name: m.inputFields.title, exact: true });
+  // The decision's entry in the organisation's portal travels with its contract (DNK-103).
+  const catalogue = {
+    section: { en: 'Individuals', fr: 'Particuliers' },
+    order: 1,
+    summary: { en: 'For salaried employees', fr: 'Pour les salariés' },
+    minutes: 3,
+  };
+  await sheet.getByRole('tab', { name: m.inputFields.portalTab, exact: true }).click();
+  await sheet.getByLabel(m.inputFields.listed, { exact: true }).check();
+  await sheet.getByLabel(m.inputFields.sectionEn, { exact: true }).fill(catalogue.section.en);
+  await sheet.getByLabel(m.inputFields.sectionFr, { exact: true }).fill(catalogue.section.fr);
+  await sheet.getByLabel(m.inputFields.summaryEn, { exact: true }).fill(catalogue.summary.en);
+  await sheet.getByLabel(m.inputFields.summaryFr, { exact: true }).fill(catalogue.summary.fr);
+  await sheet.getByLabel(m.inputFields.order, { exact: true }).fill(String(catalogue.order));
+  await sheet.getByLabel(m.inputFields.minutes, { exact: true }).fill(String(catalogue.minutes));
+  await sheet.getByRole('button', { name: m.inputFields.saveCatalogue, exact: true }).click();
   await sheet.getByRole('tab', { name: m.inputFields.jsonTab, exact: true }).click();
   const raw = sheet.getByLabel(m.inputFields.jsonLabel, { exact: true });
   const schema = JSON.parse(await raw.inputValue());
   expect(schema).toMatchObject({
+    'x-donka': { form: { catalogue } },
     required: ['input', 'age', 'consent'],
     properties: {
       input: { type: 'number', minimum: 0, maximum: 100 },
@@ -140,6 +157,16 @@ test('input field types, validation and raw schema survive a fresh editor load',
       });
     await expect.poll(async () => (await evaluate(valid)).status(), { timeout: 60_000 }).toBe(200);
     expect((await (await evaluate(valid)).json()).result).toEqual({ output: 10 });
+    // The Runtime's rules document carries the portal entry, which Fieldkit lists.
+    const rules = await services.get(`${settings().runtime}/api/rules/${key}`, {
+      headers: { 'X-Access-Token': token.token },
+    });
+    await expect(rules).toBeOK();
+    const document: { paths: Record<string, { post?: { requestBody?: unknown } }> } = await rules.json();
+    const operation = Object.entries(document.paths).find(([route]) => /\/table(\.json)?$/.test(route))?.[1];
+    expect(operation?.post?.requestBody).toMatchObject({
+      content: { 'application/json': { schema: { properties: { context: { 'x-donka': { form: { catalogue } } } } } } },
+    });
     for (const [input, field] of [
       [{ ...valid, input: -1 }, 'input'],
       [{ ...valid, input: 101 }, 'input'],

@@ -2163,3 +2163,217 @@ async fn stability_snapshots_are_for_a_project_owner_alone(db: PgPool) {
     .await;
     assert_eq!(other.body.as_array().unwrap().len(), 0);
 }
+
+// ----- Intake requests (DNK-93) ---------------------------------------------------------
+
+/// A request as fieldkit-server sends it.
+async fn intake(app: &TestApp, token: Option<&str>, body: &Value) -> Reply {
+    let mut req = Request::post(format!("{BASE}/intake/requests"))
+        .header(header::CONTENT_TYPE, "application/json");
+    if let Some(token) = token {
+        req = req.header(header::AUTHORIZATION, format!("Bearer {token}"));
+    }
+    send(&app.router, req.body(Body::from(body.to_string())).unwrap()).await
+}
+
+fn submission(release: &str, reference: &str) -> Value {
+    json!({
+        "releaseId": release,
+        "decisionKey": "limit",
+        "decisionId": Uuid::new_v4(),
+        "reference": reference,
+        "mode": "assisted",
+        "answers": { "input": 12 },
+        "result": { "output": 10 },
+        "consent": { "at": "2026-12-10T09:00:00Z", "text": { "en": "We use your answers", "fr": "Nous utilisons vos réponses" } },
+        "agent": { "name": "Awa Branch", "email": "awa@bank.example" },
+        "locale": "fr"
+    })
+}
+
+#[sqlx::test(migrator = "donka_db::MIGRATOR")]
+async fn fieldkit_sends_a_request_that_members_open_once_audited(db: PgPool) {
+    let app = with_database(db);
+    let (admin, p, rid) = released(&app).await;
+    let token = staging_token(&app, &admin).await;
+
+    let sent = intake(&app, Some(&token), &submission(&rid, "FK-7Q2M")).await;
+    assert_eq!(sent.status, StatusCode::OK, "{}", sent.body);
+    let id = sent.body["id"].as_str().unwrap().to_owned();
+    assert_eq!(
+        sent.body["link"],
+        format!("https://studio.bank.example/fr/projects/request/?p=credit-pme&r={id}")
+    );
+    // Sent again after a lost answer: the same request, stored once.
+    let again = intake(&app, Some(&token), &submission(&rid, "FK-7Q2M")).await;
+    assert_eq!(again.status, StatusCode::OK, "{}", again.body);
+    assert_eq!(again.body["id"], id.as_str());
+
+    let vera = viewer(&app, &admin, &p).await;
+    let opened = call(
+        &app,
+        "GET",
+        &format!("/projects/{p}/requests/{id}"),
+        None,
+        &vera,
+    )
+    .await;
+    assert_eq!(opened.status, StatusCode::OK, "{}", opened.body);
+    assert_eq!(opened.body["reference"], "FK-7Q2M");
+    assert_eq!(opened.body["mode"], "assisted");
+    assert_eq!(opened.body["environment"], "staging");
+    assert_eq!(opened.body["answers"], json!({ "input": 12 }));
+    assert_eq!(opened.body["result"], json!({ "output": 10 }));
+    assert_eq!(opened.body["agent"]["email"], "awa@bank.example");
+    assert_eq!(
+        opened.body["consent"]["text"]["fr"],
+        "Nous utilisons vos réponses"
+    );
+    let audit = audit_of(&app, &admin, &p, "intake_request.viewed").await;
+    assert_eq!(audit["total"], 1, "{audit}");
+    assert_eq!(audit["items"][0]["details"]["reference"], "FK-7Q2M");
+
+    // Another project's member, a malformed id or another id find nothing.
+    let otto = signed_in_user(&app, OUTSIDER, false).await;
+    let outsider = call(
+        &app,
+        "GET",
+        &format!("/projects/{p}/requests/{id}"),
+        None,
+        &otto,
+    )
+    .await;
+    assert_eq!(outsider.status, StatusCode::NOT_FOUND);
+    for other in ["not-an-id".to_owned(), Uuid::new_v4().to_string()] {
+        let missing = call(
+            &app,
+            "GET",
+            &format!("/projects/{p}/requests/{other}"),
+            None,
+            &vera,
+        )
+        .await;
+        assert_eq!(missing.status, StatusCode::NOT_FOUND, "{}", missing.body);
+        assert_eq!(missing.body["code"], "REQUEST_NOT_FOUND");
+    }
+}
+
+#[sqlx::test(migrator = "donka_db::MIGRATOR")]
+async fn a_request_needs_a_live_token_and_a_release_published_to_its_environment(db: PgPool) {
+    let app = with_database(db);
+    let (admin, _p, rid) = released(&app).await;
+    let staging = staging_token(&app, &admin).await;
+    let production = issue(&app, &admin, "production").await.body["token"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+
+    let body = submission(&rid, "FK-1");
+    assert_eq!(
+        intake(&app, None, &body).await.status,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        intake(&app, Some("dnk_log_unknown"), &body).await.status,
+        StatusCode::UNAUTHORIZED
+    );
+    // The release runs on staging only.
+    let wrong = intake(&app, Some(&production), &body).await;
+    assert_eq!(
+        wrong.status,
+        StatusCode::UNPROCESSABLE_ENTITY,
+        "{}",
+        wrong.body
+    );
+    assert_eq!(wrong.body["code"], "RELEASE_NOT_PUBLISHED");
+    let mut unknown = body.clone();
+    unknown["decisionKey"] = json!("pricing");
+    assert_eq!(
+        intake(&app, Some(&staging), &unknown).await.body["code"],
+        "RELEASE_NOT_PUBLISHED"
+    );
+    for (field, value) in [
+        ("reference", json!(" ")),
+        ("reference", json!("x".repeat(201))),
+        ("answers", json!([12])),
+        ("answers", json!({ "text": "x".repeat(300 * 1024) })),
+    ] {
+        let mut invalid = body.clone();
+        invalid[field] = value;
+        let refused = intake(&app, Some(&staging), &invalid).await;
+        assert_eq!(
+            refused.status,
+            StatusCode::BAD_REQUEST,
+            "{field}: {}",
+            refused.body
+        );
+    }
+
+    // A revoked token is refused.
+    let tokens = call(&app, "GET", "/decision-log/tokens", None, &admin).await;
+    for token in tokens.body["items"].as_array().unwrap() {
+        let id = token["id"].as_str().unwrap();
+        call(
+            &app,
+            "DELETE",
+            &format!("/decision-log/tokens/{id}"),
+            None,
+            &admin,
+        )
+        .await;
+    }
+    assert_eq!(
+        intake(&app, Some(&staging), &body).await.status,
+        StatusCode::UNAUTHORIZED
+    );
+}
+
+#[sqlx::test(migrator = "donka_db::MIGRATOR")]
+async fn requests_go_with_the_records_at_purge_and_move_to_a_new_key(db: PgPool) {
+    let before = with_database(db.clone());
+    let (admin, p, rid) = released(&before).await;
+    let token = staging_token(&before, &admin).await;
+    let sent = intake(&before, Some(&token), &submission(&rid, "FK-OLD")).await;
+    let id = sent.body["id"].as_str().unwrap().to_owned();
+    let old_key = before.decision_log.key_id().to_owned();
+
+    // Studio restarted with a new key: the request still opens, and moves to the new key.
+    let rotated = with_decision_log_keys(db.clone(), NEW_KEY, &[DECISION_LOG_KEY]);
+    let usage = rotated.decision_log.previous_key_usage().await.unwrap();
+    assert_eq!(usage.len(), 1);
+    assert_eq!(
+        (usage[0].key_id.as_str(), usage[0].records),
+        (old_key.as_str(), 1)
+    );
+    assert_eq!(rotated.decision_log.reseal_batch(10).await.unwrap(), 1);
+    assert_eq!(rotated.decision_log.reseal_batch(10).await.unwrap(), 0);
+    let key: String = sqlx::query_scalar("SELECT key_id FROM intake_requests")
+        .fetch_one(&db)
+        .await
+        .unwrap();
+    assert_eq!(key, rotated.decision_log.key_id());
+    let opened = call(
+        &rotated,
+        "GET",
+        &format!("/projects/{p}/requests/{id}"),
+        None,
+        &admin,
+    )
+    .await;
+    assert_eq!(opened.status, StatusCode::OK, "{}", opened.body);
+    assert_eq!(opened.body["answers"], json!({ "input": 12 }));
+
+    // Past the retention period, the purge removes it and says so.
+    sqlx::query("UPDATE intake_requests SET received_at = received_at - interval '400 days'")
+        .execute(&db)
+        .await
+        .unwrap();
+    rotated.decision_log.purge().await.unwrap();
+    let left: i64 = sqlx::query_scalar("SELECT count(*) FROM intake_requests")
+        .fetch_one(&db)
+        .await
+        .unwrap();
+    assert_eq!(left, 0);
+    let audit = audit_of(&rotated, &admin, &p, "decision_log.purged").await;
+    assert_eq!(audit["items"][0]["details"]["requests"], 1, "{audit}");
+}

@@ -45,8 +45,8 @@ const BUILT_IN_KEY: &str = include_str!("../keys/development.pub");
 /// This build trusts the development key: local development and CI only.
 pub const DEVELOPMENT_BUILD: bool = cfg!(feature = "development-key");
 
-/// The key committed in `keys/licence.pub` until Donka's own replaces it. Nobody holds its
-/// signing half, so it verifies no licence; CI on `main` refuses to release with it
+/// The placeholder `keys/licence.pub` held before Donka's own key. Nobody holds its signing
+/// half, so it verifies no licence; CI on `main` refuses to release with it
 /// (`scripts/check-licence-key.sh`).
 pub const PLACEHOLDER_KEY_ID: &str = "f134b43fb8ce25c6";
 

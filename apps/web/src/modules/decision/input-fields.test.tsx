@@ -4,7 +4,7 @@ import { useState } from 'react';
 
 import { renderWithProviders } from '@/test/render';
 
-import { readInputSchema } from './contract';
+import { readCatalogue, readInputSchema } from './contract';
 import { InputFieldsSheet } from './input-fields';
 
 const graph = {
@@ -136,4 +136,82 @@ it('shows the fields without editing them to a viewer', async () => {
   expect(within(sheet).getByText('at least 18')).toBeInTheDocument();
   expect(within(sheet).queryByRole('button', { name: 'Add field' })).not.toBeInTheDocument();
   expect(within(sheet).queryByRole('button', { name: 'Edit age' })).not.toBeInTheDocument();
+});
+
+it("lists the decision in the organisation's portal, published with the contract", async () => {
+  const user = userEvent.setup();
+  const onChange = vi.fn();
+  renderWithProviders(<Harness initial={graph} onChange={onChange} />);
+  const sheet = await screen.findByRole('dialog', { name: 'Input fields' });
+  await user.click(within(sheet).getByRole('tab', { name: 'Portal' }));
+
+  await user.click(within(sheet).getByLabelText('Show in the portal'));
+  await user.click(within(sheet).getByRole('button', { name: 'Save portal entry' }));
+  expect(await within(sheet).findAllByText('This field is required.')).toHaveLength(2);
+  expect(onChange).not.toHaveBeenCalled();
+
+  await user.type(within(sheet).getByLabelText('Section (English)'), 'Individuals');
+  await user.type(within(sheet).getByLabelText('Section (French)'), 'Particuliers');
+  await user.type(within(sheet).getByLabelText('Summary (French)'), 'Pour les salariés');
+  await user.type(within(sheet).getByLabelText('Order'), '2');
+  await user.type(within(sheet).getByLabelText('Time to answer (minutes)'), '0');
+  await user.click(within(sheet).getByRole('button', { name: 'Save portal entry' }));
+  expect(await within(sheet).findByText('Enter a whole number.')).toBeInTheDocument();
+
+  await user.clear(within(sheet).getByLabelText('Time to answer (minutes)'));
+  await user.type(within(sheet).getByLabelText('Time to answer (minutes)'), '3');
+  await user.click(within(sheet).getByRole('button', { name: 'Save portal entry' }));
+  expect(readCatalogue(readInputSchema(onChange.mock.lastCall?.[0]))).toEqual({
+    section: { en: 'Individuals', fr: 'Particuliers' },
+    order: 2,
+    summary: { en: '', fr: 'Pour les salariés' },
+    minutes: 3,
+  });
+
+  await user.click(within(sheet).getByLabelText('Show in the portal'));
+  await user.click(within(sheet).getByRole('button', { name: 'Save portal entry' }));
+  expect(readInputSchema(onChange.mock.lastCall?.[0])).toBeNull();
+});
+
+it('asks a question only for some answers to an earlier one, and keeps that one while it is used', async () => {
+  const user = userEvent.setup();
+  const onChange = vi.fn();
+  const contract = {
+    type: 'object',
+    properties: { employment: { type: 'string', enum: ['public', 'private'] } },
+    required: ['employment'],
+  };
+  const withContract = {
+    ...graph,
+    nodes: graph.nodes.map((node) =>
+      node.type === 'inputNode' ? { ...node, content: { schema: JSON.stringify(contract) } } : node,
+    ),
+  };
+  renderWithProviders(<Harness initial={withContract} onChange={onChange} />);
+  const sheet = await screen.findByRole('dialog', { name: 'Input fields' });
+
+  await user.click(within(sheet).getByRole('button', { name: 'Add field' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Add an input field' });
+  await user.click(within(dialog).getByLabelText('Field'));
+  await user.paste('employer');
+  await user.click(within(dialog).getByRole('combobox', { name: 'Ask only when' }));
+  await user.click(await screen.findByRole('option', { name: 'employment' }));
+  expect(within(dialog).getByRole('checkbox', { name: 'Required' })).toBeDisabled();
+  await user.click(within(dialog).getByLabelText('Its answer is'));
+  await user.paste('self-employed');
+  await user.click(within(dialog).getByRole('button', { name: 'Save field' }));
+  expect(await within(dialog).findByText(/one or more answers this field accepts/)).toBeInTheDocument();
+  await user.clear(within(dialog).getByLabelText('Its answer is'));
+  await user.paste('private');
+  await user.click(within(dialog).getByRole('button', { name: 'Save field' }));
+
+  expect(await within(sheet).findByText('asked when employment is private')).toBeInTheDocument();
+  expect(within(sheet).getByText('Conditional')).toBeInTheDocument();
+  expect(within(sheet).getByRole('button', { name: 'Remove employment' })).toBeDisabled();
+  const schema = readInputSchema(onChange.mock.lastCall?.[0]);
+  expect(schema).toMatchObject({
+    required: ['employment'],
+    properties: { employer: { 'x-donka': { when: { field: 'employment', equals: 'private' } } } },
+    allOf: [{ if: { properties: { employment: { const: 'private' } } }, then: { required: ['employer'] } }],
+  });
 });

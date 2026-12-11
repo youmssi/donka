@@ -138,6 +138,7 @@
           "decision_record.viewed",
           "decision_records.aggregated",
           "decision_record.replayed",
+          "intake_request.viewed",
           "decision_log.purged",
           "decision_log.resealed",
           "decision_log.settings_updated",
@@ -1559,6 +1560,136 @@
         ],
         "type": "object"
       },
+      "IntakeModeName": {
+        "description": "Who filled the form.",
+        "enum": [
+          "self_service",
+          "assisted"
+        ],
+        "type": "string"
+      },
+      "IntakeReceipt": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "link": {
+            "description": "Where a member opens the request in Studio.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "link"
+        ],
+        "type": "object"
+      },
+      "IntakeRequestResponse": {
+        "properties": {
+          "agent": {},
+          "answers": {},
+          "consent": {},
+          "decisionId": {
+            "description": "The decision record of the same evaluation, when the Runtime sent one.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decisionKey": {
+            "type": "string"
+          },
+          "environment": {
+            "$ref": "#/components/schemas/EnvironmentName"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/IntakeModeName"
+          },
+          "receivedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "releaseId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "result": {}
+        },
+        "required": [
+          "id",
+          "releaseId",
+          "environment",
+          "decisionKey",
+          "reference",
+          "mode",
+          "receivedAt",
+          "answers"
+        ],
+        "type": "object"
+      },
+      "IntakeSubmission": {
+        "description": "A request, as fieldkit-server sends it once the Runtime has answered.",
+        "properties": {
+          "agent": {
+            "description": "The agent who filled the form with the client (assisted mode)."
+          },
+          "answers": {
+            "description": "The answers, as the Runtime evaluated them."
+          },
+          "consent": {
+            "description": "The consent the applicant gave: when, and the text they read."
+          },
+          "decisionId": {
+            "description": "The decision record of the same evaluation (the Runtime's `X-Decision-Id`).",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decisionKey": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "locale": {
+            "$ref": "#/components/schemas/LinkLocale",
+            "description": "The language of `link`; English when left out."
+          },
+          "mode": {
+            "$ref": "#/components/schemas/IntakeModeName"
+          },
+          "reference": {
+            "description": "The code Fieldkit gave the applicant; a request sent again with it is stored once.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "releaseId": {
+            "description": "The release that answered (the Runtime's `details.releaseId`).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "result": {
+            "description": "What the Runtime answered."
+          }
+        },
+        "required": [
+          "releaseId",
+          "decisionKey",
+          "reference",
+          "mode",
+          "answers"
+        ],
+        "type": "object"
+      },
       "InvitationRequest": {
         "properties": {
           "email": {
@@ -1840,6 +1971,14 @@
           "explain",
           "connectors",
           "analysis"
+        ],
+        "type": "string"
+      },
+      "LinkLocale": {
+        "description": "The language of the link back, as the form was filled.",
+        "enum": [
+          "en",
+          "fr"
         ],
         "type": "string"
       },
@@ -5482,6 +5621,77 @@
         "summary": "Renames the organisation (administrators), once the installation is set up.",
         "tags": [
           "installation"
+        ]
+      }
+    },
+    "/intake/requests": {
+      "post": {
+        "operationId": "receive",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IntakeSubmission"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntakeReceipt"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Missing or too long reference or decision key, answers not an object, more than 256 KiB (INVALID_REQUEST)"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Missing, unknown or revoked token (INVALID_TOKEN)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Another request has this reference (REFERENCE_TAKEN)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Release not published to the token's environment with this decision (RELEASE_NOT_PUBLISHED)"
+          }
+        },
+        "summary": "Stores a request sent from Fieldkit (`Authorization: Bearer <decision-log token>`): the\nrelease must have been published to the token's environment with this decision. Sent again\nwith the same reference, the stored request is returned.",
+        "tags": [
+          "intake"
         ]
       }
     },
@@ -10472,6 +10682,57 @@
         "summary": "The release as a document: its decisions, their rules and contracts, the versions they\nfroze, the approvals that released it and the tests that ran on it, as a PDF in English or\nFrench (any member). Audited once (`release.document_exported`).",
         "tags": [
           "releases"
+        ]
+      }
+    },
+    "/projects/{project_id}/requests/{request_id}": {
+      "get": {
+        "operationId": "get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntakeRequestResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not a member, or no such request in this project (PROJECT_NOT_FOUND, REQUEST_NOT_FOUND)"
+          }
+        },
+        "summary": "One request sent from Fieldkit (any member). Audited (`intake_request.viewed`): it holds\nthe applicant's answers.",
+        "tags": [
+          "intake"
         ]
       }
     },

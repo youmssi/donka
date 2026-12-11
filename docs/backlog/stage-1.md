@@ -1985,11 +1985,11 @@ Do not publish a candidate as part of this implementation story.
 #### Acceptance criteria
 
 - [x] Candidate runs are manually dispatched from `develop` and are bound to the exact reviewed commit; invalid refs and versions outside `X.Y.Z-rc.N` fail before publishing.
-- [ ] Studio and Runtime candidate image tags contain only the requested `-rc.N` version. Candidate jobs never write `edge`, `latest`, stable SemVer tags, or stable minor aliases; a pre-existing candidate tag or registry reference fails closed.
+- [x] Studio and Runtime candidate image tags contain only the requested `-rc.N` version. Candidate jobs never write `edge`, `latest`, stable SemVer tags, or stable minor aliases; a pre-existing candidate tag or registry reference fails closed.
 - [x] Both candidate images include SBOM and provenance, are signed by their repository-specific Cosign key, and verify against the public key from the same tagged commit. The run records image digests for staging.
 - [x] CLI candidate tarballs are signed and verified with a distinct CLI key and public key; no npm publication occurs.
 - [x] Each GitHub candidate release is a prerelease tied to the exact reviewed commit. Assets are complete before publication; published release assets and tags are protected by GitHub immutable releases, and `-rc` tags cannot be updated or deleted by the workflow.
-- [ ] Tests exercise invalid version/ref, duplicate candidate, signing verification, the exact candidate tag set, and the invariant that stable aliases remain untouched.
+- [x] Tests exercise invalid version/ref, duplicate candidate, signing verification, the exact candidate tag set, and the invariant that stable aliases remain untouched.
 - [x] A candidate installation/upgrade smoke run uses the selected Runtime and Studio RC digests and passes before the candidate is declared ready for staging.
 - [x] CI and documentation describe dispatch, verification, retry/failure behavior, key separation, and the owner settings required for immutable releases.
 - [x] The operator guide explains that GitHub exposes manual workflows only after they reach the default branch; promote the reviewed Phase 1 source to `main` first, then dispatch each candidate workflow from `develop`.
@@ -2082,16 +2082,16 @@ affected JavaScript chunk returned with `Content-Encoding: zstd` and failed at l
 
 #### Acceptance criteria
 
-- [ ] Firefox does not execute compressed bytes as JavaScript; the app has a regression proving
+- [x] Firefox does not execute compressed bytes as JavaScript; the app has a regression proving
   a Zstandard-only client receives an uncompressed response.
-- [ ] The second-step journey finds its own account regardless of its position in the paginated
+- [x] The second-step journey finds its own account regardless of its position in the paginated
   people list.
-- [ ] Synthetic project and account identifiers are collision-resistant across the full matrix.
-- [ ] The editor journey connects all three nodes through real pointer interactions at 390 px
+- [x] Synthetic project and account identifiers are collision-resistant across the full matrix.
+- [x] The editor journey connects all three nodes through real pointer interactions at 390 px
   and desktop widths in all three engines.
-- [ ] Firefox onboarding completes with no invalid-character JavaScript errors, closed-page
+- [x] Firefox onboarding completes with no invalid-character JavaScript errors, closed-page
   timeouts, or unexplained browser renderer failures.
-- [ ] The full 672-case release suite passes without retries or skips; the independent security
+- [x] The full 672-case release suite passes without retries or skips; the independent security
   suite remains unchanged.
 
 ---
@@ -2121,11 +2121,11 @@ trusted-proxy default and the live 429 assertions unchanged.
 
 #### Acceptance criteria
 
-- [ ] Each security probe's API requests and browser UI requests use the same unique client identity.
-- [ ] The CI-only proxy trust setting is scoped to the isolated rate-limit service and Docker bridge.
-- [ ] Sign-in and password-reset probes still assert the real 429 response, Retry-After header, and translated UI guidance.
-- [ ] Production proxy trust remains empty unless an installation explicitly configures it.
-- [ ] The release security suite passes in Chromium, Firefox and WebKit without retries or skipped cases.
+- [x] Each security probe's API requests and browser UI requests use the same unique client identity.
+- [x] The CI-only proxy trust setting is scoped to the isolated rate-limit service and Docker bridge.
+- [x] Sign-in and password-reset probes still assert the real 429 response, Retry-After header, and translated UI guidance.
+- [x] Production proxy trust remains empty unless an installation explicitly configures it.
+- [x] The release security suite passes in Chromium, Firefox and WebKit without retries or skipped cases.
 
 #### Out of scope
 
@@ -2158,11 +2158,38 @@ settle before the journey ends. Keep the page-error assertion and all release br
 
 #### Acceptance criteria
 
-- [ ] The signed-out journey confirms the localized sign-in route before finishing.
-- [ ] WebKit French mobile sign-out completes without a pending route fetch being reported as a page error.
-- [ ] The full 672-case release matrix passes without retries or skipped cases.
+- [x] The signed-out journey confirms the localized sign-in route before finishing.
+- [x] WebKit French mobile sign-out completes without a pending route fetch being reported as a page error.
+- [x] The full 672-case release matrix passes without retries or skipped cases.
 
 #### Out of scope
 
 - Changing sign-out behavior, authentication APIs, or the suite's page-error checks.
 
+---
+
+### DNK-94 — Sign out in one navigation
+
+**Type:** fix · **Repos:** S · **Dependencies:** DNK-91 (merged) · **Size:** S
+
+#### Why
+The release matrix of Studio 0.2.0 failed two WebKit cases at sign-out: a Next.js route fetch
+for the sign-in page was cancelled and reported as a page error. Signing out cleared the whole
+query cache, so the signed-in frame read the session again, found none and sent the browser to
+sign-in on its own, while the account menu was sending it to the signed-out confirmation. The
+two navigations raced: WebKit reported the cancelled one, and a person could land on sign-in
+without the confirmation.
+
+#### Decisions
+Recorded 2026-12-10. After the session ends, the account menu loads the sign-in page in full
+(`/<locale>/sign-in?signedOut=1`): one navigation, and a page load that drops everything held
+in memory for the person who left. The sign-out mutation no longer clears the cache. When the
+server cannot be reached, the menu still leaves the signed-in pages with a client navigation.
+
+#### Acceptance criteria
+- [ ] Signing out makes exactly one navigation, to the sign-in page with the signed-out confirmation shown
+- [ ] Nothing cached for the person who left survives the sign-out
+- [ ] The full release matrix passes in Chromium, Firefox and WebKit without retries or skipped cases
+
+#### Out of scope
+Changing the session API, the sign-in page or the suite's page-error checks.

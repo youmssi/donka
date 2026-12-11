@@ -8,6 +8,7 @@ export type RecordSummary = ApiSchemas['RecordSummaryResponse'];
 export type RecordList = ApiSchemas['RecordListResponse'];
 export type DecisionRecord = ApiSchemas['RecordResponse'];
 export type Replay = ApiSchemas['ReplayResponse'];
+export type IntakeRequest = ApiSchemas['IntakeRequestResponse'];
 export type RecordStatus = ApiSchemas['RecordStatus'];
 export type EnvironmentName = ApiSchemas['EnvironmentName'];
 export type LogSettings = ApiSchemas['DecisionLogSettingsResponse'];

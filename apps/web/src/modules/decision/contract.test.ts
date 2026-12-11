@@ -1,10 +1,13 @@
 import {
+  dependentsOf,
   emptyField,
   fieldsToSchema,
   isValidPath,
   parseValues,
+  readCatalogue,
   readInputSchema,
   schemaToFields,
+  writeCatalogue,
   writeInputSchema,
   type InputField,
 } from './contract';
@@ -104,4 +107,137 @@ it('checks paths and allowed values', () => {
   expect(parseValues('12, 24, 36', 'integer')).toEqual([12, 24, 36]);
   expect(parseValues('12, 2.5', 'integer')).toBeNull();
   expect(parseValues('1.5, x', 'number')).toBeNull();
+});
+
+describe('the form hints the table does not edit', () => {
+  it('keeps the catalogue entry, a group label and option labels when a field is saved', () => {
+    const before = {
+      $schema: 'http://json-schema.org/draft-07/schema#',
+      type: 'object',
+      'x-donka': { form: { title: { en: 'Salary loan' }, catalogue: { section: { en: 'Individuals' }, order: 1 } } },
+      properties: {
+        applicant: {
+          type: 'object',
+          'x-donka': { label: { en: 'Your job', fr: 'Votre emploi' } },
+          properties: {
+            employment: {
+              type: 'string',
+              enum: ['public', 'private'],
+              'x-donka': { label: { en: 'Employer' }, options: { public: { en: 'Public sector' } } },
+            },
+          },
+        },
+      },
+    };
+    const fields = schemaToFields(before);
+    expect(fields).not.toBeNull();
+    const edited = (fields ?? []).map((field) => ({ ...field, label: { en: 'Employer type', fr: '' } }));
+    const after = fieldsToSchema(edited, before);
+    expect(after['x-donka']).toEqual(before['x-donka']);
+    expect(after).toMatchObject({
+      properties: {
+        applicant: {
+          'x-donka': { label: { en: 'Your job', fr: 'Votre emploi' } },
+          properties: {
+            employment: {
+              'x-donka': { label: { en: 'Employer type' }, options: { public: { en: 'Public sector' } } },
+            },
+          },
+        },
+      },
+    });
+  });
+});
+
+describe('the portal catalogue entry', () => {
+  const entry = {
+    section: { en: 'Individuals', fr: 'Particuliers' },
+    order: 2,
+    summary: { en: 'For salaried employees', fr: 'Pour les salariés' },
+    minutes: 3,
+  };
+
+  it('is written under x-donka.form.catalogue and read back, beside the other form hints', () => {
+    const schema = fieldsToSchema([age]);
+    schema['x-donka'] = { form: { title: { en: 'Salary loan' } } };
+    const written = writeCatalogue(schema, entry);
+    expect(written?.['x-donka']).toEqual({ form: { title: { en: 'Salary loan' }, catalogue: entry } });
+    expect(readCatalogue(written)).toEqual(entry);
+    expect(schemaToFields(written)).toEqual(schemaToFields(schema));
+  });
+
+  it('is removed with nothing else, and gives a contract to a decision that had none', () => {
+    const created = writeCatalogue(null, { ...entry, minutes: undefined });
+    expect(created).toMatchObject({ type: 'object', properties: {} });
+    expect(readCatalogue(created)).toEqual({ section: entry.section, order: 2, summary: entry.summary });
+    expect(writeCatalogue(created, null)).toEqual({ $schema: created?.$schema, type: 'object', properties: {} });
+    expect(writeCatalogue(null, null)).toBeNull();
+    expect(readCatalogue(fieldsToSchema([age]))).toBeNull();
+  });
+});
+
+describe('a question asked only for some answers (DNK-102)', () => {
+  const term: InputField = {
+    ...emptyField('loan.termMonths'),
+    type: 'integer',
+    required: true,
+    when: { field: 'applicant.employment', values: ['private'] },
+  };
+  const guarantor: InputField = {
+    ...emptyField('guarantor'),
+    when: { field: 'applicant.employment', values: ['public', 'private'] },
+  };
+
+  it('writes the condition as a hint and a draft-07 rule, never as always required', () => {
+    const schema = fieldsToSchema([employment, amount, term, guarantor]);
+    expect(schema.required).toBeUndefined();
+    expect(schema).toMatchObject({
+      properties: {
+        loan: {
+          properties: {
+            termMonths: {
+              type: 'integer',
+              'x-donka': { when: { field: 'applicant.employment', equals: 'private' } },
+            },
+          },
+        },
+        guarantor: { 'x-donka': { when: { field: 'applicant.employment', in: ['public', 'private'] } } },
+      },
+    });
+    expect(schema.allOf).toEqual([
+      {
+        if: {
+          required: ['applicant'],
+          properties: {
+            applicant: { required: ['employment'], properties: { employment: { const: 'private' } } },
+          },
+        },
+        then: { required: ['loan'], properties: { loan: { required: ['termMonths'] } } },
+      },
+      {
+        if: {
+          required: ['applicant'],
+          properties: {
+            applicant: { required: ['employment'], properties: { employment: { enum: ['public', 'private'] } } },
+          },
+        },
+        then: { required: ['guarantor'] },
+      },
+    ]);
+  });
+
+  it('reads back the conditions it wrote, and leaves rules it did not write to the JSON editor', () => {
+    const fields = [employment, amount, term, guarantor];
+    const schema = fieldsToSchema(fields);
+    expect(schemaToFields(schema)).toEqual(fields.map((f) => (f.when ? { ...f, required: false } : f)));
+
+    const edited = { ...schema, allOf: [{ if: { required: ['loan'] }, then: { required: ['applicant'] } }] };
+    expect(schemaToFields(edited)).toBeNull();
+    expect(schemaToFields({ ...schema, allOf: undefined })).toBeNull();
+  });
+
+  it('names the fields that depend on another', () => {
+    expect(dependentsOf([employment, term, guarantor], 'applicant.employment')).toEqual([term, guarantor]);
+    expect(dependentsOf([employment, term, guarantor], 'loan.termMonths')).toEqual([]);
+  });
 });

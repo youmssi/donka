@@ -108,8 +108,73 @@ a release without parsing graphs.
 - Draft-07, the version the engine validates with. The root is always `"type": "object"`: the
   request's `context`.
 - Presentation hints sit beside the standard keywords under `x-donka`, which validation ignores:
-  `label` and `help` (`{ "en": …, "fr": … }`), `widget`, `order`, `step`, and `pii: true` for
-  personal data. Studio removes `pii` fields from what it sends to be explained.
+  `label` and `help` (`{ "en": …, "fr": … }`), `widget` (`"phone"` asks for a telephone number),
+  `order`, `step`, and `pii: true` for personal data. Studio removes `pii` fields from what it
+  sends to be explained. Readers ignore a hint they do not know, and Studio's field table keeps
+  the hints it does not edit.
+- Since DNK-103 (additive), the root's `x-donka.form.catalogue` lists the decision in the
+  organisation's Fieldkit portal; a decision without one is not listed. Studio sets it in the
+  contract's **Portal** tab, and it is published, and approved, with the release:
+
+  ```json
+  "x-donka": {
+    "form": {
+      "catalogue": {
+        "section": { "en": "Individuals", "fr": "Particuliers" },
+        "order": 1,
+        "summary": { "en": "For salaried employees", "fr": "Pour les salariés" },
+        "minutes": 3
+      }
+    }
+  }
+  ```
+
+  Entries with the same `section` are grouped, smallest `order` first; `summary` and `minutes`
+  (how long answering takes) are optional.
+- Since DNK-102 (additive), a field's `x-donka.when` asks it only for some answers to an earlier
+  field: `{ "field": "applicant.employment", "equals": "private" }`, or `"in": [ … ]` for
+  several answers. Such a field is not in its object's `required`; the root's `allOf` holds one
+  draft-07 `if`/`then` per conditional field instead, so the engine and every Runtime refuse a
+  request that leaves it out while its condition holds, and accept one that leaves it out
+  otherwise:
+
+  ```json
+  "allOf": [{
+    "if": { "required": ["applicant"], "properties": { "applicant": {
+      "required": ["employment"], "properties": { "employment": { "const": "private" } } } } },
+    "then": { "required": ["loan"], "properties": { "loan": { "required": ["termMonths"] } } }
+  }]
+  ```
+
+  A form shows the field only while its condition holds, and leaves out the answers of fields it
+  hides. Adding or changing a condition is a breaking change (the field becomes required for
+  some requests); removing one is compatible. Studio's field table writes both parts and reads
+  back only an `allOf` it would write itself; any other `allOf` is edited as JSON.
+- Since DNK-97 (additive), for forms built in Fieldkit's editor, which have no decision behind
+  them:
+  - a string field's `x-donka.widget: "long"` asks for several lines of text;
+  - a multiple-choice field is an array of allowed values, labelled like a single choice, with
+    `"minItems": 1` when an answer is required:
+
+    ```json
+    "channels": {
+      "type": "array",
+      "items": { "type": "string", "enum": ["phone", "email", "branch"] },
+      "uniqueItems": true,
+      "x-donka": { "label": { "en": "How can we reach you?", "fr": "Comment vous joindre ?" },
+                   "options": { "phone": { "en": "Phone", "fr": "Téléphone" } } }
+    }
+    ```
+
+  - the root's `x-donka.form.title` names the form, `x-donka.form.steps` groups its questions
+    into pages (`[{ "title": { … }, "fields": ["channels", …] }]`), `x-donka.form.ending`
+    (`{ "title": { … }, "text": { … } }`) is the screen shown with the reference once the answers
+    are sent, and `x-donka.form.theme.primary` (`"#00529b"`) is the form's own colour.
+  - Since DNK-101 (additive), the root's `x-donka.form.layout` is how Fieldkit shows the form:
+    `"questions"` (one question per screen) or `"pages"` (the steps as pages of questions). Left
+    out, Fieldkit shows one question per screen to the public and pages to a branch agent.
+
+  A decision's contract may use them too; Studio's field table edits an array field as JSON.
 - Entries under `.config/` are not decisions: Runtimes skip them when loading, so older Runtimes
   read these artifacts unchanged.
 - A Runtime refuses a request that breaks the contract with `400`; see the Runtime's

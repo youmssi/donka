@@ -85,6 +85,7 @@ docker-compose for PostgreSQL, MinIO and Mailpit.
 | 47 | DNK-89 Repair the full release browser matrix | S |
 | 48 | DNK-90 Isolate authentication rate-limit probes | S |
 | 49 | DNK-91 Wait for the signed-out route to settle in WebKit | S |
+| 50 | DNK-94 Sign out in one navigation | S |
 
 Practices from the upstream codebases, scheduled next to the stories that need them:
 DNK-26 `/version` (after DNK-4), DNK-28 container builds (before DNK-23), DNK-27 OpenTelemetry
@@ -100,7 +101,7 @@ webhooks, GitSync and more connectors remain in this phase. Agreed candidates in
 on past decisions, DNK-57 decision mix and stability, DNK-58 the same in the playground, and
 DNK-61 the open-source `donka-scorecard` package, with DNK-70 batch evaluation, DNK-71
 protected characteristics and DNK-72 Fieldkit on its own with XLSForm. From the first bank
-pilot's requirements: DNK-80 pre-qualification on the lender's website without documents, DNK-81
+pilot's requirements: DNK-93 Fieldkit Web (ADR-009) with DNK-95 to DNK-103, Fieldkit on its own like Tally (ADR-010) with a portal on the organisation's domain (ADR-011), then DNK-80 pre-qualification on the lender's website without documents, DNK-81
 the intake queue for branch staff and DNK-82 verified evaluation with declared-versus-verified
 gaps. Define and agree the detailed
 story order at phase entry; see the [approved scope](delivery-plan.md#phase-2--assisted-creation-fieldkit-and-governance).
