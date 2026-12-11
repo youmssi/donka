@@ -2187,9 +2187,9 @@ in memory for the person who left. The sign-out mutation no longer clears the ca
 server cannot be reached, the menu still leaves the signed-in pages with a client navigation.
 
 #### Acceptance criteria
-- [ ] Signing out makes exactly one navigation, to the sign-in page with the signed-out confirmation shown
-- [ ] Nothing cached for the person who left survives the sign-out
-- [ ] The full release matrix passes in Chromium, Firefox and WebKit without retries or skipped cases
+- [x] Signing out makes exactly one navigation, to the sign-in page with the signed-out confirmation shown
+- [x] Nothing cached for the person who left survives the sign-out
+- [x] The full release matrix passes in Chromium, Firefox and WebKit without retries or skipped cases
 
 #### Out of scope
 Changing the session API, the sign-in page or the suite's page-error checks.
