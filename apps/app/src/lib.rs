@@ -344,6 +344,7 @@ pub fn router(state: AppState, api_base_path: &str, web_dir: Option<&Path>) -> R
         .routes(routes!(routes::decision_log::get))
         .routes(routes!(routes::decision_log::replay))
         .routes(routes!(routes::decision_log::explain))
+        .routes(routes!(routes::intake::get))
         .routes(routes!(
             routes::analysis::start,
             routes::analysis::latest_for_approval
@@ -377,6 +378,7 @@ pub fn router(state: AppState, api_base_path: &str, web_dir: Option<&Path>) -> R
     // cookie: no session, no CSRF header.
     let feed = OpenApiRouter::new()
         .routes(routes!(routes::decision_log::receive))
+        .routes(routes!(routes::intake::receive))
         .routes(routes!(routes::rules_sync::sync))
         .routes(routes!(routes::rules_sync::release_artifact))
         .routes(routes!(routes::rules_sync::deployment_artifact));

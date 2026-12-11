@@ -10,6 +10,8 @@
 //! applicants' personal data. Replay re-evaluates a record with its release,
 //! connector nodes answering with what they answered at the time. Records
 //! older than the retention period are purged, and each purge is audited.
+//!
+//! fieldkit-server sends the requests it collects with the same tokens ([`intake`]).
 
 use chrono::{DateTime, Datelike, Duration, Utc};
 use donka_audit::{Action, Event};
@@ -28,6 +30,7 @@ use uuid::Uuid;
 
 pub mod aggregate;
 mod feed;
+pub mod intake;
 mod people;
 pub mod report;
 
@@ -73,6 +76,19 @@ pub enum DecisionLogError {
     InvalidRedactedFields,
     #[error("decision record not found")]
     RecordNotFound,
+    #[error(
+        "a request has a reference and a decision key of 1 to 200 characters, answers as an \
+         object, and weighs at most 256 KiB"
+    )]
+    InvalidRequest,
+    /// The request's release was never published to the token's environment, or does not
+    /// hold its decision.
+    #[error("the release was not published to this environment with this decision")]
+    UnknownRelease,
+    #[error("another request already has this reference")]
+    ReferenceTaken,
+    #[error("request not found")]
+    RequestNotFound,
     #[error(
         "an identifier is 1 to {MAX_IDENTIFIER_CHARS} characters, not only spaces, dashes or dots"
     )]
@@ -869,6 +885,12 @@ impl DecisionLog {
         for (project, records) in deleted {
             *removed.entry(project).or_default() += u64::try_from(records).unwrap_or(0);
         }
+        // Requests sent from Fieldkit go with the records of their time (DNK-93).
+        let mut requests: BTreeMap<Uuid, u64> = BTreeMap::new();
+        for (project, count) in intake::purge(&mut tx, before).await? {
+            requests.insert(project, u64::try_from(count).unwrap_or(0));
+            removed.entry(project).or_default();
+        }
         let mut purged = 0;
         for (project, records) in removed {
             donka_audit::record(
@@ -878,6 +900,7 @@ impl DecisionLog {
                     .with_details(json!({
                         "before": before,
                         "records": records,
+                        "requests": requests.get(&project).copied().unwrap_or(0),
                         "retentionDays": self.retention.num_days(),
                     })),
             )
@@ -913,6 +936,16 @@ pub struct KeyUsage {
     pub configured: bool,
 }
 
+/// What re-sealing reads of a request sent from Fieldkit.
+#[derive(sqlx::FromRow)]
+struct SealedRequest {
+    id: Uuid,
+    project_id: Uuid,
+    key_id: String,
+    nonce: Vec<u8>,
+    payload: Vec<u8>,
+}
+
 /// What re-sealing reads of a record.
 #[derive(sqlx::FromRow)]
 struct SealedRow {
@@ -941,17 +974,21 @@ impl DecisionLog {
                  UNION ALL \
                  SELECT (SELECT min(key_id) FROM decision_records WHERE key_id > used.key_id) \
                  FROM used WHERE used.key_id IS NOT NULL \
-             ) SELECT key_id FROM used WHERE key_id IS NOT NULL",
+             ) SELECT key_id FROM used WHERE key_id IS NOT NULL \
+             UNION SELECT DISTINCT key_id FROM intake_requests",
         )
         .fetch_all(&self.pool)
         .await?;
         let mut rows = Vec::new();
         for key_id in keys.into_iter().filter(|key| key != self.cipher.key_id()) {
-            let records: i64 =
-                sqlx::query_scalar("SELECT count(*) FROM decision_records WHERE key_id = $1")
-                    .bind(&key_id)
-                    .fetch_one(&self.pool)
-                    .await?;
+            // Requests sent from Fieldkit (DNK-93) are sealed with the same keys.
+            let records: i64 = sqlx::query_scalar(
+                "SELECT (SELECT count(*) FROM decision_records WHERE key_id = $1) \
+                      + (SELECT count(*) FROM intake_requests WHERE key_id = $1)",
+            )
+            .bind(&key_id)
+            .fetch_one(&self.pool)
+            .await?;
             rows.push((key_id, records));
         }
         let configured = self.cipher.previous_key_ids();
@@ -1024,6 +1061,47 @@ impl DecisionLog {
             .execute(&mut *tx)
             .await?;
             let entry = projects.entry(row.project_id).or_default();
+            entry.0 += 1;
+            entry.1.insert(key_id);
+        }
+        // Then requests sent from Fieldkit (DNK-93), within what is left of the batch.
+        let left =
+            limit - i64::try_from(projects.values().map(|p| p.0).sum::<u64>()).unwrap_or(limit);
+        let requests: Vec<SealedRequest> = sqlx::query_as(
+            "SELECT id, project_id, key_id, nonce, payload FROM intake_requests \
+             WHERE key_id = ANY($1) ORDER BY key_id, id LIMIT $2 FOR UPDATE SKIP LOCKED",
+        )
+        .bind(self.cipher.previous_key_ids())
+        .bind(left.max(0))
+        .fetch_all(&mut *tx)
+        .await?;
+        for SealedRequest {
+            id,
+            project_id,
+            key_id,
+            nonce,
+            payload: ciphertext,
+        } in requests
+        {
+            let plaintext = self.cipher.open(
+                id,
+                &donka_shared::cipher::Sealed {
+                    key_id: key_id.clone(),
+                    nonce,
+                    ciphertext,
+                },
+            )?;
+            let sealed = self.cipher.seal(id, &plaintext)?;
+            sqlx::query(
+                "UPDATE intake_requests SET key_id = $2, nonce = $3, payload = $4 WHERE id = $1",
+            )
+            .bind(id)
+            .bind(&sealed.key_id)
+            .bind(&sealed.nonce)
+            .bind(&sealed.ciphertext)
+            .execute(&mut *tx)
+            .await?;
+            let entry = projects.entry(project_id).or_default();
             entry.0 += 1;
             entry.1.insert(key_id);
         }

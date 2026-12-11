@@ -118,6 +118,12 @@ pub enum ApiError {
     AlreadyLive,
     #[error("decision record not found")]
     RecordNotFound,
+    #[error("release not published to this environment")]
+    ReleaseNotPublished,
+    #[error("reference already taken")]
+    ReferenceTaken,
+    #[error("intake request not found")]
+    RequestNotFound,
     /// A documented retention rule keeps the records whole (the rule in details).
     #[error("a retention rule runs")]
     RetentionRuleRuns(Value),
@@ -371,6 +377,13 @@ impl From<DecisionLogError> for ApiError {
                 message: err.to_string(),
             },
             DecisionLogError::RecordNotFound => Self::RecordNotFound,
+            DecisionLogError::InvalidRequest => Self::InvalidField {
+                field: "request",
+                message: err.to_string(),
+            },
+            DecisionLogError::UnknownRelease => Self::ReleaseNotPublished,
+            DecisionLogError::ReferenceTaken => Self::ReferenceTaken,
+            DecisionLogError::RequestNotFound => Self::RequestNotFound,
             DecisionLogError::InvalidIdentifier => Self::InvalidField {
                 field: "identifier",
                 message: err.to_string(),
@@ -762,6 +775,28 @@ impl IntoResponse for ApiError {
                 StatusCode::NOT_FOUND,
                 "RECORD_NOT_FOUND",
                 "This decision record does not exist in this project.".to_owned(),
+                None,
+                None,
+            ),
+            Self::ReleaseNotPublished => (
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "RELEASE_NOT_PUBLISHED",
+                "This release was never published to the token's environment with this decision."
+                    .to_owned(),
+                None,
+                None,
+            ),
+            Self::ReferenceTaken => (
+                StatusCode::CONFLICT,
+                "REFERENCE_TAKEN",
+                "Another request already has this reference.".to_owned(),
+                None,
+                None,
+            ),
+            Self::RequestNotFound => (
+                StatusCode::NOT_FOUND,
+                "REQUEST_NOT_FOUND",
+                "This intake request does not exist in this project.".to_owned(),
                 None,
                 None,
             ),
