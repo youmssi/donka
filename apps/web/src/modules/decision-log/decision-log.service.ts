@@ -5,6 +5,7 @@ import type {
   DecisionRecord,
   ExplainLanguage,
   Explanation,
+  IntakeRequest,
   IssuedLogToken,
   LogQuery,
   LogSettings,
@@ -39,6 +40,14 @@ export function getRecord(projectId: string, id: string): Promise<ActionResult<D
   return attempt(async () => {
     const response = await http.get(`${log(projectId)}/${encodeURIComponent(id)}`);
     return response.ok ? success(await response.json<DecisionRecord>()) : failure(response);
+  });
+}
+
+/** Opens a request sent from Fieldkit; Studio records the opening in the project's audit log. */
+export function getRequest(projectId: string, id: string): Promise<ActionResult<IntakeRequest>> {
+  return attempt(async () => {
+    const response = await http.get(`projects/${encodeURIComponent(projectId)}/requests/${encodeURIComponent(id)}`);
+    return response.ok ? success(await response.json<IntakeRequest>()) : failure(response);
   });
 }
 

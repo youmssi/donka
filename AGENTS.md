@@ -174,7 +174,7 @@ crates/project/      projects, members and roles; `Access` proves membership (DN
 crates/shared/       cross-cutting code only: clock, pagination, issued tokens (random, hashed), document layout (A4 text pages, EN/FR)
 crates/storage/      ArtifactStore trait: S3 or local files (object_store), in-memory fake for tests
 crates/release/      releases (frozen versions, semver), environments, deployment outbox and publisher, runtime tokens, production approvals, CI tokens and rules sync
-crates/decision-log/ decision records sent by Runtimes (feed, tokens, encryption, search, replay, redaction, retention purge)
+crates/decision-log/ decision records sent by Runtimes (feed, tokens, encryption, search, replay, redaction, retention purge); requests sent from Fieldkit (intake)
 crates/explain/      plain-language explanations from the customer's LLM endpoint (Messages API or OpenAI-compatible)
 crates/pack/         packs: the pack format (folder or zip), the catalogue, import, duplicate and export of projects
 crates/licence/      licence files: format, Ed25519 signature verified offline, status by day, modules (DNK-77)

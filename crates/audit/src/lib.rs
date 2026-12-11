@@ -158,6 +158,10 @@ pub enum Action {
     #[serde(rename = "decision_record.replayed")]
     #[sqlx(rename = "decision_record.replayed")]
     DecisionRecordReplayed,
+    /// Someone opened a request sent from Fieldkit (it holds personal data, DNK-93).
+    #[serde(rename = "intake_request.viewed")]
+    #[sqlx(rename = "intake_request.viewed")]
+    IntakeRequestViewed,
     /// Records older than the retention period were deleted; no actor.
     #[serde(rename = "decision_log.purged")]
     #[sqlx(rename = "decision_log.purged")]
@@ -309,6 +313,7 @@ impl Action {
             Self::DecisionRecordViewed => "decision_record.viewed",
             Self::DecisionRecordsAggregated => "decision_records.aggregated",
             Self::DecisionRecordReplayed => "decision_record.replayed",
+            Self::IntakeRequestViewed => "intake_request.viewed",
             Self::DecisionLogPurged => "decision_log.purged",
             Self::DecisionLogResealed => "decision_log.resealed",
             Self::DecisionLogSettingsUpdated => "decision_log.settings_updated",
