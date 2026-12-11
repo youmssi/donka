@@ -544,6 +544,9 @@ quickly prefers pages of several questions.
 #### Decisions
 Confirmed 2026-12-10 (ADR-011): shadcn's Questionnaire for one question per screen, TanStack Form
 1.33.6 form groups for pages; the owner chooses per form; the same contract and checks.
+The owner's choice travels in the contract as `x-donka.form.layout` (`docs/artifact-format.md`),
+so a form built in Fieldkit's editor or published by Studio carries it; a form listed in
+`FIELDKIT_FORMS` may set it there.
 
 #### Acceptance criteria
 - [x] One question per screen uses shadcn's Questionnaire (Radix): choices, typed answers (number, date, email, phone), progress, keyboard shortcuts, skip for optional questions, resume after a reload
