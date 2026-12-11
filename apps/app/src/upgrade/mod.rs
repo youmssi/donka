@@ -46,7 +46,10 @@ pub struct Options {
     pub studio: String,
     /// `None` keeps the installed Runtime.
     pub runtime: Option<String>,
+    /// Studio's public key: Studio's images are signed with it.
     pub key: PathBuf,
+    /// The Runtime's public key: the Runtime's images are signed with their own key.
+    pub runtime_key: PathBuf,
     pub credentials: Option<(String, String)>,
 }
 
@@ -184,39 +187,33 @@ async fn upgrade(
 
     // Nothing changes until the images verify and the release accepts this installation.
     let prepared = async {
-        let key = std::fs::read_to_string(&options.key)
-            .map_err(|err| {
-                format!(
-                    "cannot read {} ({err}): save Donka's cosign.pub in the installation folder",
-                    options.key.display()
-                )
-            })
-            .and_then(|text| PublicKey::from_pem(&text))?;
+        let key = read_key(&options.key, "Studio's cosign.pub")?;
         let engine = Engine::connect().await?;
         engine.join_network().await?;
         let registry = Registry::new(
             options.credentials.clone(),
             engine.insecure_registries().await?,
         )?;
-        let mut images = vec![(studio.clone(), target.studio.clone())];
+        let mut images = vec![(studio.clone(), target.studio.clone(), key)];
         if target.runtime != installed.runtime {
-            images.push((runtime.clone(), target.runtime.clone()));
+            let key = read_key(&options.runtime_key, "the Runtime's cosign.pub")?;
+            images.push((runtime.clone(), target.runtime.clone(), key));
         }
-        Ok::<_, String>((key, engine, registry, images))
+        Ok::<_, String>((engine, registry, images))
     }
     .await;
-    let (key, engine, registry, images) = match prepared {
+    let (engine, registry, images) = match prepared {
         Ok(prepared) => prepared,
         Err(err) => {
             let _ = report.step("prepare", Err(err));
             return Outcome::Refused;
         }
     };
-    for (name, tag) in &images {
+    for (name, tag, key) in &images {
         let verified = async {
             let image = ImageRef::parse(&format!("{name}:{tag}"))?;
             let digest = registry.digest(&image).await?;
-            registry.verify(&image, &digest, &key).await?;
+            registry.verify(&image, &digest, key).await?;
             engine
                 .pull_verified(name, &digest, tag, options.credentials.clone())
                 .await?;
@@ -566,6 +563,19 @@ fn read_env(path: &Path) -> Result<String, String> {
 }
 
 /// The value of `KEY=value` in an env file, ignoring comments.
+/// Reads a public key the installation keeps in its folder, naming the file to save when it is
+/// missing.
+fn read_key(path: &std::path::Path, what: &str) -> Result<PublicKey, String> {
+    std::fs::read_to_string(path)
+        .map_err(|err| {
+            format!(
+                "cannot read {} ({err}): save {what} there, in the installation folder",
+                path.display()
+            )
+        })
+        .and_then(|text| PublicKey::from_pem(&text))
+}
+
 fn env_value(env: &str, key: &str) -> Option<String> {
     env.lines()
         .filter_map(|line| line.trim().split_once('='))

@@ -35,22 +35,24 @@ const USAGE: &str = "usage:
       Writes .env, runtime.env and docker-compose.yml again from donka.yaml, without
       questions, after a change to it. Secrets in secrets/ are kept, never overwritten.
   donka-admin upgrade <studio version> [--runtime-version <tag>] [--key <file>]
+                      [--runtime-key <file>]
       Moves the installation to another release. Run it with the INSTALLED version's image, in
       the installation folder, with Docker's socket:
         docker run --rm -u \"$(id -u):$(id -g)\" --group-add \"$(stat -c %g /var/run/docker.sock)\" \\
           -v /var/run/docker.sock:/var/run/docker.sock -v \"$PWD:/install\" -w /install \\
           -e DONKA_REGISTRY_USER -e DONKA_REGISTRY_TOKEN \\
           ghcr.io/youmssi/donka-studio:<installed version> donka-admin upgrade <version>
-      It verifies the new images with --key (cosign.pub in the folder by default), checks that
-      the release accepts this installation, backs up to backups/, upgrades the Runtime then
-      Studio and checks each, and restores everything if a check fails. Its report is written
-      to upgrades/. Exit status: 0 upgraded, 3 refused (nothing changed), 4 rolled back,
-      5 the restore failed too.
+      It verifies Studio's new image with --key (cosign.pub in the folder by default) and the
+      Runtime's with --runtime-key (runtime-cosign.pub), checks that the release accepts this
+      installation, backs up to backups/, upgrades the Runtime then Studio and checks each,
+      and restores everything if a check fails. Its report is written to upgrades/.
+      Exit status: 0 upgraded, 3 refused (nothing changed), 4 rolled back, 5 the restore
+      failed too.
   donka-admin auto-upgrade [--once]
       The auto-upgrade service: in the window DONKA_AUTO_UPGRADE_WINDOW of a staging or demo
       installation, upgrades to the latest release of the same major version, as
-      donka-admin upgrade does (verified with cosign.pub, backed up, rolled back on failure,
-      reported in upgrades/). --once looks once, now, and exits: 0 nothing to do or upgraded,
+      donka-admin upgrade does (verified with cosign.pub and runtime-cosign.pub, backed up,
+      rolled back on failure, reported in upgrades/). --once looks once, now, and exits: 0 nothing to do or upgraded,
       3 refused or a production installation, 4 rolled back, 5 the restore failed too.
   donka-admin doctor
       Checks, with Studio's settings, what Studio depends on: the database, the release
@@ -370,6 +372,9 @@ fn init(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
+/// The Runtime's public key in the installation folder: its images have their own key.
+const RUNTIME_KEY: &str = "runtime-cosign.pub";
+
 fn run_upgrade(args: &[String]) -> Result<(), String> {
     let mut rest = args.iter();
     let studio = rest
@@ -382,6 +387,7 @@ fn run_upgrade(args: &[String]) -> Result<(), String> {
         studio,
         runtime: None,
         key: PathBuf::from("cosign.pub"),
+        runtime_key: PathBuf::from(RUNTIME_KEY),
         credentials: None,
     };
     while let Some(flag) = rest.next() {
@@ -392,6 +398,7 @@ fn run_upgrade(args: &[String]) -> Result<(), String> {
         match flag.as_str() {
             "--runtime-version" => options.runtime = Some(value),
             "--key" => options.key = PathBuf::from(value),
+            "--runtime-key" => options.runtime_key = PathBuf::from(value),
             _ => return Err(format!("unknown option `{flag}`\n\n{USAGE}")),
         }
     }
@@ -410,6 +417,7 @@ fn auto_upgrade(args: &[String]) -> Result<(), String> {
     let settings = auto::Settings {
         dir: PathBuf::from("."),
         key: PathBuf::from("cosign.pub"),
+        runtime_key: PathBuf::from(RUNTIME_KEY),
         credentials: registry_credentials(),
     };
     let runtime = tokio::runtime::Runtime::new().map_err(|err| err.to_string())?;

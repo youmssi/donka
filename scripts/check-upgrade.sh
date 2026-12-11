@@ -67,9 +67,14 @@ publish donka-studio:9.0.0 "$studio_image" 'COPY upgrade-9.json /etc/donka/upgra
 publish donka-studio:2.0.1 "$studio_image"
 publish donka-studio:3.0.0 "$studio_image"
 
+# Studio and the Runtime sign their images with their own keys, as their repositories do.
 (cd "$work" && COSIGN_PASSWORD=test cosign generate-key-pair >/dev/null 2>&1)
+(cd "$work" && COSIGN_PASSWORD=test cosign generate-key-pair --output-key-prefix runtime-cosign \
+  >/dev/null 2>&1)
 sign() {
-  COSIGN_PASSWORD=test cosign sign --yes --key "$work/cosign.key" --tlog-upload=false \
+  local key="$work/cosign.key"
+  case "$1" in donka-runtime:*) key="$work/runtime-cosign.key" ;; esac
+  COSIGN_PASSWORD=test cosign sign --yes --key "$key" --tlog-upload=false \
     --allow-insecure-registry --allow-http-registry "$R/$1" >/dev/null 2>&1 || fail "cannot sign $1"
 }
 for image in donka-studio:2.0.0 donka-runtime:2.0.0 donka-studio:1.1.0 donka-studio:9.0.0 \
@@ -79,7 +84,7 @@ done
 
 mkdir -p "$dir"
 DONKA_INSTALL_DIR="$dir" DONKA_REGISTRY="$R" "$root/scripts/check-install.sh" 1.0.0 1.0.0
-cp "$work/cosign.pub" "$dir/"
+cp "$work/cosign.pub" "$work/runtime-cosign.pub" "$dir/"
 docker network connect --alias registry.test donka_default donka-test-registry
 
 studio() {
