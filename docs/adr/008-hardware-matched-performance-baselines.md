@@ -86,3 +86,14 @@ unprofiled machine. All absolute targets and error checks still apply. A matchin
 uses the existing 20% regression margin (and Studio's 10 ms floor); known hardware with a
 different sample or an incomplete or ambiguous profile still fails closed. No baseline values or
 margins were changed.
+
+## Amendment, 2026-12-11: the Intel 8573C Studio profile from all its runs (DNK-67)
+
+The Intel Xeon 8573C Studio profile was the mean of four runs, two of them on an unusually fast
+instance (status search 21.6 and 23.3 ms). Two later runs failed against it: the develop → main
+promotion measured 39.59 ms and the intake route 40.81 ms for the status search, against a limit
+of 39.52 ms, while every other model stayed within its own profile on the same code. With the
+owner's agreement, the profile is now the mean of all 19 runs recorded on that model, from the
+saved `performance` artifacts: the status search 34.19 ms (from 29.52) and the newest records
+19.84 ms (from 18.0). Every one of the 19 runs passes against it, the closest with 7.6% to spare.
+The margin, the floor, the absolute targets and the other profiles are unchanged.
