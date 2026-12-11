@@ -139,7 +139,7 @@ Status:
 | IN-3 | E | The upgrade helpers hold the Docker socket (root-equivalent on the host) | `upgrade` runs only when an administrator starts it; `auto-upgrade` is an opt-in profile for staging and demo, documented as such | Accepted: upgrades need to replace containers (owner: customer chooses the profile) |
 | IN-4 | I | Secrets left readable on the server | `donka-admin init` writes `secrets/` and `donka.yaml` at mode 0600 and never prints them ([`apps/app/src/install/mod.rs`](../../apps/app/src/install/mod.rs)) | Mitigated |
 | IN-5 | I | Secrets in a support bundle | Values, URL credentials, tokens, emails and public addresses are redacted; a test checks it ([`apps/app/src/support.rs`](../../apps/app/src/support.rs)) | Mitigated |
-| IN-6 | S, T | A forged licence | Ed25519 signature verified offline against the key built into the image (DNK-77) | Mitigated once Donka's licence key replaces the placeholder; release to `main` is blocked until then (owner: Donka) |
+| IN-6 | S, T | A forged licence | Ed25519 signature verified offline against the key built into the image (DNK-77) | Mitigated: Donka's licence key (id `51758199d4a8a758`) is built in; CI on `main` refuses the placeholder or the development key (owner: Donka) |
 
 ### Supply chain
 
