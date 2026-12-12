@@ -104,8 +104,11 @@ footer marks a breaking change.
    `Cargo.toml`, `apps/web/package.json` and `version.txt`, the `CHANGELOG.md` entry, and a
    refreshed `Cargo.lock`. Read the changelog; edit a commit message upstream rather than the
    generated text.
-3. Squash-merge the release PR: it tags `vX.Y.Z` and creates the GitHub release. Build the image
-   with `--build-arg SERVICE_VERSION=X.Y.Z`.
+3. Squash-merge the release PR: it tags `vX.Y.Z` and creates the GitHub release as a draft. The
+   images workflow publishes and signs the image, attaches the offline bundle and then publishes
+   the release (releases are immutable once published). A release left as a draft means that
+   workflow failed: fix it and run Images again for that version. Build the image with
+   `--build-arg SERVICE_VERSION=X.Y.Z`.
 4. The workflow opens the back-merge PR `main` → `develop`, and `back-merge.yml` merges it with a
    **merge commit** once CI passes on it. Nothing to do unless CI fails on it.
 5. Order: **Donka Runtime first** when the artifact format or Runtime API changed, then Studio.
