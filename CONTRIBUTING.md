@@ -106,7 +106,8 @@ footer marks a breaking change.
    generated text.
 3. Squash-merge the release PR: it tags `vX.Y.Z` and creates the GitHub release. Build the image
    with `--build-arg SERVICE_VERSION=X.Y.Z`.
-4. Merge the back-merge PR `main` → `develop` that the workflow opens, with a **merge commit**.
+4. The workflow opens the back-merge PR `main` → `develop`, and `back-merge.yml` merges it with a
+   **merge commit** once CI passes on it. Nothing to do unless CI fails on it.
 5. Order: **Donka Runtime first** when the artifact format or Runtime API changed, then Studio.
 4. Confirm the deployment: `GET /api/v1/health`, migrations applied, a simulate smoke test.
 5. If production breaks, roll back first, then fix forward through the normal workflow.
