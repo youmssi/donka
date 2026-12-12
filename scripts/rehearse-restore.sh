@@ -338,6 +338,8 @@ COSIGN_PASSWORD= "$COSIGN_BIN" generate-key-pair --output-key-prefix "$keydir/co
   </dev/null >/dev/null 2>&1
 [ -s "$keydir/cosign.key" ] || fail "cosign key pair was not generated"
 cp "$keydir/cosign.pub" "$DST/cosign.pub"
+# One test key signs both images here; the upgrade reads the Runtime's key under its own name.
+cp "$keydir/cosign.pub" "$DST/runtime-cosign.pub"
 if [ "${DNK50_SKIP_BUILD:-}" != 1 ]; then
   docker tag "$REGISTRY/donka-studio:$TAG" "$REGISTRY/donka-studio:$NEXT"
   docker tag "$REGISTRY/donka-runtime:$TAG" "$REGISTRY/donka-runtime:$NEXT"

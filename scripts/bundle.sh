@@ -23,7 +23,8 @@ mapfile -t images < <("$root/scripts/install-images.sh" "$studio_tag" "$runtime_
 [ "${#images[@]}" -ge 4 ] || { echo "bundle: the installation's images could not be listed" >&2; exit 1; }
 mkdir -p "$dir"
 for image in "${images[@]}"; do
-  docker image inspect "$image" >/dev/null 2>&1 || docker pull -q --platform linux/amd64 "$image"
+  # docker pull prints what it pulled: stdout carries the bundle's path alone.
+  docker image inspect "$image" >/dev/null 2>&1 || docker pull -q --platform linux/amd64 "$image" >&2
   # The digest the registry serves, which cosign signed; none for an image built locally.
   digest=$(docker image inspect --format '{{ join .RepoDigests " " }}' "$image" | tr ' ' '\n' |
     grep -m1 "^${image%:*}@" | cut -d@ -f2 || true)

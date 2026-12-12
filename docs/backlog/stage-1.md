@@ -1453,19 +1453,24 @@ Confirmed 2026-11-11, at DNK-66 entry:
   the documentation rule in the three repositories' AGENTS.md files.
 
 #### Acceptance criteria
-- [ ] The site builds in CI from tagged releases of the three repositories and fails on a broken link or an unpublished change to a generated reference
-- [ ] Discover: what Donka does, the architecture diagrams, the four packs as use cases, the architecture decisions that matter to a customer
-- [ ] The home page opens on a diagram of how the pieces connect: the customer's core banking system and channels call the Runtime, which serves decisions and records them in Studio; Studio feeds the documentation and API reference, the CLI and its MCP bridge, and Fieldkit. Drawn in Mermaid or as a component, in English and French, light and dark, readable at 390 px
+- [x] The site builds in CI from tagged releases of the three repositories and fails on a broken link or an unpublished change to a generated reference
+- [x] Discover: what Donka does, the architecture diagrams, the four packs as use cases, the architecture decisions that matter to a customer
+- [x] The home page opens on a diagram of how the pieces connect: the customer's core banking system and channels call the Runtime, which serves decisions and records them in Studio; Studio feeds the documentation and API reference, the CLI and its MCP bridge, and Fieldkit. Drawn in Mermaid or as a component, in English and French, light and dark, readable at 390 px
 - [ ] Get started: the five-minute first decision (DNK-64) and from a pack to production
 - [ ] Integrate: Runtime API, connectors and core banking (DNK-63), identity providers, CLI and CI/CD
-- [ ] Operate: install, upgrade (DNK-64), backup and restore (DNK-50), secrets (DNK-65), monitoring
-- [ ] Security and compliance: encryption and keys, access control and audit, personal data, and answers to a typical bank security questionnaire
-- [ ] Reference: generated API and CLI pages, every configuration variable, the artifact format, release notes
-- [ ] English and French; a version selector per release; a PDF export of a chosen version
-- [ ] A public **Trust** page publishes the Phase 1 trust dossier (DNK-73), states that the external penetration test has not yet occurred, and does not claim third-party verification; add the owner-approved sanitized test attestation after DNK-69 in Phase 3
-- [ ] A public **Performance** page publishes the load-test targets and results (DNK-67) with the method and scripts to reproduce them
-- [ ] Studio serves an interactive API reference (Scalar, through `utoipa-scalar`) at `/api/docs` from its own OpenAPI document, so each installation shows the API of its installed version
-- [ ] AGENTS.md in the three repositories adds the documentation rule to the checks before a pull request
+- [x] Operate: install, upgrade (DNK-64), backup and restore (DNK-50), secrets (DNK-65), monitoring
+- [x] Security and compliance: encryption and keys, access control and audit, personal data, and answers to a typical bank security questionnaire
+- [x] Reference: generated API and CLI pages, every configuration variable, the artifact format, release notes
+- [x] English and French; a version selector per release; a PDF export of a chosen version
+- [x] A public **Trust** page publishes the Phase 1 trust dossier (DNK-73), states that the external penetration test has not yet occurred, and does not claim third-party verification; add the owner-approved sanitized test attestation after DNK-69 in Phase 3
+- [x] A public **Performance** page publishes the load-test targets and results (DNK-67) with the method and scripts to reproduce them
+- [x] Studio serves an interactive API reference (Scalar, through `utoipa-scalar`) at `/api/docs` from its own OpenAPI document, so each installation shows the API of its installed version
+- [x] AGENTS.md in the three repositories adds the documentation rule to the checks before a pull request
+
+Status 2026-12-11: the site is built for each release from its tags (donka-docs#8), with the
+packs, the customer-facing architecture decisions and an Operate page (donka-docs#9). Two
+criteria stay open on their dependencies: Get started waits for DNK-64's five-minute
+measurement, and Integrate for the core banking connectors of DNK-63.
 
 #### Out of scope
 A team wiki; hosted search services; documentation of Phase 2 features before they exist.
@@ -2187,9 +2192,9 @@ in memory for the person who left. The sign-out mutation no longer clears the ca
 server cannot be reached, the menu still leaves the signed-in pages with a client navigation.
 
 #### Acceptance criteria
-- [ ] Signing out makes exactly one navigation, to the sign-in page with the signed-out confirmation shown
-- [ ] Nothing cached for the person who left survives the sign-out
-- [ ] The full release matrix passes in Chromium, Firefox and WebKit without retries or skipped cases
+- [x] Signing out makes exactly one navigation, to the sign-in page with the signed-out confirmation shown
+- [x] Nothing cached for the person who left survives the sign-out
+- [x] The full release matrix passes in Chromium, Firefox and WebKit without retries or skipped cases
 
 #### Out of scope
 Changing the session API, the sign-in page or the suite's page-error checks.

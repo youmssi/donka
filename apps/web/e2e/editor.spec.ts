@@ -76,7 +76,13 @@ test('graph authoring, simulation, versions and scenarios persist through the li
   }
   await expect(edges).toHaveCount(2);
   await page.getByRole('button', { name: 'Edit Expression', exact: true }).click();
-  await page.getByRole('button', { name: 'Add row' }).click();
+  // The expression tab ignores "Add row" until it has initialised, the same way the canvas ignores
+  // an early drop above: click again until the row exists.
+  const rows = page.locator('.expression-list-item');
+  await expect(async () => {
+    if ((await rows.count()) === 0) await page.getByRole('button', { name: 'Add row' }).click();
+    await expect(rows).toHaveCount(1, { timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
   const decisions = await admin.get(`${path}/decisions`);
   await expect(decisions).toBeOK();
   const list: ApiSchemas['DecisionListResponse'] = await decisions.json();

@@ -75,8 +75,8 @@ services:
   # Only with `donka-admin init --auto-upgrade` (the auto-upgrade profile), staging and demo
   # installations only: unattended upgrades in the weekly window DONKA_AUTO_UPGRADE_WINDOW (the
   # server's time), to the latest release of the same major version. Each is `donka-admin
-  # upgrade`: verified with cosign.pub in this folder, backed up, rolled back on failure and
-  # reported in upgrades/. It drives Docker, so it runs as root.
+  # upgrade`: verified with cosign.pub and runtime-cosign.pub in this folder, backed up, rolled
+  # back on failure and reported in upgrades/. It drives Docker, so it runs as root.
   auto-upgrade:
     profiles: [auto-upgrade]
     image: ${DONKA_REGISTRY:-ghcr.io/youmssi}/donka-studio:${DONKA_VERSION:?run donka-admin init first}
