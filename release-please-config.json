@@ -16,6 +16,8 @@
       "package-name": "donka-studio",
       "release-type": "simple",
       "include-component-in-tag": false,
+      "draft": true,
+      "force-tag-creation": true,
       "extra-files": [
         { "type": "toml", "path": "Cargo.toml", "jsonpath": "$.workspace.package.version" },
         { "type": "json", "path": "apps/web/package.json", "jsonpath": "$.version" }
