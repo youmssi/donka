@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.1](https://github.com/youmssi/donka/compare/v0.2.0...v0.2.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* **app:** verify the Runtime's images with the Runtime's own key ([#162](https://github.com/youmssi/donka/issues/162)) ([a3d2c97](https://github.com/youmssi/donka/commit/a3d2c973fb02a2b027f5a57abf61d935909161d0))
+* **infra:** keep the offline bundle's path alone on stdout ([#164](https://github.com/youmssi/donka/issues/164)) ([58d1d9d](https://github.com/youmssi/donka/commit/58d1d9dabea616d92d76f5dd687b05871b597b86))
+
 ## [0.2.0](https://github.com/youmssi/donka/compare/v0.1.0...v0.2.0) (2026-12-11)
 
 
