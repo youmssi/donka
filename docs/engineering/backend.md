@@ -80,7 +80,7 @@ One shape for the whole API:
 
 ## 4. Persistence
 
-- PostgreSQL 16, `sqlx` with compile-time-checked queries where practical.
+- PostgreSQL 18, `sqlx` with compile-time-checked queries where practical.
 - **Migrations** in `migrations/`: versioned, additive, forward-only. A merged migration is never
   edited. Destructive changes go expand → migrate data → contract across releases.
 - Constraints live in the database: `NOT NULL`, foreign keys, unique indexes, checks.

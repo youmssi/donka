@@ -11,7 +11,7 @@
 # volumes (dnk50src_*, dnk50dst_*); before the upgrade phase the restored copy adopts
 # the default volume names for the release and wiring volumes, exactly as a customer
 # installation has them, so the upgrade's own backup covers them too. The existing
-# `donka_postgres` volume (the development database) is never used or removed.
+# `donka_postgres_18` volume (the development database) is never used or removed.
 #
 # Needs: Docker with Compose, curl, jq, python3, cosign on PATH (COSIGN_BIN
 # overrides), and locally available images ghcr.io/youmssi/donka-studio:$TAG and
@@ -50,7 +50,7 @@ ADMIN_PASSWORD='Rehearsal-password-1'
 APP=http://localhost:8080
 RUNTIME=http://localhost:8090
 RESULTS=$ROOT/results.txt
-TAR_IMAGE=postgres:16-alpine
+TAR_IMAGE=postgres:18-alpine
 
 fail() { echo "rehearse-restore: $*" >&2; exit 1; }
 say() { echo "rehearse-restore: $*"; }

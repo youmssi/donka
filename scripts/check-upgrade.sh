@@ -28,6 +28,8 @@ dir="$work/install"
 API=http://localhost:8080/api/v1
 PASSWORD="installation check passphrase"
 JAR="$work/cookies"
+# The PostgreSQL major the last releases move to (DNK-104): the next one Studio supports.
+next_major="${DONKA_NEXT_POSTGRES:-19}"
 
 fail() {
   echo "check-upgrade: $*" >&2
@@ -39,7 +41,9 @@ cleanup() {
   (cd "$dir" && docker compose down -v >/dev/null 2>&1) || true
   docker rm -f donka-test-registry >/dev/null 2>&1 || true
   # The auto-upgrade service runs as root: its backups and reports are root's.
-  docker run --rm -v "$work:/work" postgres:16-alpine rm -rf /work/install >/dev/null 2>&1 || true
+  docker run --rm -v "$work:/work" postgres:18-alpine rm -rf /work/install >/dev/null 2>&1 || true
+  # The database move leaves the previous major's volume for a return.
+  docker volume rm -f donka_postgres_18 "donka_postgres_$next_major" >/dev/null 2>&1 || true
   rm -rf "$work"
 }
 trap cleanup EXIT
@@ -201,3 +205,45 @@ done
   || fail "the auto-upgrade service still runs the previous release"
 [ "$(recorded)" -gt "$before" ] || fail "the unattended upgrades lost decision records"
 echo "check-upgrade: the auto-upgrade service upgraded to 2.0.2 and restarted on it"
+
+# A release on the next PostgreSQL major (DNK-104): its compose file names the new image and
+# volume. A failing one returns to the previous database; a good one moves the data.
+next_compose() {
+  sed -e "s|image: postgres:18-alpine|image: postgres:$next_major-alpine|" \
+    -e "s|name: donka_postgres_18|name: donka_postgres_$next_major|" \
+    "$root/apps/app/install/docker-compose.yml" > "$work/build-donka-studio-$1/compose.yml"
+}
+postgres_major() {
+  (cd "$dir" && docker compose exec -T postgres psql -U donka -d donka -Atc 'SHOW server_version_num') \
+    | cut -c1-2
+}
+for release in 2.0.5 2.1.0; do mkdir -p "$work/build-donka-studio-$release"; next_compose "$release"; done
+publish donka-studio:2.0.5 "$studio_image" 'COPY compose.yml /etc/donka/docker-compose.yml' \
+  'CMD ["donka-admin", "no-such-command"]'
+publish donka-studio:2.1.0 "$studio_image" 'COPY compose.yml /etc/donka/docker-compose.yml'
+sign donka-studio:2.0.5
+sign donka-studio:2.1.0
+# The auto-upgrade service must not take these releases itself.
+(cd "$dir" && docker compose stop auto-upgrade >/dev/null)
+recorded_before_move=$(recorded)
+
+expect 4 2.0.5
+grep -q "ok   move the database: PostgreSQL 18 to $next_major" "$last_report" \
+  || fail "2.0.5 did not move the database"
+grep -q "ok   restore the previous versions" "$last_report" || fail "2.0.5 was not restored"
+[ "$(postgres_major)" = 18 ] || fail "the rollback did not return to PostgreSQL 18"
+[ "$(recorded)" = "$recorded_before_move" ] || fail "the rollback from a database move lost records"
+echo "check-upgrade: a failed release on PostgreSQL $next_major returns to PostgreSQL 18, data kept"
+
+expect 0 2.1.0
+grep -q "ok   move the database: PostgreSQL 18 to $next_major" "$last_report" \
+  || fail "2.1.0 did not move the database"
+[ "$(postgres_major)" = "$next_major" ] || fail "Studio 2.1.0 does not run on PostgreSQL $next_major"
+[ "$(running app)" = "$(image_id donka-studio:2.1.0)" ] || fail "Studio does not run 2.1.0"
+[ "$(recorded)" = "$recorded_before_move" ] || fail "the database move lost decision records"
+docker volume inspect donka_postgres_18 >/dev/null 2>&1 || fail "the PostgreSQL 18 volume is gone"
+STUDIO_URL=http://localhost:8080 RUNTIME_URL=http://localhost:8090 \
+  DONKA_SMOKE_EMAIL=admin@donka.local DONKA_SMOKE_PASSWORD="$PASSWORD" "$root/scripts/smoke.sh" >/dev/null
+for _ in $(seq 1 60); do [ "$(recorded)" -gt "$recorded_before_move" ] && break; sleep 1; done
+[ "$(recorded)" -gt "$recorded_before_move" ] || fail "decisions do not reach Studio on PostgreSQL $next_major"
+echo "check-upgrade: upgrading to a release on PostgreSQL $next_major moves the data, the old volume kept"

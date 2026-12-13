@@ -15,7 +15,7 @@ did not, and why. Update it when a new practice is taken from them.
 | Engine evaluations on a pinned worker pool (`LocalPoolHandle`) because QuickJS futures are not `Send` | editor (`backend/src/main.rs`), agent (`src/app.rs`, `src/routes/engine.rs`) | `crates/engine` (`ZenRuntime`) |
 | OpenAPI generated from handlers with `utoipa` + `utoipa-axum` (same versions as the runtime) | agent (`src/app.rs`) | `apps/app/src/lib.rs` |
 | Evaluate whole projects through an in-memory loader so sub-decisions resolve | zen (`core/engine/src/loader/memory.rs`) | `Bundle` in `crates/engine` |
-| Integration tests against real services, never substitutes | agent (`tests/it/support/minio.rs`, `Cargo.toml`) | `sqlx::test` + PostgreSQL 16 service in CI |
+| Integration tests against real services, never substitutes | agent (`tests/it/support/minio.rs`, `Cargo.toml`) | `sqlx::test` + PostgreSQL 18 service in CI |
 | Retry only transport errors, 408, 429 and 5xx; "a 4xx is an answer, not a blip"; bounded attempts with backoff | cli (`src/api/client.ts`) | Rule for every provider client (`backend.md` §6) |
 | Never print a token; mask it in CI templates | cli (`src/api/client.ts`) | Security rules (`backend.md` §8) |
 | Atomic file writes (temp file + rename) so a reader never sees a partial file | cli (`src/api/extract.ts`) | Rule for artifact publishing (DNK-14) |

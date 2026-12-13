@@ -14,14 +14,14 @@ x-storage-credentials: &storage-credentials
 
 services:
   postgres:
-    image: postgres:16-alpine
+    image: postgres:18-alpine
     environment:
       POSTGRES_USER: donka
       POSTGRES_PASSWORD: ${DONKA_POSTGRES_PASSWORD:-donka}
       POSTGRES_DB: donka
     # Reachable from this machine only; Studio reaches it on the compose network.
     ports: ["127.0.0.1:5432:5432"]
-    volumes: [postgres:/var/lib/postgresql/data]
+    volumes: [postgres:/var/lib/postgresql]
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U donka"]
@@ -122,5 +122,8 @@ services:
     restart: unless-stopped
 
 volumes:
+  # One volume per PostgreSQL major version: a new major starts on its own volume, filled from
+  # the backup by `donka-admin upgrade`, and the previous one stays for a return (DNK-104).
   postgres:
+    name: donka_postgres_18
   minio:

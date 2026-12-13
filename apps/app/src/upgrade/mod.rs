@@ -258,6 +258,18 @@ async fn upgrade(
         let _ = report.step("back up", Err("the installation's postgres container is not there: start it with docker compose up -d".to_owned()));
         return Outcome::Refused;
     };
+    // A new PostgreSQL major version cannot open the old one's files: the data moves through the
+    // backup into a volume of its own, and the old volume stays as it was for a return.
+    let installed_compose =
+        std::fs::read_to_string(options.dir.join("docker-compose.yml")).unwrap_or_default();
+    let database_move =
+        DatabaseMove::between(&installed_compose, &String::from_utf8_lossy(&compose));
+    if let Some(change) = &database_move {
+        if let Err(err) = ensure_image(&engine, &change.to).await {
+            let _ = report.step("prepare", Err(err));
+            return Outcome::Refused;
+        }
+    }
     for helper in [COMPOSE_CLI] {
         if let Err(err) = ensure_image(&engine, helper).await {
             let _ = report.step("prepare", Err(err));
@@ -283,10 +295,23 @@ async fn upgrade(
             }
         },
     };
+    // Studio stops first so that the backup holds everything the new database receives.
+    if database_move.is_some() {
+        let stopped = tools
+            .compose(&["stop", "app"])
+            .await
+            .map(|()| "Studio stopped for the database move".to_owned());
+        if report.step("stop Studio", stopped).is_err() {
+            return Outcome::Refused;
+        }
+    }
     if report
         .step("back up", tools.back_up(&backup).await)
         .is_err()
     {
+        if database_move.is_some() {
+            let _ = tools.compose(&["start", "app"]).await;
+        }
         return Outcome::Refused;
     }
     report.backup = Some(backup.clone());
@@ -299,20 +324,39 @@ async fn upgrade(
         std::fs::write(options.dir.join("docker-compose.yml"), &compose)
             .map_err(|err| err.to_string())
     };
-    let changed = async {
-        versions(&installed.studio, &installed.runtime)?;
-        if target.runtime != installed.runtime {
-            versions(&installed.studio, &target.runtime)?;
-            tools.compose(&["up", "-d", "--no-deps", "runtime"]).await?;
-            let image = engine
-                .image_id(&format!("{runtime}:{}", target.runtime))
-                .await?;
-            smoke_runtime(&engine, image.as_deref()).await?;
+    let moved = match &database_move {
+        None => true,
+        Some(change) => {
+            let moved = async {
+                versions(&installed.studio, &installed.runtime)?;
+                tools.move_database(&backup, &change.to).await?;
+                Ok::<_, String>(format!(
+                    "PostgreSQL {} to {}, with the data of {backup}",
+                    change.from_major, change.to_major
+                ))
+            }
+            .await;
+            report.step("move the database", moved).is_ok()
         }
-        Ok::<_, String>(format!("Runtime {}", target.runtime))
-    }
-    .await;
-    let upgraded = if report.step("upgrade the Runtime", changed).is_ok() {
+    };
+    let changed = if !moved {
+        Err("not started: the database did not move".to_owned())
+    } else {
+        async {
+            versions(&installed.studio, &installed.runtime)?;
+            if target.runtime != installed.runtime {
+                versions(&installed.studio, &target.runtime)?;
+                tools.compose(&["up", "-d", "--no-deps", "runtime"]).await?;
+                let image = engine
+                    .image_id(&format!("{runtime}:{}", target.runtime))
+                    .await?;
+                smoke_runtime(&engine, image.as_deref()).await?;
+            }
+            Ok::<_, String>(format!("Runtime {}", target.runtime))
+        }
+        .await
+    };
+    let upgraded = if moved && report.step("upgrade the Runtime", changed).is_ok() {
         let studio_done = async {
             versions(&target.studio, &target.runtime)?;
             tools.start_all().await?;
@@ -386,9 +430,14 @@ impl Tools<'_> {
     }
 
     async fn postgres_shell(&self, script: String) -> Result<(), String> {
+        self.postgres_shell_with(self.postgres, script).await
+    }
+
+    /// `script` in a container of `image`, which has PostgreSQL's client tools.
+    async fn postgres_shell_with(&self, image: &str, script: String) -> Result<(), String> {
         self.engine
             .run(Helper {
-                image: self.postgres.to_owned(),
+                image: image.to_owned(),
                 cmd: vec!["sh".into(), "-ec".into(), script],
                 binds: vec![self.install_bind()],
                 env: vec![format!("PGPASSWORD={}", self.password)],
@@ -460,9 +509,10 @@ impl Tools<'_> {
             &self.dir.join(crate::install::SECRETS),
         )?;
         self.compose(&["stop", "app", "runtime"]).await?;
+        // The compose file restored above may name the previous PostgreSQL and its volume.
+        self.compose(&["up", "-d", "--no-deps", "postgres"]).await?;
         self.postgres_shell(format!(
-            "psql -h postgres -U donka -d postgres -v ON_ERROR_STOP=1 \
-               -c 'DROP DATABASE IF EXISTS donka WITH (FORCE)' -c 'CREATE DATABASE donka OWNER donka' && \
+            "{WAIT_FOR_POSTGRES} && {EMPTY_DATABASE} && \
              pg_restore -h postgres -U donka -d donka --no-owner {INSTALL}/{backup}/donka.dump"
         ))
         .await?;
@@ -473,6 +523,68 @@ impl Tools<'_> {
         .await?;
         self.start_all().await
     }
+}
+
+impl Tools<'_> {
+    /// Starts the new PostgreSQL on its own volume and restores the backup into an empty
+    /// database: the volume may hold an earlier attempt that was rolled back.
+    async fn move_database(&self, backup: &str, image: &str) -> Result<(), String> {
+        self.compose(&["up", "-d", "--no-deps", "postgres"]).await?;
+        self.postgres_shell_with(
+            image,
+            format!(
+                "{WAIT_FOR_POSTGRES} && {EMPTY_DATABASE} && \
+                 pg_restore -h postgres -U donka -d donka --no-owner \
+                   {INSTALL}/{backup}/donka.dump"
+            ),
+        )
+        .await
+    }
+}
+
+/// Waits until PostgreSQL accepts connections on the compose network, at most a minute. While
+/// its image initialises a new volume, it listens on its own socket only.
+const WAIT_FOR_POSTGRES: &str = "i=0; until pg_isready -q -h postgres -U donka -d donka; do \
+     i=$((i+1)); [ $i -lt 60 ] || { echo 'PostgreSQL did not start' >&2; exit 1; }; sleep 1; done";
+
+/// Replaces Studio's database with an empty one, for a backup to be restored into.
+const EMPTY_DATABASE: &str = "psql -h postgres -U donka -d postgres -v ON_ERROR_STOP=1 \
+     -c 'DROP DATABASE IF EXISTS donka WITH (FORCE)' -c 'CREATE DATABASE donka OWNER donka'";
+
+/// The PostgreSQL major version changing between two compose files.
+#[derive(Debug, PartialEq, Eq)]
+struct DatabaseMove {
+    from_major: String,
+    to_major: String,
+    /// The new PostgreSQL image, for example `postgres:18-alpine`.
+    to: String,
+}
+
+impl DatabaseMove {
+    fn between(installed: &str, new: &str) -> Option<Self> {
+        let (from, to) = (postgres_image(installed)?, postgres_image(new)?);
+        let (from_major, to_major) = (major_of(from)?, major_of(to)?);
+        (from_major != to_major).then(|| Self {
+            from_major: from_major.to_owned(),
+            to_major: to_major.to_owned(),
+            to: to.to_owned(),
+        })
+    }
+}
+
+/// The PostgreSQL image a compose file runs.
+fn postgres_image(compose: &str) -> Option<&str> {
+    compose.lines().find_map(|line| {
+        let image = line.trim().strip_prefix("image:")?.trim();
+        image.starts_with("postgres:").then_some(image)
+    })
+}
+
+/// `postgres:18-alpine` and `postgres:18.1` are both PostgreSQL 18.
+fn major_of(image: &str) -> Option<&str> {
+    let tag = image.split_once(':')?.1;
+    let major = tag.split(['-', '.']).next()?;
+    (!major.is_empty() && major.bytes().all(|b| b.is_ascii_digit())).then_some(major)
 }
 
 /// Recreates the `auto-upgrade` service with the release `.env` now names. The helper outlives
@@ -609,6 +721,24 @@ mod tests {
             "# Images\nDONKA_VERSION=1.4.0\nDONKA_RUNTIME_VERSION=1.2.0\n# DONKA_REGISTRY=x\n";
         assert_eq!(env_value(env, "DONKA_VERSION").as_deref(), Some("1.4.0"));
         assert_eq!(env_value(env, "DONKA_REGISTRY"), None);
+    }
+
+    #[test]
+    fn a_new_postgres_major_moves_the_database() {
+        let old = "services:\n  postgres:\n    image: postgres:16-alpine\n";
+        let change = DatabaseMove::between(old, crate::install::COMPOSE).unwrap();
+        assert_eq!(change.from_major, "16");
+        assert_eq!(change.to_major, "18");
+        assert_eq!(change.to, "postgres:18-alpine");
+        let same = "  postgres:\n    image: postgres:18.1\n";
+        assert_eq!(DatabaseMove::between(same, crate::install::COMPOSE), None);
+        assert_eq!(DatabaseMove::between("no database here", old), None);
+        assert_eq!(major_of("postgres:latest"), None);
+    }
+
+    #[test]
+    fn each_postgres_major_keeps_its_own_volume() {
+        assert!(crate::install::COMPOSE.contains("name: donka_postgres_18"));
     }
 
     #[test]

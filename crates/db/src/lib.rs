@@ -8,6 +8,10 @@ use std::time::Duration;
 
 pub use sqlx::PgPool;
 
+/// The oldest PostgreSQL major version Studio runs on (DNK-104). Newer majors are accepted: CI
+/// runs the suites on the newest one before an installation is moved to it.
+pub const MIN_POSTGRES_MAJOR: u32 = 18;
+
 /// Every migration of Studio, embedded at build time from `/migrations`.
 pub static MIGRATOR: Migrator = sqlx::migrate!("../../migrations");
 
@@ -33,6 +37,12 @@ pub enum DbError {
     Connect(#[source] sqlx::Error),
     #[error("database migration failed: {0}")]
     Migrate(#[source] sqlx::migrate::MigrateError),
+    #[error("cannot read PostgreSQL's version: {0}")]
+    Version(#[source] sqlx::Error),
+    #[error(
+        "PostgreSQL {found} is not supported: Studio needs PostgreSQL {MIN_POSTGRES_MAJOR} or later"
+    )]
+    Unsupported { found: u32 },
 }
 
 /// Connects eagerly so a wrong `DATABASE_URL` fails at startup, not on the first request.
@@ -73,6 +83,32 @@ pub async fn pending_migrations(pool: &PgPool) -> Result<usize, sqlx::Error> {
         .count())
 }
 
+/// The major version of the PostgreSQL server, for example 18.
+pub async fn server_major(pool: &PgPool) -> Result<u32, sqlx::Error> {
+    let number: String = sqlx::query_scalar("SHOW server_version_num")
+        .fetch_one(pool)
+        .await?;
+    number
+        .trim()
+        .parse::<u32>()
+        .map(major_of)
+        .map_err(|err| sqlx::Error::Decode(Box::new(err)))
+}
+
+/// The server's major version when Studio supports it.
+pub async fn supported_major(pool: &PgPool) -> Result<u32, DbError> {
+    let found = server_major(pool).await.map_err(DbError::Version)?;
+    if found < MIN_POSTGRES_MAJOR {
+        return Err(DbError::Unsupported { found });
+    }
+    Ok(found)
+}
+
+/// `server_version_num` is the major times 10 000 plus the minor (180001 is 18.1).
+fn major_of(version_num: u32) -> u32 {
+    version_num / 10_000
+}
+
 /// True when the database answers within `timeout`.
 pub async fn is_ready(pool: &PgPool, timeout: Duration) -> bool {
     matches!(
@@ -85,4 +121,25 @@ fn pool_options(options: &DbOptions) -> PgPoolOptions {
     PgPoolOptions::new()
         .max_connections(options.max_connections)
         .acquire_timeout(options.acquire_timeout)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_major_is_read_from_the_version_number() {
+        assert_eq!(major_of(180_001), 18);
+        assert_eq!(major_of(190_000), 19);
+        assert_eq!(major_of(160_010), 16);
+    }
+
+    #[test]
+    fn an_old_major_is_named_in_the_refusal() {
+        let message = DbError::Unsupported { found: 16 }.to_string();
+        assert_eq!(
+            message,
+            "PostgreSQL 16 is not supported: Studio needs PostgreSQL 18 or later"
+        );
+    }
 }
