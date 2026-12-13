@@ -702,7 +702,7 @@ it. A customer's own PostgreSQL (`DATABASE_URL`) must be the supported major.
 #### Acceptance criteria
 - [x] The installation's compose, the development compose, CI, the live tests, the install and upgrade checks, the offline bundle and the documentation use PostgreSQL 18; every suite passes on it
 - [x] Studio and Fieldkit refuse to start on an unsupported PostgreSQL major, naming the found and supported versions; `donka-admin doctor` reports the major in use
-- [ ] The newer features are used where a measurement shows a gain (DNK-67 run before and after: decision log search, replay, retention purge); results are published, and a feature without gain is not adopted
+- [x] The newer features are used where a measurement shows a gain (DNK-67 run before and after: decision log search, replay, retention purge); results are published, and a feature without gain is not adopted
 - [x] One command moves a bundled database to the next supported major: backup first, upgrade, check, and a documented return to the backup; CI rehearses it on a populated database
 - [x] A scheduled CI job runs the suites on the newest PostgreSQL major, so the next move is known to work before it is proposed
 
