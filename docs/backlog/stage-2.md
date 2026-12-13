@@ -678,6 +678,101 @@ Recorded 2026-10-27 from the pilot requirements (CA-06 to CA-09, CR-01, CR-02, A
 
 ---
 
+## Launch: current PostgreSQL, live demo and public opening
+
+Agreed with the owner on 2026-12-13. No installation exists yet, so these stories change defaults
+without migrating anyone's data.
+
+### DNK-104 — PostgreSQL 18, and a major upgrade in one command
+
+**Type:** infra · **Repos:** S, Fieldkit, docs · **Dependencies:** none · **Size:** M
+
+#### Why
+Donka starts on the PostgreSQL 16 of its first design. Newer majors bring what a decision log
+uses: asynchronous reads for scans and replays, skip scans on multi-column indexes, native
+`uuidv7()` time-ordered keys, and planner statistics kept across `pg_upgrade`. Moving later, with
+customers' data, is a project; moving now is a default. The next major must then be routine.
+
+#### Decisions
+Confirmed 2026-12-13: move every Donka database to **PostgreSQL 18** now, the default of managed
+providers such as Neon and patched since its release. PostgreSQL 19 (released 2026-11-19) is
+adopted from its second patch release through the upgrade this story builds, which also proves
+it. A customer's own PostgreSQL (`DATABASE_URL`) must be the supported major.
+
+#### Acceptance criteria
+- [ ] The installation's compose, the development compose, CI, the live tests, the install and upgrade checks, the offline bundle and the documentation use PostgreSQL 18; every suite passes on it
+- [ ] Studio and Fieldkit refuse to start on an unsupported PostgreSQL major, naming the found and supported versions; `donka-admin doctor` reports the major in use
+- [ ] The newer features are used where a measurement shows a gain (DNK-67 run before and after: decision log search, replay, retention purge); results are published, and a feature without gain is not adopted
+- [ ] One command moves a bundled database to the next supported major: backup first, upgrade, check, and a documented return to the backup; CI rehearses it on a populated database
+- [ ] A scheduled CI job runs the suites on the newest PostgreSQL major, so the next move is known to work before it is proposed
+
+---
+
+### DNK-105 — A live demo of every Donka product, connected
+
+**Type:** infra · **Repos:** S, R, Fieldkit, docs · **Dependencies:** DNK-104, DNK-64 · **Size:** L
+
+#### Why
+Experts, banks and launch visitors should try Studio, the Runtime and Fieldkit working together,
+without installing anything.
+
+#### Decisions
+Confirmed 2026-12-13: Studio, the Runtime and Fieldkit each run on a free Koyeb instance, each in
+its own account held by its owner, who gives the Donka owner access; Render is the fallback.
+The database is Neon (PostgreSQL 18), releases are stored in Cloudflare R2, the sites and the
+documentation are on Vercel. Secrets are entered by the owner in each platform, never in a
+repository or a chat. Free instances sleep when idle, so the demo says so; installations on a
+customer's own servers never show that notice.
+
+#### Acceptance criteria
+- [ ] Studio, the Runtime and Fieldkit run from the published signed images; Studio publishes releases to R2, the Runtime loads them, Fieldkit sends a request to the Runtime and the decision is recorded in Studio
+- [ ] A scripted check runs that journey against the live addresses after every deployment and reports which link failed
+- [ ] A setting, off by default, marks an instance as hosted on a free plan: only then does the product show that it may need a minute to wake up
+- [ ] A wake page on Vercel, which never sleeps, wakes the services, shows their progress and sends the visitor on when they answer
+- [ ] The demo holds fictional data only, signs visitors into a demo account without sign-up, and is reset every night
+- [ ] Each service's memory use and wake-up time are measured on its 512 MB instance and published
+- [ ] A runbook covers the accounts and who holds them, the variables of each service, deploying a new version, rotating secrets and resetting the demo
+
+---
+
+### DNK-106 — Documentation and READMEs at the standard of the product
+
+**Type:** docs · **Repos:** S, R, CLI, Fieldkit, docs · **Dependencies:** none · **Size:** M
+
+#### Why
+The documentation and the READMEs are the first thing an expert reads; each must match the
+released product exactly.
+
+#### Acceptance criteria
+- [ ] Each repository's README says what the product is, shows it, gives a quick start that works copied against the latest release, and links to the documentation, the licence and the security policy, with CI, release and Scorecard badges
+- [ ] Every page of the documentation site is checked against the published releases: its commands run, outdated content is fixed, in English and French
+- [ ] The "Get started" and "Integrate" sections of DNK-66 are complete
+- [ ] Links are checked in CI in every repository
+- [ ] The documentation site is deployed on Vercel from the tagged releases
+
+---
+
+### DNK-107 — Public opening
+
+**Type:** launch · **Repos:** all · **Dependencies:** DNK-105, DNK-106, the landing pages · **Size:** M
+
+#### Why
+The opening gathers stars, reviews and expert feedback; it happens once, so it must land on a day
+with an audience and a product ready to be tried.
+
+#### Decisions
+Proposed 2026-12-13, to confirm: a Tuesday, the day with the most traffic and comments on
+Product Hunt; Show HN and Reddit the same morning, US Eastern time. The date waits for the demo,
+the documentation and the landing pages. Studio's licence decides where it may be listed
+(openalternative.co lists open-source projects only).
+
+#### Acceptance criteria
+- [ ] The opening date and each platform's slot are recorded, with who answers comments during the first 48 hours
+- [ ] Each listing (GitHub, Product Hunt, Hacker News, Reddit, openalternative.co for open-source products) has its text, images and a link to the live demo, and follows the platform's rules
+- [ ] Feedback received is triaged into stories within a week
+
+---
+
 ## Later candidates (not agreed)
 
 Kept for the phase-entry discussion; each needs its own story and the owner's agreement.

@@ -112,6 +112,11 @@ Confirmed 2026-10-25, see [Stage 2 stories](backlog/stage-2.md):
 - Repayment outcomes, shadow and champion/challenger evaluation and passkeys stay later
   candidates until agreed; core banking connector authentication moved to Phase 1 (DNK-63).
 
+By owner decision on 2026-12-13, the launch stories run now, alongside DNK-93: DNK-104 moves
+every database to PostgreSQL 18 with a one-command major upgrade, DNK-105 runs a live connected
+demo on free hosting, DNK-106 brings the documentation and READMEs up to the released product,
+and DNK-107 prepares the public opening. None of them approves a pilot or production deployment.
+
 ## Phase 3 — enterprise
 
 Global roles, decision-path coverage, the policy-document editor, Studio MCP
