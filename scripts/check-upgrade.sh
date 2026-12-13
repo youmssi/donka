@@ -223,7 +223,8 @@ publish donka-studio:2.0.5 "$studio_image" 'COPY compose.yml /etc/donka/docker-c
 publish donka-studio:2.1.0 "$studio_image" 'COPY compose.yml /etc/donka/docker-compose.yml'
 sign donka-studio:2.0.5
 sign donka-studio:2.1.0
-configure role production
+# The auto-upgrade service must not take these releases itself.
+(cd "$dir" && docker compose stop auto-upgrade >/dev/null)
 recorded_before_move=$(recorded)
 
 expect 4 2.0.5
