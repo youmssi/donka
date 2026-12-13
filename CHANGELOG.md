@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.2](https://github.com/youmssi/donka/compare/v0.2.1...v0.2.2) (2026-12-13)
+
+
+### Bug Fixes
+
+* **infra:** attach the offline bundle before the release is published ([#170](https://github.com/youmssi/donka/issues/170)) ([041014f](https://github.com/youmssi/donka/commit/041014f705b782822e56e612043ad22a6561b576))
+
 ## [0.2.1](https://github.com/youmssi/donka/compare/v0.2.0...v0.2.1) (2026-12-12)
 
 
