@@ -85,6 +85,54 @@ the count (`"dropped"`, at each power of two), so decisions keep their latency. 
 `DECISION_LOG__QUEUE_CAPACITY` for the longest Studio outage you plan for: at 100/s, the default
 10,000 holds 100 seconds.
 
+## PostgreSQL 17 and 18 compared
+
+Studio moved from PostgreSQL 17 to 18 in December 2026 (DNK-104). The move was measured twice,
+and no PostgreSQL 18 feature was adopted that a measurement does not justify.
+
+**Through Studio, in CI.** The same short Studio run (100,000 records over 60 months, 3,000
+requests per case), on the same CPU model, before and after the move. The values are pooled
+p95 in milliseconds. "17" is the model's profile in `docs/performance.json`, which is the mean of
+its recorded runs. "18" is the run on the pull request that made the move.
+
+| Case | EPYC 9V74, 17 | EPYC 9V74, 18 | Xeon 8573C, 17 | Xeon 8573C, 18 |
+| --- | --- | --- | --- | --- |
+| Newest page | 19.49 | 18.81 | 19.84 | 22.18 |
+| Reference lookup | 4.42 | 5.19 | 4.38 | 5.35 |
+| Decision and recent date | 3.14 | 3.67 | 4.00 | 4.47 |
+| Failed status | 36.99 | 36.28 | 34.19 | 36.15 |
+| Replay | 5.25 | 4.78 | 4.93 | 5.77 |
+
+Every difference is within the few milliseconds that separate two runner instances of the same
+model, and every run passes its profile. The decision-log feed kept up in both versions, with
+a lag of 0.6 to 1.1 seconds for 1,500 decisions.
+
+**In the database, on one machine.** `scripts/compare-postgres.sh` loads 1,000,000 records over
+60 monthly partitions into a throwaway cluster of each major. It times Studio's search queries
+(median of 51 runs) and a retention purge that keeps 36 months. That purge drops 24 months whole
+and deletes half of the boundary month, which is 400,000 records. Two alternating rounds were run
+on a 4-vCPU Intel Xeon at 2.3 GHz, with 17.12 and 18.7; the values are in milliseconds.
+
+| Query | 17, round 1 | 18, round 1 | 17, round 2 | 18, round 2 |
+| --- | --- | --- | --- | --- |
+| Count, all records | 38.1 | 34.7 | 32.8 | 33.9 |
+| Newest page | 3.9 | 3.7 | 2.9 | 2.8 |
+| Count, failed status | 75.3 | 67.0 | 61.7 | 70.2 |
+| Failed-status page | 4.1 | 3.4 | 3.2 | 3.2 |
+| Reference lookup | 3.5 | 2.7 | 2.6 | 3.6 |
+| Retention purge | 405 | 365 | 864 | 421 |
+
+The two majors swap places from one round to the next, so neither is measurably faster. The
+one slow purge, at 864 ms, comes from a single run on PostgreSQL 17. The purge is mostly
+dropping whole partitions, and that costs the same in both versions.
+
+**What was adopted.** Nothing beyond the defaults. PostgreSQL 18's asynchronous reads
+(`io_method = worker`) and B-tree skip scan are on by default, and they are included in the
+figures above. `uuidv7()`, virtual generated columns and OAuth sign-in do not address any
+measured cost. Record IDs are sent by the Runtime, and the slowest search is the exact count over
+a status, which neither feature changes. Before the next major (19, from 19.2), run the script on
+both majors on the same machine and record the result here.
+
 ## Measure it yourself
 
 On a test server, from a clone of this repository: `scripts/check-install.sh` installs Donka
