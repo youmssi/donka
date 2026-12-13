@@ -319,4 +319,15 @@ jobs:
           cosign verify-blob --key cosign.pub --insecure-ignore-tlog \
             --signature "$bundle/SHA256SUMS.sig" "$bundle/SHA256SUMS"
           tar -C "$RUNNER_TEMP" -cf "$RUNNER_TEMP/donka-$VERSION-offline.tar" "donka-$VERSION-offline"
+          # Releases are immutable once published, so release-please creates them as drafts (with
+          # their tag) and this job publishes the release once the bundle is attached. A release
+          # published earlier can no longer take the bundle.
+          if [ "$(gh release view "v$VERSION" --json isDraft --jq .isDraft)" != "true" ]; then
+            echo "::warning::v$VERSION is already published and immutable; the bundle is not attached."
+            exit 0
+          fi
           gh release upload "v$VERSION" "$RUNNER_TEMP/donka-$VERSION-offline.tar" --clobber
+          # The REST by-tag lookup does not return drafts: resolve the release the way the upload does.
+          release_id=$(gh release view "v$VERSION" --json databaseId --jq .databaseId)
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$release_id" \
+            -F draft=false -f make_latest=true >/dev/null
