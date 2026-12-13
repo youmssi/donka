@@ -1,0 +1,50 @@
+name: PostgreSQL next
+
+# Studio's test suites on the newest PostgreSQL major (DNK-104), every week: the move to it is
+# known to work before a release names it. The upgrade check (CI, `upgrade` job) rehearses the
+# move itself. Run by hand with another major to try it.
+
+on:
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+    inputs:
+      major:
+        description: The PostgreSQL major version to test (e.g. 19).
+        required: true
+        default: '19'
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:${{ inputs.major || '19' }}-alpine
+        env:
+          POSTGRES_USER: donka
+          POSTGRES_PASSWORD: donka
+          POSTGRES_DB: donka
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U donka"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://donka:donka@localhost:5432/donka
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - name: Name the PostgreSQL under test
+        run: |
+          docker exec ${{ job.services.postgres.id }} psql -U donka -Atc 'SHOW server_version' \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+      - run: cargo test --workspace --locked
