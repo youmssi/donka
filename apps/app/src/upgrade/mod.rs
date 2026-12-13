@@ -512,8 +512,7 @@ impl Tools<'_> {
         // The compose file restored above may name the previous PostgreSQL and its volume.
         self.compose(&["up", "-d", "--no-deps", "postgres"]).await?;
         self.postgres_shell(format!(
-            "{WAIT_FOR_POSTGRES} && psql -h postgres -U donka -d postgres -v ON_ERROR_STOP=1 \
-               -c 'DROP DATABASE IF EXISTS donka WITH (FORCE)' -c 'CREATE DATABASE donka OWNER donka' && \
+            "{WAIT_FOR_POSTGRES} && {EMPTY_DATABASE} && \
              pg_restore -h postgres -U donka -d donka --no-owner {INSTALL}/{backup}/donka.dump"
         ))
         .await?;
@@ -527,13 +526,14 @@ impl Tools<'_> {
 }
 
 impl Tools<'_> {
-    /// Starts the new PostgreSQL on its own empty volume and restores the backup into it.
+    /// Starts the new PostgreSQL on its own volume and restores the backup into an empty
+    /// database: the volume may hold an earlier attempt that was rolled back.
     async fn move_database(&self, backup: &str, image: &str) -> Result<(), String> {
         self.compose(&["up", "-d", "--no-deps", "postgres"]).await?;
         self.postgres_shell_with(
             image,
             format!(
-                "{WAIT_FOR_POSTGRES} && \
+                "{WAIT_FOR_POSTGRES} && {EMPTY_DATABASE} && \
                  pg_restore -h postgres -U donka -d donka --no-owner \
                    {INSTALL}/{backup}/donka.dump"
             ),
@@ -546,6 +546,10 @@ impl Tools<'_> {
 /// its image initialises a new volume, it listens on its own socket only.
 const WAIT_FOR_POSTGRES: &str = "i=0; until pg_isready -q -h postgres -U donka -d donka; do \
      i=$((i+1)); [ $i -lt 60 ] || { echo 'PostgreSQL did not start' >&2; exit 1; }; sleep 1; done";
+
+/// Replaces Studio's database with an empty one, for a backup to be restored into.
+const EMPTY_DATABASE: &str = "psql -h postgres -U donka -d postgres -v ON_ERROR_STOP=1 \
+     -c 'DROP DATABASE IF EXISTS donka WITH (FORCE)' -c 'CREATE DATABASE donka OWNER donka'";
 
 /// The PostgreSQL major version changing between two compose files.
 #[derive(Debug, PartialEq, Eq)]
