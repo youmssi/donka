@@ -13,7 +13,7 @@ publiées de Donka :
 | --- | --- | --- |
 | `app` | Donka Studio : l'application web et son API | `8080` |
 | `runtime` | Donka Runtime, qui sert l'environnement **staging** | `8090` |
-| `postgres` | La base de données de Studio (PostgreSQL 16) | aucun |
+| `postgres` | La base de données de Studio (PostgreSQL 18) | aucun |
 | `mailpit` | Retient les e-mails sortants tant qu'aucun serveur de messagerie n'est configuré | `127.0.0.1:8025` |
 
 Studio publie les versions dans le volume `releases`, que le Runtime de staging sert et
@@ -574,6 +574,15 @@ docker run --rm -u "$(id -u):$(id -g)" --group-add "$(stat -c %g /var/run/docker
 5. **Si un contrôle échoue**, les versions précédentes, la base, les volumes et les fichiers
    reviennent de la sauvegarde, et sont contrôlés de la même façon.
 
+**Une nouvelle version majeure de PostgreSQL.** Quand le `docker-compose.yml` de la nouvelle
+version nomme une version majeure plus récente de PostgreSQL (la base fournie est PostgreSQL 18),
+la mise à jour déplace aussi la base : Studio s'arrête avant la sauvegarde, le nouveau PostgreSQL
+démarre sur son propre volume (`donka_postgres_<majeure>`) et reçoit la sauvegarde, puis le
+Runtime et Studio sont mis à jour comme ci-dessus. Le volume de la version précédente reste tel
+quel : un contrôle qui échoue y revient. Une fois la nouvelle version éprouvée, supprimez-le avec
+`docker volume rm donka_postgres_<ancienne majeure>`. Studio refuse de démarrer sur un PostgreSQL
+antérieur à 18, et `donka-admin doctor` indique la version utilisée.
+
 Chaque exécution écrit un rapport dans `upgrades/<heure>-<de>-to-<vers>.txt` (et `.json`), pour
 votre registre des changements : versions, condensats des images, chaque étape et ce qui a
 échoué. Le code de sortie donne le résultat : 0 mis à jour, 3 refusé (rien n'a changé), 4 revenu
@@ -787,7 +796,7 @@ Dans la répétition de la section 3, cette topologie a continué à répondre a
 l'un des deux Runtimes arrêté, puis de nouveau avec Studio arrêté.
 
 **Un PostgreSQL à vous.** Le service `postgres` livré est un défaut, pas une obligation :
-`DATABASE_URL` peut nommer un PostgreSQL 16 que vous opérez — géré, ou répliqué quand le
+`DATABASE_URL` peut nommer un PostgreSQL 18 que vous opérez — géré, ou répliqué quand le
 point de reprise de la section 3 ne suffit pas (la bascule remplace alors la restauration, et
 le point de reprise devient votre retard de réplication). Écrivez son URL dans
 `secrets/database_url` (section 5), gardez le service livré à l'écart dans le fichier de
@@ -825,7 +834,7 @@ docker compose run --rm --no-deps app donka-admin doctor
 
 ```
   ok    settings        Studio accepts them
-  ok    database        reachable, every migration applied
+  ok    database        reachable, PostgreSQL 18, every migration applied
   ok    storage         file:///var/lib/donka/releases is writable
   FAIL  mail            cannot talk to the server: Connection refused (os error 111)
                         → check the SMTP URL (secrets/smtp_url, DONKA_SMTP_URL): host, port, …

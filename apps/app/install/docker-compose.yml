@@ -11,13 +11,13 @@ name: donka
 
 services:
   postgres:
-    image: postgres:16-alpine
+    image: postgres:18-alpine
     environment:
       POSTGRES_USER: donka
       POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
       POSTGRES_DB: donka
     volumes:
-      - postgres:/var/lib/postgresql/data
+      - postgres:/var/lib/postgresql
       - ./secrets:/run/secrets:ro
     restart: unless-stopped
     healthcheck:
@@ -99,6 +99,9 @@ services:
     image: docker:28.5-cli
 
 volumes:
+  # One volume per PostgreSQL major version: a new major starts on its own volume, filled from
+  # the backup by `donka-admin upgrade`, and the previous one stays for a return (DNK-104).
   postgres:
+    name: donka_postgres_18
   releases:
   wiring:

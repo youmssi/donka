@@ -210,11 +210,27 @@ async fn database(config: &Config, checks: &mut Vec<Check>) -> Option<donka_db::
     };
     // The URL was just used to connect: it parses.
     let pool = donka_db::connect_lazy(&config.database_url, &options).ok()?;
+    let major = match donka_db::supported_major(&pool).await {
+        Ok(major) => major,
+        Err(err) => {
+            checks.push(Check::failing(
+                NAME,
+                err.to_string(),
+                "move the database to a supported PostgreSQL (docs/install.md, upgrades)",
+            ));
+            return Some(pool);
+        }
+    };
     checks.push(match donka_db::pending_migrations(&pool).await {
-        Ok(0) => Check::working(NAME, "reachable, every migration applied"),
+        Ok(0) => Check::working(
+            NAME,
+            format!("reachable, PostgreSQL {major}, every migration applied"),
+        ),
         Ok(n) if config.db_migrate => Check::working(
             NAME,
-            format!("reachable; Studio applies {n} pending migrations at its next start"),
+            format!(
+                "reachable, PostgreSQL {major}; Studio applies {n} pending migrations at its next start"
+            ),
         ),
         Ok(n) => Check::failing(
             NAME,

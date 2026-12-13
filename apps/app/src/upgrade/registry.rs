@@ -288,7 +288,7 @@ mod tests {
             "registry.test:5000/youmssi/donka-runtime:ci"
         );
         for invalid in [
-            "postgres:16-alpine",
+            "postgres:18-alpine",
             "ghcr.io/youmssi/donka-studio",
             "ghcr.io:x/y",
         ] {

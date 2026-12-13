@@ -56,6 +56,10 @@ async fn main() -> anyhow::Result<()> {
     let db = donka_db::connect(&config.database_url, &db_options)
         .await
         .unwrap_or_else(|err| exit_with(&err.to_string()));
+    let major = donka_db::supported_major(&db)
+        .await
+        .unwrap_or_else(|err| exit_with(&err.to_string()));
+    tracing::info!(postgres = major, "connected to PostgreSQL");
     if config.db_migrate {
         donka_db::migrate(&db)
             .await

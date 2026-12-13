@@ -22,7 +22,7 @@ polling. Feature-group stories below extend client-side navigation coverage.
 
 ## Environment
 
-Use an isolated synthetic-data installation with Studio, PostgreSQL 16, MinIO/S3, Runtime and
+Use an isolated synthetic-data installation with Studio, PostgreSQL 18, MinIO/S3, Runtime and
 Mailpit. The feature override adds a production Runtime, a staging Runtime limited to three
 requests per minute per token, a controlled bureau and a controlled explanation endpoint.
 In that test installation's `.env`, set `DONKA_SIGN_IN_RATE_LIMIT=100` and
