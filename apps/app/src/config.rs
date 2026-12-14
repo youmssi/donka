@@ -123,6 +123,14 @@ pub struct Config {
     /// Set by `donka-admin init --demo` (DNK-64): at the first start, the retail-credit pack is
     /// imported, released and deployed to staging as the first administrator.
     pub demo: bool,
+    /// The public demo (DNK-105, `DONKA_DEMO_VISITORS`, needs `DONKA_DEMO`): the sign-in page
+    /// offers **Try the demo**, which signs a visitor into one shared account, a member of the
+    /// demo project who is not an administrator. Off by default.
+    pub demo_visitors: bool,
+    /// The installation runs on a free hosting plan that sleeps when idle (DNK-105,
+    /// `DONKA_FREE_PLAN`): the sign-in page says it may need a minute to wake up. Off by
+    /// default, so an installation on a customer's own servers never says so.
+    pub free_plan: bool,
     /// The release feed Studio checks once a day for a newer Donka (DNK-64); `None` with
     /// `DONKA_UPDATE_CHECK=false`, for installations without internet access.
     pub update_check_url: Option<String>,
@@ -331,6 +339,14 @@ impl Config {
 
         let explain = explain_settings(&get)?;
         let oidc = oidc_settings(&get)?;
+        let demo = boolean(&get, "DONKA_DEMO", false)?;
+        let demo_visitors = boolean(&get, "DONKA_DEMO_VISITORS", false)?;
+        if demo_visitors && !demo {
+            return Err(invalid(
+                "DONKA_DEMO_VISITORS",
+                "needs DONKA_DEMO=true: visitors join the demo project",
+            ));
+        }
         let local_sign_in_allowlist = get("DONKA_LOCAL_SIGN_IN_ALLOWLIST")
             .unwrap_or_default()
             .split(',')
@@ -401,7 +417,9 @@ impl Config {
             runtime_log_token_file: get("DONKA_RUNTIME_LOG_TOKEN_FILE")
                 .filter(|v| !v.trim().is_empty())
                 .map(PathBuf::from),
-            demo: boolean(&get, "DONKA_DEMO", false)?,
+            demo,
+            demo_visitors,
+            free_plan: boolean(&get, "DONKA_FREE_PLAN", false)?,
             update_check_url: if boolean(&get, "DONKA_UPDATE_CHECK", true)? {
                 Some(
                     get("DONKA_UPDATE_CHECK_URL")
@@ -1158,6 +1176,26 @@ mod tests {
         assert_eq!(
             load(&[("DONKA_DEMO", "maybe")]).unwrap_err().var,
             "DONKA_DEMO"
+        );
+    }
+
+    #[test]
+    fn demo_visitors_and_the_free_plan_are_off_unless_asked_for() {
+        let config = load(&[]).unwrap();
+        assert!(!config.demo_visitors);
+        assert!(!config.free_plan);
+        let config = load(&[
+            ("DONKA_DEMO", "true"),
+            ("DONKA_DEMO_VISITORS", "true"),
+            ("DONKA_FREE_PLAN", "true"),
+        ])
+        .unwrap();
+        assert!(config.demo_visitors);
+        assert!(config.free_plan);
+        // Visitors join the demo project, so they need the demo.
+        assert_eq!(
+            load(&[("DONKA_DEMO_VISITORS", "true")]).unwrap_err().var,
+            "DONKA_DEMO_VISITORS"
         );
     }
 

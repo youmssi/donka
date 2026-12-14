@@ -13,11 +13,11 @@ beforeEach(() => vi.clearAllMocks());
 it('renames the organisation once the installation is set up', async () => {
   vi.mocked(getInstallation).mockResolvedValue({
     ok: true,
-    data: { firstRun: false, organisation: 'Microfinance SA' },
+    data: { firstRun: false, organisation: 'Microfinance SA', demoVisitors: false, freePlan: false },
   });
   vi.mocked(renameOrganisation).mockResolvedValue({
     ok: true,
-    data: { firstRun: false, organisation: 'Crédit Mutuel SA' },
+    data: { firstRun: false, organisation: 'Crédit Mutuel SA', demoVisitors: false, freePlan: false },
   });
   const user = userEvent.setup();
   renderWithProviders(<OrganisationCard />);
@@ -36,7 +36,10 @@ it('renames the organisation once the installation is set up', async () => {
 });
 
 it('leaves naming to the first-run assistant until it is done', async () => {
-  vi.mocked(getInstallation).mockResolvedValue({ ok: true, data: { firstRun: true, organisation: null } });
+  vi.mocked(getInstallation).mockResolvedValue({
+    ok: true,
+    data: { firstRun: true, organisation: null, demoVisitors: false, freePlan: false },
+  });
   renderWithProviders(<OrganisationCard />);
   expect(await screen.findByText('The first-run assistant names the organisation.')).toBeInTheDocument();
   expect(screen.queryByRole('textbox')).not.toBeInTheDocument();

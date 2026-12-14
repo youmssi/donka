@@ -200,6 +200,35 @@ pub async fn sign_in(
     })
 }
 
+/// Signs a visitor into the public demo's shared account (DNK-105), without a password. Only
+/// an installation that admits demo visitors answers; any other answers 404.
+#[utoipa::path(
+    post,
+    path = "/auth/demo",
+    tag = "identity",
+    responses(
+        (status = 200, description = "Signed in as the demo visitor; the session cookie is set", body = UserResponse),
+        (status = 403, description = "Missing CSRF header (CSRF_REQUIRED)", body = ErrorBody),
+        (status = 404, description = "This installation does not admit demo visitors (NOT_FOUND)", body = ErrorBody),
+        (status = 429, description = "Too many sign-in attempts from this address (RATE_LIMITED); `Retry-After` says when to try again", body = ErrorBody),
+    )
+)]
+pub async fn sign_in_visitor(
+    State(state): State<AppState>,
+    client: ClientAddr,
+) -> Result<Response, ApiError> {
+    if !state.demo_visitors {
+        return Err(ApiError::RouteNotFound);
+    }
+    client.check(&state.auth_limits.sign_in)?;
+    let (token, user) = state.identity.sign_in_visitor().await?;
+    Ok((
+        [(header::SET_COOKIE, state.cookies.session(token.expose()))],
+        Json(UserResponse::from(user)),
+    )
+        .into_response())
+}
+
 /// Starts an OIDC authorization-code flow with state, nonce and PKCE.
 #[utoipa::path(get, path = "/auth/oidc/start", tag = "identity", params(("locale" = Option<String>, Query)), responses((status = 303, description = "Redirects to the organisation identity provider")))]
 pub async fn oidc_start(

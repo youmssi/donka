@@ -149,7 +149,11 @@
     "forgotPassword": "Mot de passe oublié ?",
     "signedOut": "Vous êtes déconnecté(e).",
     "organisationSignIn": "Continuer avec votre organisation",
-    "providerError": "La connexion de votre organisation a échoué. Réessayez ou utilisez un compte local autorisé."
+    "providerError": "La connexion de votre organisation a échoué. Réessayez ou utilisez un compte local autorisé.",
+    "freePlan": "Cette démo tourne sur une offre gratuite qui se met en veille quand personne ne l'utilise : la première réponse peut prendre jusqu'à une minute.",
+    "demo": "Essayer la démo",
+    "demoSigningIn": "Ouverture de la démo…",
+    "demoDescription": "Sans inscription : vous partagez un compte de démo avec les autres visiteurs. N'utilisez que des données fictives ; tout est remis à zéro chaque nuit."
   },
   "secondStep": {
     "title": "Connexion en deux étapes",

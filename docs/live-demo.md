@@ -252,7 +252,7 @@ The table of versions is filled in when they are released.
 | Step | Needs |
 | --- | --- |
 | Free-plan notice | `DONKA_FREE_PLAN=true` on Studio and `FIELDKIT_FREE_PLAN=true` on Fieldkit: the sign-in page and the form say the service may take a minute to wake up. Unset on every customer installation, so it is never shown there |
-| Demo sign-in | Studio's demo mode adds **Try the demo** on the sign-in page: it signs the visitor into one shared demo account, a project member who is not an administrator. No sign-up and no email |
+| Demo sign-in | `DONKA_DEMO_VISITORS=true` on Studio (with `DONKA_DEMO=true`) adds **Try the demo** on the sign-in page. It signs the visitor into one shared account, `visitor@demo.invalid`, an editor of the demo project who is not an administrator. No sign-up and no email. That account has no password, cannot turn on a second step, and gets no password reset, so no visitor can lock out the next one |
 | Fake bureau | Studio serves the fake credit bureau in demo mode; the Runtime's connector host points at Studio |
 | Wake page | A page on Vercel that wakes the three services, shows each one's progress, and sends the visitor on when all three answer |
 | Nightly reset | A scheduled workflow rewinds the Neon `demo` branch to the seed (`main`) and restarts Studio and Fieldkit |

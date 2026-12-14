@@ -219,6 +219,10 @@ pub struct AppState {
     pub oidc: Option<oidc::OidcProvider>,
     /// Named accounts allowed to use local passwords when the list is configured.
     pub local_sign_in_allowlist: Vec<String>,
+    /// The sign-in page offers the demo's shared visitor account (DNK-105).
+    pub demo_visitors: bool,
+    /// The installation is on a free plan that sleeps when idle (DNK-105).
+    pub free_plan: bool,
 }
 
 #[derive(OpenApi)]
@@ -247,6 +251,7 @@ pub fn router(state: AppState, api_base_path: &str, web_dir: Option<&Path>) -> R
         .routes(routes!(routes::auth::sign_in_enrolment_confirm))
         .routes(routes!(routes::auth::password_setup))
         .routes(routes!(routes::auth::password_reset))
+        .routes(routes!(routes::auth::sign_in_visitor))
         .routes(routes!(routes::installation::get));
 
     let protected = OpenApiRouter::new()
