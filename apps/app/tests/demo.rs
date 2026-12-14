@@ -29,6 +29,7 @@ async fn the_demo_releases_the_pack_to_staging(db: PgPool) {
         &app.releases,
         &catalogue,
         ADMIN_EMAIL,
+        None,
     )
     .await
     .unwrap();
@@ -84,6 +85,7 @@ async fn the_demo_needs_an_administrator(db: PgPool) {
             &app.releases,
             &catalogue(),
             email,
+            None,
         )
         .await;
         assert!(failed.is_err(), "{email}");
@@ -101,6 +103,7 @@ async fn public_demo(db: PgPool) -> (TestApp, String) {
         &app.releases,
         &catalogue(),
         ADMIN_EMAIL,
+        Some(&format!("{PUBLIC_URL}/demo-bureau/report")),
     )
     .await
     .unwrap();
@@ -217,4 +220,70 @@ async fn an_installation_without_visitors_never_offers_the_demo(db: PgPool) {
     )
     .await;
     assert_error(&reply, StatusCode::NOT_FOUND, "NOT_FOUND");
+}
+
+fn bureau_request(key: Option<&str>, national_id: &str) -> axum::http::Request<axum::body::Body> {
+    let mut request = axum::http::Request::post("/demo-bureau/report")
+        .header(axum::http::header::CONTENT_TYPE, "application/json");
+    if let Some(key) = key {
+        request = request.header("x-api-key", key);
+    }
+    request
+        .body(axum::body::Body::from(
+            serde_json::json!({ "nationalId": national_id }).to_string(),
+        ))
+        .unwrap()
+}
+
+#[sqlx::test(migrator = "donka_db::MIGRATOR")]
+async fn the_public_demo_serves_its_bureau_and_its_connector_calls_it(db: PgPool) {
+    let (app, admin) = public_demo(db).await;
+    let answer = send(
+        &app.router,
+        bureau_request(Some(DEMO_BUREAU_KEY), "CM123459"),
+    )
+    .await;
+    assert_eq!(answer.status, StatusCode::OK, "{}", answer.body);
+    assert_eq!(answer.body["checked"], true, "{}", answer.body);
+    let refused = send(&app.router, bureau_request(Some("another key"), "CM123459")).await;
+    assert_eq!(refused.status, StatusCode::UNAUTHORIZED, "{}", refused.body);
+    let refused = send(&app.router, bureau_request(None, "CM123459")).await;
+    assert_eq!(refused.status, StatusCode::UNAUTHORIZED, "{}", refused.body);
+
+    // The demo project's connector calls Studio's bureau, not the Docker install's service.
+    let project = json(&app, "/projects/by-key/retail-credit", &admin).await;
+    let id = project["id"].as_str().unwrap();
+    let decisions = json(&app, &format!("/projects/{id}/decisions"), &admin).await;
+    let application = decisions["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|d| d["key"] == "credit-application")
+        .unwrap();
+    let decision = json(
+        &app,
+        &format!(
+            "/projects/{id}/decisions/{}",
+            application["id"].as_str().unwrap()
+        ),
+        &admin,
+    )
+    .await;
+    let graph = decision["content"].to_string();
+    assert!(
+        graph.contains(&format!("{PUBLIC_URL}/demo-bureau/report")),
+        "{graph}"
+    );
+    assert!(!graph.contains(demo::BUREAU_URL), "{graph}");
+}
+
+#[sqlx::test(migrator = "donka_db::MIGRATOR")]
+async fn an_installation_without_the_bureau_key_serves_no_bureau(db: PgPool) {
+    let app = with_database(db);
+    let reply = send(
+        &app.router,
+        bureau_request(Some(DEMO_BUREAU_KEY), "CM123459"),
+    )
+    .await;
+    assert_ne!(reply.status, StatusCode::OK, "{}", reply.body);
 }

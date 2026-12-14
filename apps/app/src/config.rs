@@ -131,6 +131,10 @@ pub struct Config {
     /// `DONKA_FREE_PLAN`): the sign-in page says it may need a minute to wake up. Off by
     /// default, so an installation on a customer's own servers never says so.
     pub free_plan: bool,
+    /// The public demo (DNK-105, `DONKA_DEMO_BUREAU_KEY`, needs `DONKA_DEMO`): Studio serves the
+    /// fake credit bureau at `/demo-bureau`, to callers that send this key, and the demo
+    /// project's connector calls it there. A secret. Unset: the bureau runs as its own service.
+    pub demo_bureau_key: Option<String>,
     /// The release feed Studio checks once a day for a newer Donka (DNK-64); `None` with
     /// `DONKA_UPDATE_CHECK=false`, for installations without internet access.
     pub update_check_url: Option<String>,
@@ -174,7 +178,7 @@ pub enum MfaRequired {
 
 /// Settings that hold a secret, each with the setting naming a file that holds it instead
 /// (`X_FILE`): Docker and Kubernetes secrets, and vault agents, deliver secrets as files.
-pub const SECRET_SETTINGS: [(&str, &str); 12] = [
+pub const SECRET_SETTINGS: [(&str, &str); 13] = [
     ("DATABASE_URL", "DATABASE_URL_FILE"),
     ("DONKA_SMTP_URL", "DONKA_SMTP_URL_FILE"),
     (
@@ -198,6 +202,7 @@ pub const SECRET_SETTINGS: [(&str, &str); 12] = [
         "DONKA_SECOND_STEP_PREVIOUS_KEYS_FILE",
     ),
     ("DONKA_EXPLAIN_API_KEY", "DONKA_EXPLAIN_API_KEY_FILE"),
+    ("DONKA_DEMO_BUREAU_KEY", "DONKA_DEMO_BUREAU_KEY_FILE"),
     (
         "DONKA_ARTIFACT_SIGNING_KEY",
         "DONKA_ARTIFACT_SIGNING_KEY_FILE",
@@ -347,6 +352,13 @@ impl Config {
                 "needs DONKA_DEMO=true: visitors join the demo project",
             ));
         }
+        let demo_bureau_key = get("DONKA_DEMO_BUREAU_KEY").filter(|v| !v.trim().is_empty());
+        if demo_bureau_key.is_some() && !demo {
+            return Err(invalid(
+                "DONKA_DEMO_BUREAU_KEY",
+                "needs DONKA_DEMO=true: the bureau answers the demo project",
+            ));
+        }
         let local_sign_in_allowlist = get("DONKA_LOCAL_SIGN_IN_ALLOWLIST")
             .unwrap_or_default()
             .split(',')
@@ -420,6 +432,7 @@ impl Config {
             demo,
             demo_visitors,
             free_plan: boolean(&get, "DONKA_FREE_PLAN", false)?,
+            demo_bureau_key,
             update_check_url: if boolean(&get, "DONKA_UPDATE_CHECK", true)? {
                 Some(
                     get("DONKA_UPDATE_CHECK_URL")
@@ -1196,6 +1209,17 @@ mod tests {
         assert_eq!(
             load(&[("DONKA_DEMO_VISITORS", "true")]).unwrap_err().var,
             "DONKA_DEMO_VISITORS"
+        );
+    }
+
+    #[test]
+    fn studio_serves_the_demo_bureau_only_when_given_its_key() {
+        assert_eq!(load(&[]).unwrap().demo_bureau_key, None);
+        let config = load(&[("DONKA_DEMO", "true"), ("DONKA_DEMO_BUREAU_KEY", "k")]).unwrap();
+        assert_eq!(config.demo_bureau_key.as_deref(), Some("k"));
+        assert_eq!(
+            load(&[("DONKA_DEMO_BUREAU_KEY", "k")]).unwrap_err().var,
+            "DONKA_DEMO_BUREAU_KEY"
         );
     }
 

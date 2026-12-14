@@ -270,6 +270,10 @@ async fn main() -> anyhow::Result<()> {
         decision_log.clone(),
         releases.clone(),
     );
+    let bureau_url = config
+        .demo_bureau_key
+        .as_ref()
+        .map(|_| format!("{}/demo-bureau/report", config.public_url));
     if config.demo && first_start {
         let set_up = donka_app::demo::set_up(
             &identity,
@@ -278,6 +282,7 @@ async fn main() -> anyhow::Result<()> {
             &releases,
             &catalogue,
             config.bootstrap_admin_email.as_deref().unwrap_or_default(),
+            bureau_url.as_deref(),
         )
         .await;
         match set_up {
@@ -314,6 +319,7 @@ async fn main() -> anyhow::Result<()> {
             local_sign_in_allowlist: config.local_sign_in_allowlist.clone(),
             demo_visitors: config.demo_visitors,
             free_plan: config.free_plan,
+            demo_bureau_key: config.demo_bureau_key.clone(),
             runtime,
             db,
             identity,

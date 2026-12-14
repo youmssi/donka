@@ -148,6 +148,7 @@ secret → GitHub Container Registry**: the holder's GitHub user and a token wit
 | `DONKA_BOOTSTRAP_ADMIN_EMAIL` | The owner's address: the first administrator |
 | `DONKA_DEFAULT_LOCALE` | `en` or `fr` |
 | `DONKA_DEMO` | `true`: at the first start, the retail-credit pack is imported, released and deployed to staging |
+| `DONKA_DEMO_BUREAU_KEY` | *secret*: a key made with `openssl rand -base64 32`. Studio serves the fake credit bureau at `/demo-bureau`, and the demo project's connector calls it there. Needs a Studio version with DNK-105 |
 | `DONKA_STORAGE_URL` | `s3://donka-demo-releases` |
 | `DONKA_STORAGE_ENDPOINT` | The R2 endpoint from stage 3 |
 | `DONKA_STORAGE_REGION` | `auto` |
@@ -173,10 +174,12 @@ The demo uses staging only.
 3. Check: `GET /api/v1/health` answers, and the retail-credit project shows a release deployed to
    staging.
 
-**Not yet in the demo.** The retail-credit pack's bureau connector calls a fake credit bureau,
-which the Docker install runs as its own service. On Koyeb, the decisions that call it fail
-until DNK-105 serves the fake bureau from Studio itself in demo mode (stage 7). The pack's other
-decisions work.
+**The fake credit bureau.** The retail-credit pack's connector calls a fake credit bureau. The
+Docker install runs it as its own service. On Koyeb, Studio serves it when `DONKA_DEMO_BUREAU_KEY`
+is set, and the demo project's connector then calls `https://<studio address>/demo-bureau/report`.
+The key must be set before Studio's first start: the address is written into the demo project
+then. On a Studio version without it, the decisions that call the bureau fall back to "not
+checked", and the pack's other decisions work.
 
 ## Stage 5: the Runtime on Koyeb, account B (deployable now)
 
@@ -203,6 +206,9 @@ registry secret), Free, Frankfurt, port 8080 HTTP public, health check `GET /api
 | `ARTIFACT__PUBLIC_KEY` | The public key from stage 4 |
 | `DECISION_LOG__URL` | `https://<studio address>/api/v1/decision-log/records` |
 | `DECISION_LOG__TOKEN` | *secret*: the decision-log token |
+| `CONNECTORS__ALLOWED_HOSTS` | Studio's host, without `https://` |
+| `CONNECTORS__HOSTS__BUREAU_API_KEY` | Studio's host: the only host the bureau key may be sent to |
+| `DONKA_SECRET_BUREAU_API_KEY` | *secret*: the same value as Studio's `DONKA_DEMO_BUREAU_KEY` |
 
 **Check:**
 - `GET /api/health` answers.
@@ -253,7 +259,6 @@ The table of versions is filled in when they are released.
 | --- | --- |
 | Free-plan notice | `DONKA_FREE_PLAN=true` on Studio and `FIELDKIT_FREE_PLAN=true` on Fieldkit: the sign-in page and the form say the service may take a minute to wake up. Unset on every customer installation, so it is never shown there |
 | Demo sign-in | `DONKA_DEMO_VISITORS=true` on Studio (with `DONKA_DEMO=true`) adds **Try the demo** on the sign-in page. It signs the visitor into one shared account, `visitor@demo.invalid`, an editor of the demo project who is not an administrator. No sign-up and no email. That account has no password, cannot turn on a second step, and gets no password reset, so no visitor can lock out the next one |
-| Fake bureau | Studio serves the fake credit bureau in demo mode; the Runtime's connector host points at Studio |
 | Wake page | A page on Vercel that wakes the three services, shows each one's progress, and sends the visitor on when all three answer |
 | Nightly reset | A scheduled workflow rewinds the Neon `demo` branch to the seed (`main`) and restarts Studio and Fieldkit |
 | Journey check | A scheduled workflow, also run after each deployment, that runs the stage 6 journey against the live addresses and names the link that failed |

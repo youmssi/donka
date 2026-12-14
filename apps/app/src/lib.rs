@@ -223,6 +223,8 @@ pub struct AppState {
     pub demo_visitors: bool,
     /// The installation is on a free plan that sleeps when idle (DNK-105).
     pub free_plan: bool,
+    /// The key callers of the fake bureau Studio serves at `/demo-bureau` must send (DNK-105).
+    pub demo_bureau_key: Option<String>,
 }
 
 #[derive(OpenApi)]
@@ -238,6 +240,7 @@ struct ApiDoc;
 /// Deny by default: only the routes in `public` answer without a session.
 pub fn router(state: AppState, api_base_path: &str, web_dir: Option<&Path>) -> Router {
     let hsts = hsts_value(&state.public_url);
+    let bureau = state.demo_bureau_key.clone();
     let public = OpenApiRouter::with_openapi(ApiDoc::openapi())
         .routes(routes!(routes::health::health))
         .routes(routes!(routes::health::ready))
@@ -420,6 +423,10 @@ $spec
         .layer(DefaultBodyLimit::max(MAX_BODY_BYTES));
 
     let app = Router::new().merge(scalar).nest(api_base_path, api);
+    let app = match bureau {
+        Some(key) => app.nest("/demo-bureau", demo::bureau::router(key)),
+        None => app,
+    };
     let app = match web_dir {
         Some(dir) => app.merge(web::routes(dir)),
         None => app,
