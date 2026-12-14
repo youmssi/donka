@@ -164,6 +164,7 @@ for the measured scope, companion Rust test modules and image scan before public
 ```
 apps/app/            Studio backend service (Axum). Routes, config, error model, wiring.
 apps/web/            Studio web app (Next.js static export, served by apps/app)
+apps/wake/           The public demo's wake page (static page and one function on Vercel); not in the product
 crates/engine/       DecisionRuntime trait + ZenRuntime (the only zen_engine user)
 crates/audit/        append-only audit log: `record` in the change's transaction; list, export
 crates/decision/     decisions of a project (JDM graphs), drafts with conflict detection, versions, test scenarios, simulate bundle
