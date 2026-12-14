@@ -291,7 +291,11 @@ pub fn with_connector_hosts(db: PgPool, destinations: donka_engine::Destinations
     )
 }
 
-/// The public demo (DNK-105): visitors are admitted and the free-plan notice is on.
+/// The key of the fake bureau the public demo's Studio serves.
+pub const DEMO_BUREAU_KEY: &str = "demo bureau key";
+
+/// The public demo (DNK-105): visitors are admitted, the free-plan notice is on and Studio
+/// serves the fake bureau.
 pub fn with_demo_visitors(db: PgPool) -> TestApp {
     assemble_full(
         db,
@@ -430,6 +434,7 @@ fn assemble_full(
             local_sign_in_allowlist: Vec::new(),
             demo_visitors: demo,
             free_plan: demo,
+            demo_bureau_key: demo.then(|| DEMO_BUREAU_KEY.to_owned()),
             runtime,
             db,
             identity: identity.clone(),
