@@ -64,7 +64,8 @@ test('an administrator sets Donka up in the browser; the organisation then names
     }
     await page.getByRole('button', { name: m.installation.finish, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/${appLocale}/?$`));
-    expect(await installation()).toEqual({ firstRun: false, organisation });
+    // A customer's installation never offers the demo nor says it may sleep.
+    expect(await installation()).toEqual({ firstRun: false, organisation, demoVisitors: false, freePlan: false });
     if (fresh) {
       const project = await reviewer.request.get(`/api/v1/projects/by-key/${fresh.key}`);
       await expect(project).toBeOK();

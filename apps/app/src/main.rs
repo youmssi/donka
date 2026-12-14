@@ -288,6 +288,13 @@ async fn main() -> anyhow::Result<()> {
             Err(err) => tracing::error!(%err, "demo: cannot set up the demo project"),
         }
     }
+    if config.demo_visitors {
+        let admin = config.bootstrap_admin_email.as_deref().unwrap_or_default();
+        match donka_app::demo::admit_visitors(&identity, &projects, admin).await {
+            Ok(()) => tracing::info!("demo: visitors sign in to the shared visitor account"),
+            Err(err) => tracing::error!(%err, "demo: cannot let visitors in"),
+        }
+    }
     let app = router(
         AppState {
             oidc: match &config.oidc {
@@ -305,6 +312,8 @@ async fn main() -> anyhow::Result<()> {
                 None => None,
             },
             local_sign_in_allowlist: config.local_sign_in_allowlist.clone(),
+            demo_visitors: config.demo_visitors,
+            free_plan: config.free_plan,
             runtime,
             db,
             identity,

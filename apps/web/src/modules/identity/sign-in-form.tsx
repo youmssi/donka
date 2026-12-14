@@ -1,6 +1,6 @@
 'use client';
 
-import { CircleCheck } from 'lucide-react';
+import { CircleCheck, Hourglass } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
@@ -11,8 +11,10 @@ import { ErrorAlert } from '@/components/shared/error-alert';
 import { useAppForm } from '@/components/shared/form';
 import { PageSkeleton } from '@/components/shared/page-skeleton';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Link, useRouter } from '@/i18n/navigation';
+import { useInstallation } from '@/modules/installation';
 
 import { safeNext } from './safe-next';
 import { signInSchema, type SignInValues, type User } from './schema';
@@ -23,6 +25,7 @@ import {
   useFinishSignIn,
   useSession,
   useSignIn,
+  useSignInVisitor,
   useStartSignInEnrolment,
 } from './useSession';
 
@@ -40,6 +43,10 @@ export function SignInForm() {
   const signIn = useSignIn();
   const [error, setError] = useState<ActionError | null>(null);
   const [step, setStep] = useState<Step>({ kind: 'password' });
+  const signInVisitor = useSignInVisitor();
+  const installation = useInstallation().data;
+  const demoVisitors = installation?.ok === true && installation.data.demoVisitors;
+  const freePlan = installation?.ok === true && installation.data.freePlan;
   const oidcStatus = useQuery({
     queryKey: ['oidc-status'],
     queryFn: async () => {
@@ -93,6 +100,29 @@ export function SignInForm() {
               </Alert>
             ) : null}
             {error ? <ErrorAlert error={error} /> : null}
+            {freePlan ? (
+              <Alert>
+                <Hourglass aria-hidden />
+                <AlertDescription>{t('freePlan')}</AlertDescription>
+              </Alert>
+            ) : null}
+            {demoVisitors ? (
+              <div className="grid gap-2">
+                <Button
+                  type="button"
+                  className="w-full"
+                  disabled={signInVisitor.isPending}
+                  onClick={async () => {
+                    setError(null);
+                    const result = await signInVisitor.mutateAsync();
+                    if (!result.ok) setError(result.error);
+                  }}
+                >
+                  {signInVisitor.isPending ? t('demoSigningIn') : t('demo')}
+                </Button>
+                <p className="text-center text-sm text-muted-foreground">{t('demoDescription')}</p>
+              </div>
+            ) : null}
             {searchParams.get('oidc') === 'error' ? (
               <Alert variant="destructive">
                 <AlertDescription>{t('providerError')}</AlertDescription>

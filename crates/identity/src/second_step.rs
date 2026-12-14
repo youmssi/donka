@@ -102,6 +102,10 @@ impl Identity {
 
     /// Starts (or restarts) setting up a second step for a signed-in person.
     pub async fn begin_enrolment(&self, user: &User) -> Result<Enrolment, IdentityError> {
+        // The demo's visitor account is shared: one visitor must not lock out the next.
+        if user.email == crate::VISITOR_EMAIL {
+            return Err(IdentityError::Forbidden);
+        }
         let mut tx = self.pool.begin().await?;
         let enrolment = self.store_new_secret(&mut tx, user).await?;
         tx.commit().await?;

@@ -3,11 +3,12 @@
 //! At Studio's first start, on behalf of the first administrator, [`set_up`] imports the
 //! retail-credit pack, releases it and deploys the release to staging, where the installed
 //! Runtime serves it. Its bureau connector calls the bundled fake bureau, [`bureau`], which
-//! `donka-admin demo-bureau` runs. Nothing else differs from a real installation.
+//! `donka-admin demo-bureau` runs. Nothing else differs from a real installation, except on the
+//! public demo, where [`admit_visitors`] lets visitors in through one shared account.
 
 use donka_identity::{Identity, User};
 use donka_pack::{Catalogue, Packs};
-use donka_project::Projects;
+use donka_project::{ProjectError, Projects, Role};
 use donka_release::{Bump, Environment, Releases};
 
 /// The pack the demo starts from, and the project key it gets.
@@ -50,6 +51,34 @@ pub async fn set_up(
         .await
         .map_err(|err| err.to_string())?;
     Ok(PACK.to_owned())
+}
+
+/// Lets the public demo's visitors in (DNK-105): the shared visitor account, created if needed,
+/// is an editor of the demo project, which `admin_email` owns. Run at every start: it changes
+/// nothing once done.
+pub async fn admit_visitors(
+    identity: &Identity,
+    projects: &Projects,
+    admin_email: &str,
+) -> Result<(), String> {
+    let admin: User = identity
+        .find_by_email(admin_email)
+        .await
+        .map_err(|err| err.to_string())?
+        .filter(|user| user.is_admin)
+        .ok_or_else(|| format!("{admin_email} is not an administrator"))?;
+    let visitor = identity
+        .visitor_account(admin.locale)
+        .await
+        .map_err(|err| err.to_string())?;
+    let access = projects
+        .access_by_key(admin.id, PACK)
+        .await
+        .map_err(|err| format!("the {PACK} project: {err}"))?;
+    match projects.add_member(&access, visitor.id, Role::Editor).await {
+        Ok(_) | Err(ProjectError::AlreadyMember) => Ok(()),
+        Err(err) => Err(err.to_string()),
+    }
 }
 
 /// The fake credit bureau the demo's connector calls. Answers are synthetic and depend only on

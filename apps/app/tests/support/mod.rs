@@ -287,6 +287,25 @@ pub fn with_connector_hosts(db: PgPool, destinations: donka_engine::Destinations
         Licensed::Modules(None),
         Updates::new("1.4.0", None),
         Some(destinations),
+        false,
+    )
+}
+
+/// The public demo (DNK-105): visitors are admitted and the free-plan notice is on.
+pub fn with_demo_visitors(db: PgPool) -> TestApp {
+    assemble_full(
+        db,
+        Arc::new(ZenRuntime::new(1)),
+        BASE,
+        None,
+        None,
+        generous_limits(),
+        Cipher::from_base64(DECISION_LOG_KEY).unwrap(),
+        SecondStep::default(),
+        Licensed::Modules(None),
+        Updates::new("1.4.0", None),
+        None,
+        true,
     )
 }
 
@@ -315,6 +334,7 @@ fn assemble_with_cipher(
         licensed,
         updates,
         None,
+        false,
     )
 }
 
@@ -331,6 +351,7 @@ fn assemble_full(
     licensed: Licensed,
     updates: Updates,
     connector_destinations: Option<donka_engine::Destinations>,
+    demo: bool,
 ) -> TestApp {
     let clock = Arc::new(ManualClock::new(
         Utc.with_ymd_and_hms(2026, 9, 28, 9, 0, 0).unwrap(),
@@ -407,6 +428,8 @@ fn assemble_full(
         AppState {
             oidc: None,
             local_sign_in_allowlist: Vec::new(),
+            demo_visitors: demo,
+            free_plan: demo,
             runtime,
             db,
             identity: identity.clone(),

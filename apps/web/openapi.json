@@ -1543,8 +1543,16 @@
       },
       "InstallationResponse": {
         "properties": {
+          "demoVisitors": {
+            "description": "The sign-in page offers **Try the demo**: the public demo's shared visitor account\n(DNK-105).",
+            "type": "boolean"
+          },
           "firstRun": {
             "description": "The first-run assistant is still to be finished by an administrator.",
+            "type": "boolean"
+          },
+          "freePlan": {
+            "description": "The installation runs on a free plan that sleeps when idle, so its first answer after\na pause may take a minute (DNK-105). False on every customer's own installation.",
             "type": "boolean"
           },
           "organisation": {
@@ -1556,7 +1564,9 @@
           }
         },
         "required": [
-          "firstRun"
+          "firstRun",
+          "demoVisitors",
+          "freePlan"
         ],
         "type": "object"
       },
@@ -4842,6 +4852,57 @@
           }
         },
         "summary": "Replaces the recovery codes; needs a current authenticator code.",
+        "tags": [
+          "identity"
+        ]
+      }
+    },
+    "/auth/demo": {
+      "post": {
+        "operationId": "sign_in_visitor",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponse"
+                }
+              }
+            },
+            "description": "Signed in as the demo visitor; the session cookie is set"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Missing CSRF header (CSRF_REQUIRED)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "This installation does not admit demo visitors (NOT_FOUND)"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Too many sign-in attempts from this address (RATE_LIMITED); `Retry-After` says when to try again"
+          }
+        },
+        "summary": "Signs a visitor into the public demo's shared account (DNK-105), without a password. Only\nan installation that admits demo visitors answers; any other answers 404.",
         "tags": [
           "identity"
         ]

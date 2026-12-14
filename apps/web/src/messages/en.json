@@ -149,7 +149,11 @@
     "forgotPassword": "Forgot your password?",
     "signedOut": "You are signed out.",
     "organisationSignIn": "Continue with your organisation",
-    "providerError": "Your organisation sign-in could not be completed. Try again or use an eligible local account."
+    "providerError": "Your organisation sign-in could not be completed. Try again or use an eligible local account.",
+    "freePlan": "This demo runs on a free plan that sleeps when nobody uses it: the first answer can take up to a minute.",
+    "demo": "Try the demo",
+    "demoSigningIn": "Opening the demo…",
+    "demoDescription": "No sign-up: you share a demo account with other visitors. Use fictional data only; everything is reset every night."
   },
   "secondStep": {
     "title": "Two-step sign-in",
