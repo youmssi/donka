@@ -259,9 +259,25 @@ The table of versions is filled in when they are released.
 | --- | --- |
 | Free-plan notice | `DONKA_FREE_PLAN=true` on Studio and `FIELDKIT_FREE_PLAN=true` on Fieldkit: the sign-in page and the form say the service may take a minute to wake up. Unset on every customer installation, so it is never shown there |
 | Demo sign-in | `DONKA_DEMO_VISITORS=true` on Studio (with `DONKA_DEMO=true`) adds **Try the demo** on the sign-in page. It signs the visitor into one shared account, `visitor@demo.invalid`, an editor of the demo project who is not an administrator. No sign-up and no email. That account has no password, cannot turn on a second step, and gets no password reset, so no visitor can lock out the next one |
-| Wake page | A page on Vercel that wakes the three services, shows each one's progress, and sends the visitor on when all three answer |
+| Wake page | `apps/wake` in this repository, set up as below. It wakes the three services, shows each one's progress, and sends the visitor to Studio once all three answer (`?to=fieldkit` sends them to the forms instead) |
 | Nightly reset | A scheduled workflow rewinds the Neon `demo` branch to the seed (`main`) and restarts Studio and Fieldkit |
 | Journey check | A scheduled workflow, also run after each deployment, that runs the stage 6 journey against the live addresses and names the link that failed |
+
+**Set up the wake page.** In Vercel, import this repository as a second project, `donka-demo`:
+
+| Field | Value |
+| --- | --- |
+| Root directory | `apps/wake` |
+| Framework preset | Other, with no build command |
+| Production branch | `main` |
+| `WAKE_STUDIO_URL` | Studio's `https://…koyeb.app` address |
+| `WAKE_RUNTIME_URL` | The Runtime's address |
+| `WAKE_FIELDKIT_URL` | Fieldkit's address |
+
+None of these values is secret. The page asks each service's health route from its own
+function (`/api/status`), so the services need no cross-origin setting. Open the project's
+address: all three lines turn to **Ready**, then the page opens Studio. Link to this page, not
+to Studio, from the site and announcements.
 
 To create the seed branch: once Studio's first start is done (stage 4) and before any visitor,
 create the branch `demo` from `main` in Neon. Point `DATABASE_URL` and `FIELDKIT_DATABASE_URL`

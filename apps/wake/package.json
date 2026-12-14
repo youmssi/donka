@@ -1,0 +1,9 @@
+{
+  "name": "donka-demo-wake",
+  "private": true,
+  "type": "module",
+  "description": "The public demo's wake page: wakes Studio, the Runtime and Fieldkit, then sends the visitor on",
+  "scripts": {
+    "test": "node --test"
+  }
+}
