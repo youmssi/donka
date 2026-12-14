@@ -139,6 +139,7 @@ curl -s -b jar -X POST localhost:8080/api/v1/simulate -H 'x-donka-csrf: 1' \
 | [Architecture](docs/ARCHITECTURE.md) | Modules, data flow, security baseline |
 | [Artifact format](docs/artifact-format.md) | What Studio publishes for the Runtime (`.config/project.json`) |
 | [Decision-log feed](docs/decision-log-feed.md) | How Runtimes send decisions to Studio |
+| [Live demo runbook](docs/live-demo.md) | Setting up and operating the public demo on free plans, stage by stage |
 | [Performance](docs/performance.md) · [Performance (FR)](docs/performance.fr.md) | Load-test targets, results and how to reproduce them |
 | [Threat model](docs/security/threat-model.md) · [Security policy](SECURITY.md) | Threats, mitigations and open items; how to report a vulnerability |
 | [Rules sync](docs/rules-sync.md) | How CI pipelines pull release artifacts |
