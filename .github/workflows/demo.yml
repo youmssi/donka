@@ -1,0 +1,92 @@
+name: Public demo
+
+# The public demo (DNK-105, docs/live-demo.md). Every night: the Neon `demo` branch is rewound to
+# its seed and Studio and Fieldkit restart on it. Every six hours, and after the reset: the
+# journey check runs against the live addresses and names the link that failed. Run by hand after
+# a deployment, with or without the reset.
+#
+# Nothing runs until the demo is set up: the addresses are repository variables, and each token
+# is a secret its holder enters (docs/live-demo.md, stage 7).
+
+on:
+  schedule:
+    - cron: "23 2 * * *" # the reset, then the check
+    - cron: "41 */6 * * *" # the check
+  workflow_dispatch:
+    inputs:
+      reset:
+        description: Rewind the demo to its seed before the check.
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: public-demo
+  cancel-in-progress: false
+
+jobs:
+  reset:
+    if: >-
+      vars.DEMO_STUDIO_URL != '' &&
+      (github.event.schedule == '23 2 * * *' || inputs.reset)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+      NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+      NEON_BRANCH_ID: ${{ vars.NEON_DEMO_BRANCH_ID }}
+    steps:
+      - name: Rewind the Neon demo branch to its seed
+        run: |
+          set -euo pipefail
+          api="https://console.neon.tech/api/v2/projects/$NEON_PROJECT_ID/branches"
+          auth=(-H "Authorization: Bearer $NEON_API_KEY" -H 'Accept: application/json')
+          parent=$(curl -fsS "${auth[@]}" "$api/$NEON_BRANCH_ID" | jq -er '.branch.parent_id')
+          curl -fsS "${auth[@]}" -H 'Content-Type: application/json' -X POST \
+            "$api/$NEON_BRANCH_ID/restore" -d "{\"source_branch_id\":\"$parent\"}" > /dev/null
+          for _ in $(seq 1 60); do
+            state=$(curl -fsS "${auth[@]}" "$api/$NEON_BRANCH_ID" | jq -r '.branch.current_state')
+            [ "$state" = ready ] && break
+            sleep 5
+          done
+          [ "$state" = ready ] || { echo "::error::the demo branch is still $state"; exit 1; }
+          echo "The demo branch is back to its seed." >> "$GITHUB_STEP_SUMMARY"
+      - name: Restart Studio
+        env:
+          KOYEB_TOKEN: ${{ secrets.KOYEB_STUDIO_TOKEN }}
+          SERVICE: ${{ vars.KOYEB_STUDIO_SERVICE_ID }}
+        run: |
+          curl -fsS -X POST -H "Authorization: Bearer $KOYEB_TOKEN" -H 'Content-Type: application/json' \
+            "https://app.koyeb.com/v1/services/$SERVICE/redeploy" -d '{}' > /dev/null
+      - name: Restart Fieldkit
+        env:
+          KOYEB_TOKEN: ${{ secrets.KOYEB_FIELDKIT_TOKEN }}
+          SERVICE: ${{ vars.KOYEB_FIELDKIT_SERVICE_ID }}
+        run: |
+          curl -fsS -X POST -H "Authorization: Bearer $KOYEB_TOKEN" -H 'Content-Type: application/json' \
+            "https://app.koyeb.com/v1/services/$SERVICE/redeploy" -d '{}' > /dev/null
+      - name: Let the new instances start
+        run: sleep 90
+
+  journey:
+    needs: reset
+    if: >-
+      always() && vars.DEMO_STUDIO_URL != '' &&
+      (needs.reset.result == 'success' || needs.reset.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: The demo journey
+        env:
+          DEMO_STUDIO_URL: ${{ vars.DEMO_STUDIO_URL }}
+          DEMO_RUNTIME_URL: ${{ vars.DEMO_RUNTIME_URL }}
+          DEMO_FIELDKIT_URL: ${{ vars.DEMO_FIELDKIT_URL }}
+        run: node scripts/check-demo.mjs | tee -a "$GITHUB_STEP_SUMMARY"

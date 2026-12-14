@@ -260,8 +260,8 @@ The table of versions is filled in when they are released.
 | Free-plan notice | `DONKA_FREE_PLAN=true` on Studio and `FIELDKIT_FREE_PLAN=true` on Fieldkit: the sign-in page and the form say the service may take a minute to wake up. Unset on every customer installation, so it is never shown there |
 | Demo sign-in | `DONKA_DEMO_VISITORS=true` on Studio (with `DONKA_DEMO=true`) adds **Try the demo** on the sign-in page. It signs the visitor into one shared account, `visitor@demo.invalid`, an editor of the demo project who is not an administrator. No sign-up and no email. That account has no password, cannot turn on a second step, and gets no password reset, so no visitor can lock out the next one |
 | Wake page | `apps/wake` in this repository, set up as below. It wakes the three services, shows each one's progress, and sends the visitor to Studio once all three answer (`?to=fieldkit` sends them to the forms instead) |
-| Nightly reset | A scheduled workflow rewinds the Neon `demo` branch to the seed (`main`) and restarts Studio and Fieldkit |
-| Journey check | A scheduled workflow, also run after each deployment, that runs the stage 6 journey against the live addresses and names the link that failed |
+| Nightly reset | The **Public demo** workflow (`.github/workflows/demo.yml`), at 02:23 UTC, rewinds the Neon `demo` branch to the seed (`main`) and restarts Studio and Fieldkit. The Runtime keeps running: it holds no data |
+| Journey check | The same workflow, every six hours and after the reset, runs `scripts/check-demo.mjs`. It waits for the three services to wake, signs in with **Try the demo**, sends the first Fieldkit form with answers from a test scenario of the pack, and finds the decision in Studio's decision log by its reference. A failure names the link that broke, and GitHub emails the repository's watchers. Run it by hand after each deployment |
 
 **Set up the wake page.** In Vercel, import this repository as a second project, `donka-demo`:
 
@@ -283,9 +283,36 @@ To create the seed branch: once Studio's first start is done (stage 4) and befor
 create the branch `demo` from `main` in Neon. Point `DATABASE_URL` and `FIELDKIT_DATABASE_URL`
 at the `demo` branch's connection strings, and never write to `main` again.
 
-The reset and the check need tokens for Neon and for each Koyeb organisation. Each holder creates
-the token in their own account and enters it themselves as a GitHub Actions secret of the
-repository that runs the workflow.
+**Set up the workflow.** It does nothing until `DEMO_STUDIO_URL` is set. In the repository's
+settings, under Secrets and variables, Actions, the owner adds these variables. None of them is
+secret:
+
+| Variable | Value |
+| --- | --- |
+| `DEMO_STUDIO_URL`, `DEMO_RUNTIME_URL`, `DEMO_FIELDKIT_URL` | The three services' addresses |
+| `NEON_PROJECT_ID` | The `donka-demo` project's ID (Neon, project settings) |
+| `NEON_DEMO_BRANCH_ID` | The `demo` branch's ID (`br-…`) |
+| `KOYEB_STUDIO_SERVICE_ID`, `KOYEB_FIELDKIT_SERVICE_ID` | Each service's ID, from its page in Koyeb |
+
+The reset needs three tokens. Each holder creates the token in their own account and enters it
+themselves as a repository secret. No one else sees it, and it never goes through a chat or a
+file:
+
+| Secret | Who enters it | Where it is created |
+| --- | --- | --- |
+| `NEON_API_KEY` | The Neon holder | Neon, account settings, API keys |
+| `KOYEB_STUDIO_TOKEN` | Holder A | Koyeb organisation A, settings, API |
+| `KOYEB_FIELDKIT_TOKEN` | Holder C | Koyeb organisation C, settings, API |
+
+Only a repository administrator can add a secret. A holder who is not one types the value
+into the owner's **New repository secret** form, for example during a screen share, so the token
+is never written down or sent. To check the setup, run the workflow by hand with **Rewind the demo**
+ticked. Both jobs should pass.
+
+The reset rewinds the databases only. Releases a visitor deploys to a non-production environment
+stay in the R2 bucket until the next deployment to that environment replaces them. Production
+needs a second person's approval, so a visitor can never change what the demo's forms are
+answered with.
 
 ## Stage 8: measure and publish
 
@@ -317,10 +344,11 @@ revoke the old value. Studio's keys follow `docs/install.md`, section 5: the pre
 in `DONKA_DECISION_LOG_PREVIOUS_KEYS` or `DONKA_SECOND_STEP_PREVIOUS_KEYS` until the records
 are resealed.
 
-**Reset the demo by hand.**
+**Reset the demo by hand.** Run the **Public demo** workflow with **Rewind the demo** ticked.
+Without the workflow:
 1. In Neon, reset the `demo` branch from its parent.
 2. Redeploy Studio, then Fieldkit.
-3. Run the journey check.
+3. Run the journey check: `node scripts/check-demo.mjs`, with the three `DEMO_*_URL` variables.
 
 **When someone stops holding an account.** The owner moves that service to a new holder:
 1. The new holder creates their own Koyeb organisation.

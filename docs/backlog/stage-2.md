@@ -727,11 +727,11 @@ customer's own servers never show that notice.
 #### Acceptance criteria
 - [ ] Studio, the Runtime and Fieldkit run from the published signed images; Studio publishes releases to R2, the Runtime loads them, Fieldkit sends a request to the Runtime and the decision is recorded in Studio
 - [ ] A scripted check runs that journey against the live addresses after every deployment and reports which link failed
-- [ ] A setting, off by default, marks an instance as hosted on a free plan: only then does the product show that it may need a minute to wake up
+- [x] A setting, off by default, marks an instance as hosted on a free plan: only then does the product show that it may need a minute to wake up
 - [ ] A wake page on Vercel, which never sleeps, wakes the services, shows their progress and sends the visitor on when they answer
 - [ ] The demo holds fictional data only, signs visitors into a demo account without sign-up, and is reset every night
 - [ ] Each service's memory use and wake-up time are measured on its 512 MB instance and published
-- [ ] A runbook covers the accounts and who holds them, the variables of each service, deploying a new version, rotating secrets and resetting the demo
+- [x] A runbook covers the accounts and who holds them, the variables of each service, deploying a new version, rotating secrets and resetting the demo
 
 ---
 
