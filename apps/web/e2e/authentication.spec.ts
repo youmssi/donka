@@ -45,6 +45,9 @@ test('invitation, password setup, independent visibility, sign-in and sign-out',
   });
   await page.getByRole('button', { name: m.setupPassword.submit, exact: true }).click();
   await expect(page.getByText(m.setupPassword.doneTitle, { exact: true })).toBeVisible();
+  // The confirmation links to sign-in, and Next prefetches it. A full load started while that
+  // prefetch is in flight aborts it, which WebKit reports as an uncaught fetch error.
+  await page.waitForLoadState('networkidle');
 
   await page.goto(`/${appLocale}/sign-in`);
   await page.getByRole('button', { name: m.signIn.submit, exact: true }).click();

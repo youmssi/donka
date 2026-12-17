@@ -34,6 +34,14 @@ export function signIn(values: SignInValues): Promise<ActionResult<SignInOutcome
   });
 }
 
+/** Signs a visitor into the public demo's shared account (DNK-105). */
+export function signInVisitor(): Promise<ActionResult<User>> {
+  return attempt(async () => {
+    const response = await http.post('auth/demo');
+    return response.ok ? success(await response.json<User>()) : failure(response);
+  });
+}
+
 /** Finishes a sign-in with an authenticator code or a recovery code. */
 export function completeSignIn(values: CodeValues): Promise<ActionResult<User>> {
   return attempt(async () => {

@@ -13,7 +13,10 @@ const finishMock = vi.mocked(finishFirstRun);
 
 beforeEach(() => {
   vi.clearAllMocks();
-  getMock.mockResolvedValue({ ok: true, data: { firstRun: true, organisation: null } });
+  getMock.mockResolvedValue({
+    ok: true,
+    data: { firstRun: true, organisation: null, demoVisitors: false, freePlan: false },
+  });
 });
 
 /** The assistant with stand-ins for the second step and the packs, each a button calling `next`. */
@@ -36,7 +39,10 @@ function renderAssistant(isAdmin = true) {
 }
 
 it('goes through the second step, the organisation and the packs, then finishes', async () => {
-  finishMock.mockResolvedValue({ ok: true, data: { firstRun: false, organisation: 'Microfinance SA' } });
+  finishMock.mockResolvedValue({
+    ok: true,
+    data: { firstRun: false, organisation: 'Microfinance SA', demoVisitors: false, freePlan: false },
+  });
   const user = userEvent.setup();
   renderAssistant();
   expect(await screen.findByRole('heading', { name: 'Set up Donka' })).toBeInTheDocument();
@@ -72,7 +78,10 @@ it('says why it cannot finish, and stays', async () => {
 });
 
 it('shows only during the first run, and only to administrators', async () => {
-  getMock.mockResolvedValue({ ok: true, data: { firstRun: false, organisation: 'Microfinance SA' } });
+  getMock.mockResolvedValue({
+    ok: true,
+    data: { firstRun: false, organisation: 'Microfinance SA', demoVisitors: false, freePlan: false },
+  });
   renderAssistant();
   expect(await screen.findByText('Donka is set up')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /second step/ })).not.toBeInTheDocument();

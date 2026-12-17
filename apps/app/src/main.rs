@@ -56,6 +56,10 @@ async fn main() -> anyhow::Result<()> {
     let db = donka_db::connect(&config.database_url, &db_options)
         .await
         .unwrap_or_else(|err| exit_with(&err.to_string()));
+    let major = donka_db::supported_major(&db)
+        .await
+        .unwrap_or_else(|err| exit_with(&err.to_string()));
+    tracing::info!(postgres = major, "connected to PostgreSQL");
     if config.db_migrate {
         donka_db::migrate(&db)
             .await
@@ -266,6 +270,10 @@ async fn main() -> anyhow::Result<()> {
         decision_log.clone(),
         releases.clone(),
     );
+    let bureau_url = config
+        .demo_bureau_key
+        .as_ref()
+        .map(|_| format!("{}/demo-bureau/report", config.public_url));
     if config.demo && first_start {
         let set_up = donka_app::demo::set_up(
             &identity,
@@ -274,6 +282,7 @@ async fn main() -> anyhow::Result<()> {
             &releases,
             &catalogue,
             config.bootstrap_admin_email.as_deref().unwrap_or_default(),
+            bureau_url.as_deref(),
         )
         .await;
         match set_up {
@@ -282,6 +291,13 @@ async fn main() -> anyhow::Result<()> {
                 "demo: the retail-credit pack is imported, released and deployed to staging"
             ),
             Err(err) => tracing::error!(%err, "demo: cannot set up the demo project"),
+        }
+    }
+    if config.demo_visitors {
+        let admin = config.bootstrap_admin_email.as_deref().unwrap_or_default();
+        match donka_app::demo::admit_visitors(&identity, &projects, admin).await {
+            Ok(()) => tracing::info!("demo: visitors sign in to the shared visitor account"),
+            Err(err) => tracing::error!(%err, "demo: cannot let visitors in"),
         }
     }
     let app = router(
@@ -301,6 +317,9 @@ async fn main() -> anyhow::Result<()> {
                 None => None,
             },
             local_sign_in_allowlist: config.local_sign_in_allowlist.clone(),
+            demo_visitors: config.demo_visitors,
+            free_plan: config.free_plan,
+            demo_bureau_key: config.demo_bureau_key.clone(),
             runtime,
             db,
             identity,

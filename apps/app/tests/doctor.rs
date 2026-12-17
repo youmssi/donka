@@ -26,6 +26,7 @@ async fn a_live_connector_that_cannot_be_reached_names_its_decision(db: PgPool) 
         &app.releases,
         &catalogue(),
         ADMIN_EMAIL,
+        None,
     )
     .await
     .unwrap();
@@ -63,6 +64,7 @@ async fn a_live_connector_the_runtime_would_refuse_names_the_setting_to_add(db: 
         &app.releases,
         &catalogue(),
         ADMIN_EMAIL,
+        None,
     )
     .await
     .unwrap();

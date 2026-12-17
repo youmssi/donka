@@ -18,13 +18,21 @@ pub struct InstallationResponse {
     pub first_run: bool,
     /// The organisation the installation serves; absent until an administrator names it.
     pub organisation: Option<String>,
+    /// The sign-in page offers **Try the demo**: the public demo's shared visitor account
+    /// (DNK-105).
+    pub demo_visitors: bool,
+    /// The installation runs on a free plan that sleeps when idle, so its first answer after
+    /// a pause may take a minute (DNK-105). False on every customer's own installation.
+    pub free_plan: bool,
 }
 
-impl From<Settings> for InstallationResponse {
-    fn from(settings: Settings) -> Self {
+impl InstallationResponse {
+    fn new(settings: Settings, state: &AppState) -> Self {
         Self {
             first_run: settings.first_run(),
             organisation: settings.organisation,
+            demo_visitors: state.demo_visitors,
+            free_plan: state.free_plan,
         }
     }
 }
@@ -53,7 +61,10 @@ fn organisation_schema() -> utoipa::openapi::Object {
     responses((status = 200, body = InstallationResponse))
 )]
 pub async fn get(State(state): State<AppState>) -> Result<Json<InstallationResponse>, ApiError> {
-    Ok(Json(state.installation.settings().await?.into()))
+    Ok(Json(InstallationResponse::new(
+        state.installation.settings().await?,
+        &state,
+    )))
 }
 
 /// Finishes the first-run assistant with the organisation's name (an administrator with a
@@ -91,7 +102,7 @@ pub async fn finish_first_run(
         .installation
         .finish_first_run(current.user.id, &req.organisation)
         .await?;
-    Ok(Json(settings.into()))
+    Ok(Json(InstallationResponse::new(settings, &state)))
 }
 
 /// Renames the organisation (administrators), once the installation is set up.
@@ -120,5 +131,5 @@ pub async fn rename(
         .installation
         .rename(current.user.id, &req.organisation)
         .await?;
-    Ok(Json(settings.into()))
+    Ok(Json(InstallationResponse::new(settings, &state)))
 }

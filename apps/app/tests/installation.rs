@@ -61,7 +61,7 @@ async fn a_new_installation_is_in_its_first_run_until_an_administrator_finishes_
     let admin = signed_in_admin(&app).await;
     assert_eq!(
         installation(&app).await,
-        json!({ "firstRun": true, "organisation": null })
+        json!({ "firstRun": true, "organisation": null, "demoVisitors": false, "freePlan": false })
     );
 
     // Not without a second step: the first administrator holds every right.
@@ -88,7 +88,7 @@ async fn a_new_installation_is_in_its_first_run_until_an_administrator_finishes_
     assert_error(&reply, StatusCode::BAD_REQUEST, "INVALID_REQUEST");
     let reply = send(&app.router, post(FIRST_RUN, &organisation, Some(&admin))).await;
     assert_eq!(reply.status, StatusCode::OK, "{}", reply.body);
-    let set_up = json!({ "firstRun": false, "organisation": "Microfinance SA" });
+    let set_up = json!({ "firstRun": false, "organisation": "Microfinance SA", "demoVisitors": false, "freePlan": false });
     assert_eq!(reply.body, set_up);
     assert_eq!(installation(&app).await, set_up);
 
@@ -224,6 +224,6 @@ async fn an_installation_in_use_is_set_up_by_the_upgrade(db: PgPool) {
     let app = with_database(db);
     assert_eq!(
         installation(&app).await,
-        json!({ "firstRun": false, "organisation": null })
+        json!({ "firstRun": false, "organisation": null, "demoVisitors": false, "freePlan": false })
     );
 }

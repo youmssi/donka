@@ -89,6 +89,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/auth/demo': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Signs a visitor into the public demo's shared account (DNK-105), without a password. Only
+     *     an installation that admits demo visitors answers; any other answers 404.
+     */
+    post: operations['sign_in_visitor'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/auth/me': {
     parameters: {
       query?: never;
@@ -2449,8 +2469,18 @@ export interface components {
       tests: components['schemas']['TestSummaryResponse'];
     };
     InstallationResponse: {
+      /**
+       * @description The sign-in page offers **Try the demo**: the public demo's shared visitor account
+       *     (DNK-105).
+       */
+      demoVisitors: boolean;
       /** @description The first-run assistant is still to be finished by an administrator. */
       firstRun: boolean;
+      /**
+       * @description The installation runs on a free plan that sleeps when idle, so its first answer after
+       *     a pause may take a minute (DNK-105). False on every customer's own installation.
+       */
+      freePlan: boolean;
       /** @description The organisation the installation serves; absent until an administrator names it. */
       organisation?: string | null;
     };
@@ -3714,6 +3744,53 @@ export interface operations {
       };
       /** @description Two-step sign-in is off (SECOND_STEP_OFF) */
       409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  sign_in_visitor: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Signed in as the demo visitor; the session cookie is set */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['UserResponse'];
+        };
+      };
+      /** @description Missing CSRF header (CSRF_REQUIRED) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description This installation does not admit demo visitors (NOT_FOUND) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description Too many sign-in attempts from this address (RATE_LIMITED); `Retry-After` says when to try again */
+      429: {
         headers: {
           [name: string]: unknown;
         };

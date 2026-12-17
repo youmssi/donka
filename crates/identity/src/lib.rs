@@ -439,13 +439,14 @@ impl Identity {
         // ON CONFLICT: a reset already waiting to be sent is not queued twice.
         sqlx::query(
             "INSERT INTO account_emails (id, user_id, kind, created_at, next_attempt_at) \
-             SELECT $1, id, $2, $3, $3 FROM users WHERE email = $4 \
+             SELECT $1, id, $2, $3, $3 FROM users WHERE email = $4 AND email <> $5 \
              ON CONFLICT DO NOTHING",
         )
         .bind(Uuid::new_v4())
         .bind(Kind::PasswordReset.as_str())
         .bind(now)
         .bind(&email)
+        .bind(VISITOR_EMAIL)
         .execute(&self.pool)
         .await?;
         self.outbox.notify_one();
@@ -851,6 +852,64 @@ impl Identity {
         Ok((token, user))
     }
 
+    /// The shared account visitors of a public demo sign in to (DNK-105), created on the first
+    /// call. It has no password and an address that receives no mail, so it can be reached only
+    /// through [`Identity::sign_in_visitor`]; it is never an administrator.
+    pub async fn visitor_account(&self, locale: Locale) -> Result<User, IdentityError> {
+        let now = self.clock.now();
+        let mut tx = self.pool.begin().await?;
+        let created: Option<User> = sqlx::query_as(
+            "INSERT INTO users (id, email, is_admin, locale, created_at) \
+             VALUES ($1, $2, false, $3, $4) ON CONFLICT (email) DO NOTHING \
+             RETURNING id, email, is_admin, locale",
+        )
+        .bind(Uuid::new_v4())
+        .bind(VISITOR_EMAIL)
+        .bind(locale)
+        .bind(now)
+        .fetch_optional(&mut *tx)
+        .await?;
+        let user = match created {
+            Some(user) => {
+                donka_audit::record(
+                    &mut tx,
+                    Event::new(now, None, Action::UserInvited)
+                        .about_user(user.id)
+                        .with_details(json!({ "isAdmin": false, "demoVisitor": true })),
+                )
+                .await?;
+                user
+            }
+            None => {
+                sqlx::query_as("SELECT id, email, is_admin, locale FROM users WHERE email = $1")
+                    .bind(VISITOR_EMAIL)
+                    .fetch_one(&mut *tx)
+                    .await?
+            }
+        };
+        tx.commit().await?;
+        Ok(user)
+    }
+
+    /// Opens a session on the demo's shared visitor account, without a password or a second
+    /// step. Only an installation that admits demo visitors calls it.
+    pub async fn sign_in_visitor(&self) -> Result<(IssuedToken, User), IdentityError> {
+        let now = self.clock.now();
+        let mut tx = self.pool.begin().await?;
+        let user: Option<User> = sqlx::query_as(
+            "SELECT id, email, is_admin, locale FROM users WHERE email = $1 AND NOT is_admin",
+        )
+        .bind(VISITOR_EMAIL)
+        .fetch_optional(&mut *tx)
+        .await?;
+        let user = user.ok_or(IdentityError::InvalidCredentials)?;
+        let token = self
+            .open_session(&mut tx, user.id, now, json!({ "provider": "demo" }))
+            .await?;
+        tx.commit().await?;
+        Ok((token, user))
+    }
+
     /// The users with these ids, in no particular order; unknown ids are skipped.
     pub async fn users_by_ids(&self, ids: &[Uuid]) -> Result<Vec<User>, IdentityError> {
         Ok(
@@ -1067,6 +1126,10 @@ async fn revoke_setup_tokens(
 }
 
 /// The link a person opens to choose their password, in their language.
+/// The address of the demo's shared visitor account (DNK-105). `.invalid` is reserved: mail
+/// sent to it is never delivered.
+pub const VISITOR_EMAIL: &str = "visitor@demo.invalid";
+
 pub fn setup_link(public_url: &str, locale: Locale, token: &IssuedToken) -> String {
     format!(
         "{}/{}/{SETUP_PAGE}/?token={}",

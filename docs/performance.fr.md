@@ -91,6 +91,58 @@ les décisions gardent leur latence. Dimensionnez `DECISION_LOG__QUEUE_CAPACITY`
 longue indisponibilité de Studio que vous prévoyez : à 100/s, les 10 000 par défaut couvrent
 100 secondes.
 
+## PostgreSQL 17 et 18 comparés
+
+Studio est passé de PostgreSQL 17 à 18 en décembre 2026 (DNK-104). Le passage a été mesuré deux
+fois, et aucune fonctionnalité de PostgreSQL 18 n'a été adoptée sans qu'une mesure la justifie.
+
+**Par Studio, en CI.** Le même passage court de Studio (100 000 enregistrements sur 60 mois,
+3 000 requêtes par cas), sur le même modèle de processeur, avant et après le passage. Les
+valeurs sont des p95 regroupés, en millisecondes. « 17 » est le profil du modèle dans
+`docs/performance.json`, c'est-à-dire la moyenne de ses passages enregistrés. « 18 » est le
+passage de la pull request qui a fait la migration.
+
+| Cas | EPYC 9V74, 17 | EPYC 9V74, 18 | Xeon 8573C, 17 | Xeon 8573C, 18 |
+| --- | --- | --- | --- | --- |
+| Page la plus récente | 19,49 | 18,81 | 19,84 | 22,18 |
+| Recherche par référence | 4,42 | 5,19 | 4,38 | 5,35 |
+| Décision et date récente | 3,14 | 3,67 | 4,00 | 4,47 |
+| Statut en échec | 36,99 | 36,28 | 34,19 | 36,15 |
+| Rejeu | 5,25 | 4,78 | 4,93 | 5,77 |
+
+Chaque écart reste dans les quelques millisecondes qui séparent deux machines d'exécution du
+même modèle, et chaque passage respecte son profil. Le flux du journal des décisions a suivi dans
+les deux versions, avec un retard de 0,6 à 1,1 seconde pour 1 500 décisions.
+
+**Dans la base, sur une même machine.** `scripts/compare-postgres.sh` charge 1 000 000
+d'enregistrements sur 60 partitions mensuelles dans un cluster jetable de chaque version majeure.
+Il chronomètre les requêtes de recherche de Studio (médiane de 51 exécutions) et une purge de
+rétention qui garde 36 mois. Cette purge supprime 24 mois entiers et la moitié du mois limite,
+soit 400 000 enregistrements. Deux tours alternés ont été faits sur un Intel Xeon à 2,3 GHz avec
+4 vCPU, avec les versions 17.12 et 18.7 ; les valeurs sont en millisecondes.
+
+| Requête | 17, tour 1 | 18, tour 1 | 17, tour 2 | 18, tour 2 |
+| --- | --- | --- | --- | --- |
+| Comptage, tous les enregistrements | 38,1 | 34,7 | 32,8 | 33,9 |
+| Page la plus récente | 3,9 | 3,7 | 2,9 | 2,8 |
+| Comptage, statut en échec | 75,3 | 67,0 | 61,7 | 70,2 |
+| Page du statut en échec | 4,1 | 3,4 | 3,2 | 3,2 |
+| Recherche par référence | 3,5 | 2,7 | 2,6 | 3,6 |
+| Purge de rétention | 405 | 365 | 864 | 421 |
+
+Les deux versions échangent leur place d'un tour à l'autre : aucune n'est plus rapide de façon
+mesurable. La seule purge lente, à 864 ms, vient d'un unique passage sur PostgreSQL 17. La purge
+consiste surtout à supprimer des partitions entières, ce qui coûte autant dans les deux versions.
+
+**Ce qui a été adopté.** Rien au-delà des réglages par défaut. Les lectures asynchrones de
+PostgreSQL 18 (`io_method = worker`) et le parcours d'index B-tree avec saut (skip scan) sont
+actifs par défaut et sont compris dans les chiffres ci-dessus. `uuidv7()`, les colonnes générées
+virtuelles et la connexion OAuth ne répondent à aucun coût mesuré. Les identifiants
+d'enregistrement sont envoyés par le Runtime, et la recherche la plus lente est le comptage exact
+sur un statut, ce que ni l'une ni l'autre de ces fonctionnalités ne change. Avant la prochaine
+version majeure (19, à partir de 19.2), lancez le script sur les deux versions, sur la même
+machine, et consignez le résultat ici.
+
 ## Le mesurer vous-même
 
 Sur un serveur de test, depuis un clone de ce dépôt : `scripts/check-install.sh` installe Donka

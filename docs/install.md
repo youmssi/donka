@@ -12,7 +12,7 @@ images:
 | --- | --- | --- |
 | `app` | Donka Studio: the web app and its API | `8080` |
 | `runtime` | Donka Runtime serving the **staging** environment | `8090` |
-| `postgres` | Studio's database (PostgreSQL 16) | none |
+| `postgres` | Studio's database (PostgreSQL 18) | none |
 | `mailpit` | Catches outgoing email until you set a mail server | `127.0.0.1:8025` |
 
 Studio publishes releases to the `releases` volume, which the staging Runtime serves and reloads
@@ -534,6 +534,15 @@ docker run --rm -u "$(id -u):$(id -g)" --group-add "$(stat -c %g /var/run/docker
 5. **If a check fails**, the previous versions, the database, the volumes and the files come
    back from the backup, and are checked the same way.
 
+**A new PostgreSQL major version.** When the new release's `docker-compose.yml` names a newer
+PostgreSQL major (the bundled database is PostgreSQL 18), the upgrade also moves the database:
+Studio stops before the backup, the new PostgreSQL starts on a volume of its own
+(`donka_postgres_<major>`) and receives the backup, then the Runtime and Studio are upgraded as
+above. The previous major's volume is left as it was: a failed check returns to it. Once the
+new version has run for a while, remove it with `docker volume rm donka_postgres_<old major>`.
+Studio refuses to start on a PostgreSQL older than 18, and `donka-admin doctor` names the
+version in use.
+
 Every run writes a report to `upgrades/<time>-<from>-to-<to>.txt` (and `.json`), for your change
 record: versions, image digests, each step and what failed. The exit status says the outcome:
 0 upgraded, 3 refused (nothing changed), 4 rolled back, 5 the restore failed too (the report and
@@ -748,7 +757,7 @@ In the rehearsal of section 3, this topology kept answering decisions with one o
 Runtimes stopped, and again with Studio stopped.
 
 **A PostgreSQL of your own.** The bundled `postgres` service is a default, not a requirement:
-`DATABASE_URL` can name a PostgreSQL 16 you operate — managed, or replicated when the
+`DATABASE_URL` can name a PostgreSQL 18 you operate — managed, or replicated when the
 recovery point of section 3 is not enough (failover then replaces the restore, and the
 recovery point becomes your replication lag). Write its URL to `secrets/database_url`
 (section 5), keep the bundled service out of the way in the override file:
@@ -783,7 +792,7 @@ docker compose run --rm --no-deps app donka-admin doctor
 
 ```
   ok    settings        Studio accepts them
-  ok    database        reachable, every migration applied
+  ok    database        reachable, PostgreSQL 18, every migration applied
   ok    storage         file:///var/lib/donka/releases is writable
   FAIL  mail            cannot talk to the server: Connection refused (os error 111)
                         → check the SMTP URL (secrets/smtp_url, DONKA_SMTP_URL): host, port, …

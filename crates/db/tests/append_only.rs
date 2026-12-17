@@ -1,6 +1,6 @@
 #![allow(clippy::unwrap_used)] // tests fail loudly on purpose
 
-//! Integration tests: need DATABASE_URL pointing at PostgreSQL 16 (see AGENTS.md §5).
+//! Integration tests: need DATABASE_URL pointing at PostgreSQL 18 (see AGENTS.md §5).
 //! `sqlx::test` creates a fresh database per test and applies the migrations.
 
 use donka_db::PgPool;
