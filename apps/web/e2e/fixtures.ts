@@ -32,10 +32,17 @@ async function appearance(context: BrowserContext, theme: UiOptions['theme'], st
   );
 }
 
+// WebKit reports a Next.js route payload fetch (`?_rsc=`) that a full page load cancels as an
+// uncaught "access control checks" error. The page is already leaving, so nothing is lost; any
+// other failed fetch still fails the journey.
+const CANCELLED_ROUTE_PAYLOAD = /^Fetch API cannot load \S+\?_rsc=\S+ due to access control checks\./;
+
 function pageErrors(context: BrowserContext) {
   const errors: string[] = [];
   const listen = (page: Page) => {
-    page.on('pageerror', (error) => errors.push(error.stack ?? error.message));
+    page.on('pageerror', (error) => {
+      if (!CANCELLED_ROUTE_PAYLOAD.test(error.message)) errors.push(error.stack ?? error.message);
+    });
     // Any Content-Security-Policy violation fails the journey (DNK-85).
     page.on('console', (message) => {
       if (message.type() === 'error' && message.text().includes('Content Security Policy')) {
