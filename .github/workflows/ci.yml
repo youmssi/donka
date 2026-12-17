@@ -234,7 +234,8 @@ jobs:
   # registry needs Docker restarted with it as an insecure (HTTP) registry.
   upgrade:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # It builds both images: with an empty build cache that alone takes about 36 minutes.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: A test registry Docker reaches over HTTP
