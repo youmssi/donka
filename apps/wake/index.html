@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Donka demo</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #fafafa;
+        --fg: #18181b;
+        --muted: #52525b;
+        --card: #ffffff;
+        --border: #e4e4e7;
+        --up: #15803d;
+        --wait: #a16207;
+        --accent: #18181b;
+        --accent-fg: #fafafa;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #09090b;
+          --fg: #fafafa;
+          --muted: #a1a1aa;
+          --card: #18181b;
+          --border: #27272a;
+          --up: #4ade80;
+          --wait: #facc15;
+          --accent: #fafafa;
+          --accent-fg: #18181b;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: 16px;
+        background: var(--bg);
+        color: var(--fg);
+        font:
+          16px/1.5 system-ui,
+          -apple-system,
+          "Segoe UI",
+          sans-serif;
+      }
+      main {
+        width: 100%;
+        max-width: 32rem;
+        display: grid;
+        gap: 20px;
+      }
+      header {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 12px;
+      }
+      h1 {
+        margin: 0;
+        font-size: 1.5rem;
+      }
+      p {
+        margin: 0;
+        color: var(--muted);
+      }
+      ul {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        background: var(--card);
+      }
+      li {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 14px 16px;
+      }
+      li + li {
+        border-top: 1px solid var(--border);
+      }
+      .state {
+        font-weight: 600;
+        color: var(--wait);
+      }
+      .state[data-up] {
+        color: var(--up);
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+      }
+      a.button {
+        display: inline-block;
+        padding: 10px 16px;
+        border-radius: 8px;
+        background: var(--accent);
+        color: var(--accent-fg);
+        text-decoration: none;
+        font-weight: 600;
+      }
+      a.button[aria-disabled="true"] {
+        opacity: 0.4;
+        pointer-events: none;
+      }
+      a.link,
+      button.link {
+        color: var(--fg);
+        font: inherit;
+        background: none;
+        border: 0;
+        padding: 0;
+        text-decoration: underline;
+        cursor: pointer;
+        align-self: center;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .state:not([data-up])::after {
+          content: "";
+          display: inline-block;
+          width: 0.6em;
+          height: 0.6em;
+          margin-left: 0.4em;
+          border-radius: 50%;
+          background: currentColor;
+          animation: pulse 1.2s ease-in-out infinite;
+        }
+        @keyframes pulse {
+          50% {
+            opacity: 0.2;
+          }
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1 data-text="title"></h1>
+        <button type="button" class="link" id="language"></button>
+      </header>
+      <p data-text="intro"></p>
+      <ul aria-live="polite">
+        <li>
+          <span data-text="studio"></span
+          ><span class="state" id="studio"></span>
+        </li>
+        <li>
+          <span data-text="runtime"></span
+          ><span class="state" id="runtime"></span>
+        </li>
+        <li>
+          <span data-text="fieldkit"></span
+          ><span class="state" id="fieldkit"></span>
+        </li>
+      </ul>
+      <p id="message" role="status"></p>
+      <div class="actions">
+        <a
+          class="button"
+          id="open-studio"
+          aria-disabled="true"
+          data-text="openStudio"
+        ></a>
+        <a
+          class="link"
+          id="open-fieldkit"
+          aria-disabled="true"
+          data-text="openFieldkit"
+        ></a>
+      </div>
+    </main>
+    <script>
+      const WORDS = {
+        en: {
+          title: "Donka demo",
+          intro:
+            "The demo runs on free instances that sleep when nobody uses them. This page wakes them up; it usually takes under a minute.",
+          studio: "Studio",
+          runtime: "Runtime",
+          fieldkit: "Fieldkit forms",
+          up: "Ready",
+          waking: "Waking up",
+          checking: "Checking",
+          ready: "Everything is ready. Taking you to Studio…",
+          readyStay: "Everything is ready.",
+          slow: "Still waking up. This can take a few minutes after a long quiet period; the page keeps trying.",
+          gaveUp: "The demo did not wake up. Try again in a few minutes.",
+          broken: "The wake page is not set up yet.",
+          openStudio: "Open Studio",
+          openFieldkit: "Open the forms",
+          language: "Français",
+        },
+        fr: {
+          title: "Démo Donka",
+          intro:
+            "La démo tourne sur des instances gratuites qui se mettent en veille quand personne ne les utilise. Cette page les réveille ; cela prend en général moins d’une minute.",
+          studio: "Studio",
+          runtime: "Runtime",
+          fieldkit: "Formulaires Fieldkit",
+          up: "Prêt",
+          waking: "Réveil en cours",
+          checking: "Vérification",
+          ready: "Tout est prêt. Direction Studio…",
+          readyStay: "Tout est prêt.",
+          slow: "Le réveil continue. Après une longue période sans visite, cela peut prendre quelques minutes ; la page réessaie.",
+          gaveUp:
+            "La démo ne s’est pas réveillée. Réessayez dans quelques minutes.",
+          broken: "La page de réveil n’est pas encore configurée.",
+          openStudio: "Ouvrir Studio",
+          openFieldkit: "Ouvrir les formulaires",
+          language: "English",
+        },
+      };
+      const KEYS = ["studio", "runtime", "fieldkit"];
+      const query = new URLSearchParams(location.search);
+      // `?to=fieldkit` sends the visitor to the forms, `?to=none` stays here; Studio by default.
+      const destination = query.get("to") ?? "studio";
+      let locale = (query.get("lang") ?? navigator.language ?? "en")
+        .toLowerCase()
+        .startsWith("fr")
+        ? "fr"
+        : "en";
+      let states = Object.fromEntries(KEYS.map((key) => [key, "checking"]));
+      let message = "";
+
+      function render() {
+        const words = WORDS[locale];
+        document.documentElement.lang = locale;
+        document.title = words.title;
+        for (const node of document.querySelectorAll("[data-text]"))
+          node.textContent = words[node.dataset.text];
+        for (const key of KEYS) {
+          const node = document.getElementById(key);
+          node.textContent = words[states[key]];
+          node.toggleAttribute("data-up", states[key] === "up");
+        }
+        const language = document.getElementById("language");
+        language.textContent = words.language;
+        language.lang = locale === "en" ? "fr" : "en";
+        document.getElementById("message").textContent = message
+          ? words[message]
+          : "";
+      }
+
+      document.getElementById("language").addEventListener("click", () => {
+        locale = locale === "en" ? "fr" : "en";
+        render();
+      });
+
+      function open(id, url) {
+        const link = document.getElementById(id);
+        link.href = url;
+        link.removeAttribute("aria-disabled");
+      }
+
+      const started = Date.now();
+      async function poll() {
+        let body;
+        try {
+          const response = await fetch("/api/status", { cache: "no-store" });
+          body = await response.json();
+          if (!response.ok) {
+            message = "broken";
+            render();
+            return;
+          }
+        } catch {
+          body = null;
+        }
+        if (body) {
+          states = body.services;
+          open("open-studio", body.links.studio);
+          open("open-fieldkit", body.links.fieldkit);
+        }
+        const elapsed = Date.now() - started;
+        if (body?.ready) {
+          message = destination === "none" ? "readyStay" : "ready";
+          render();
+          const to = body.links[destination];
+          if (to) setTimeout(() => location.assign(to), 1500);
+          return;
+        }
+        if (elapsed > 5 * 60_000) {
+          message = "gaveUp";
+          render();
+          return;
+        }
+        message = elapsed > 75_000 ? "slow" : "";
+        render();
+        setTimeout(poll, 4000);
+      }
+
+      render();
+      void poll();
+    </script>
+  </body>
+</html>

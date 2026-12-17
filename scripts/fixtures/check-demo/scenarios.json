@@ -1,0 +1,12 @@
+[
+  {
+    "decision": "loan",
+    "name": "no loan",
+    "input": { "applicant": { "age": 30 } }
+  },
+  {
+    "decision": "loan",
+    "name": "full",
+    "input": { "applicant": { "age": 41 }, "loan": { "amount": 5 } }
+  }
+]

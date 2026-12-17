@@ -4,7 +4,16 @@ import userEvent from '@testing-library/user-event';
 import { router, search } from '@/test/navigation-mock';
 import { renderWithProviders } from '@/test/render';
 
-import { completeSignIn, confirmSignInEnrolment, getSession, signIn, startSignInEnrolment } from './identity.service';
+import { getInstallation } from '@/modules/installation/installation.service';
+
+import {
+  completeSignIn,
+  confirmSignInEnrolment,
+  getSession,
+  signIn,
+  signInVisitor,
+  startSignInEnrolment,
+} from './identity.service';
 import { SignInForm } from './sign-in-form';
 
 vi.mock('./identity.service', () => ({
@@ -13,7 +22,11 @@ vi.mock('./identity.service', () => ({
   completeSignIn: vi.fn(),
   startSignInEnrolment: vi.fn(),
   confirmSignInEnrolment: vi.fn(),
+  signInVisitor: vi.fn(),
 }));
+vi.mock('@/modules/installation/installation.service', () => ({ getInstallation: vi.fn() }));
+const getInstallationMock = vi.mocked(getInstallation);
+const signInVisitorMock = vi.mocked(signInVisitor);
 const getSessionMock = vi.mocked(getSession);
 const signInMock = vi.mocked(signIn);
 const completeMock = vi.mocked(completeSignIn);
@@ -25,6 +38,10 @@ beforeEach(() => {
   vi.clearAllMocks();
   search.params = new URLSearchParams({ next: '/projects?id=7' });
   getSessionMock.mockResolvedValue({ ok: true, data: null });
+  getInstallationMock.mockResolvedValue({
+    ok: true,
+    data: { firstRun: false, organisation: 'Bank', demoVisitors: false, freePlan: false },
+  });
 });
 
 async function submit(email: string, password: string) {
@@ -150,4 +167,26 @@ it('enrols when policy requires it, then shows the recovery codes before Studio 
   await user.click(screen.getByLabelText('I have saved my recovery codes'));
   await user.click(proceed);
   await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/projects?id=7'));
+});
+
+it('offers neither the demo nor the free-plan notice on an installation of its own', async () => {
+  renderWithProviders(<SignInForm />);
+  await screen.findByLabelText('Email');
+  await waitFor(() => expect(getInstallationMock).toHaveBeenCalled());
+  expect(screen.queryByRole('button', { name: 'Try the demo' })).not.toBeInTheDocument();
+  expect(screen.queryByText(/free plan/)).not.toBeInTheDocument();
+});
+
+it('lets a visitor try the demo without signing up, and says it may need to wake up', async () => {
+  getInstallationMock.mockResolvedValue({
+    ok: true,
+    data: { firstRun: false, organisation: 'Donka demo', demoVisitors: true, freePlan: true },
+  });
+  const visitor = { id: 'u-2', email: 'visitor@demo.invalid', isAdmin: false, locale: 'en' as const };
+  signInVisitorMock.mockResolvedValue({ ok: true, data: visitor });
+  renderWithProviders(<SignInForm />);
+  expect(await screen.findByText(/free plan that sleeps/)).toBeInTheDocument();
+  await userEvent.setup().click(await screen.findByRole('button', { name: 'Try the demo' }));
+  await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/projects?id=7'));
+  expect(signInMock).not.toHaveBeenCalled();
 });

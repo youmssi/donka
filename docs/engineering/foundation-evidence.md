@@ -30,7 +30,7 @@ from code inspection so an unexecuted path is not presented as a live test.
 |---|---|
 | Required database and configurable startup migration | `config.rs::{database_url_is_required,database_settings_are_validated}`, `main.rs` eager connect and conditional `donka_db::migrate`; `crates/db/tests/append_only.rs::migrations_apply_twice_without_error`. The migrate=false startup branch is inspected; configuration false is tested. |
 | Readiness reflects database availability | API tests `ready_is_503_when_the_database_is_unreachable` and `ready_is_200_when_the_database_answers`; db tests cover both outcomes too. |
-| Real PostgreSQL 16 integration tests in CI | `.github/workflows/ci.yml` supplies `postgres:16-alpine` and runs `cargo test --workspace --locked`; sqlx makes a database per test. |
+| Real PostgreSQL 18 integration tests in CI | `.github/workflows/ci.yml` supplies `postgres:18-alpine` and runs `cargo test --workspace --locked`; sqlx makes a database per test. |
 | Reusable append-only guard | `migrations/20260928000001_append_only_guard.sql`; db tests permit inserts and reject updates, deletes and truncate on a fixture table. |
 | Shared persistence crate and modules created with their data | `crates/db/src/lib.rs` owns pool/migrations/readiness; business crates have their own persistence; `Cargo.toml` lists the used modules. |
 
@@ -46,7 +46,7 @@ from code inspection so an unexecuted path is not presented as a live test.
 
 | Criterion | Evidence |
 |---|---|
-| Published dependency images, no latest tag | `docker-compose.yml`: PostgreSQL `16-alpine`, MinIO `RELEASE.2026-08-04T00-00-00Z`, mc `RELEASE.2026-09-16T00-00-00Z`, Mailpit `v1.31.3`. All four exist in the local Docker image store with registry digests. Studio/Runtime images are built locally with `DONKA_VERSION`; they are not claimed as published dependencies. CI install builds and starts the full stack. |
+| Published dependency images, no latest tag | `docker-compose.yml`: PostgreSQL `18-alpine`, MinIO `RELEASE.2026-08-04T00-00-00Z`, mc `RELEASE.2026-09-16T00-00-00Z`, Mailpit `v1.31.3`. All four exist in the local Docker image store with registry digests. Studio/Runtime images are built locally with `DONKA_VERSION`; they are not claimed as published dependencies. CI install builds and starts the full stack. |
 | CI compares Runtime develop with Studio | `.github/workflows/ci.yml` checks out `youmssi/donka-runtime` at `develop`; `scripts/check-engine-version.sh` compares exact engine versions. Both currently pin 2.1.6. |
 | Missing Runtime fails, mismatch fails | Run the existing script with the real Runtime, a missing directory and a temporary manifest pinning 9.9.9. Matching pins succeed; the latter probes exit nonzero with the expected error. |
 

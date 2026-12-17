@@ -34,7 +34,7 @@ file and add what is specific to that tool.
   release artifacts to object storage; **Donka Runtime** (`youmssi/donka-runtime`) serves them;
   **Donka CLI** (`youmssi/donka-cli`) pulls them into CI/CD.
 - **API base path:** `/api/v1`, read from `DONKA_API_BASE_PATH`.
-- **Stack:** Rust stable (edition 2021), Axum 0.8, sqlx + PostgreSQL 16, zen-engine **2.1.6**
+- **Stack:** Rust stable (edition 2021), Axum 0.8, sqlx + PostgreSQL 18, zen-engine **2.1.6**
   (exact pin, see ADR-003), Next.js static export + React + TypeScript + Tailwind + shadcn/ui on
   Radix, TanStack Form + Zod, `@gorules/jdm-editor`, pnpm. Keep dependencies on the latest stable,
   mutually compatible versions.
@@ -115,7 +115,7 @@ cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 node --test ../donka-runtime/scripts/check-rust-coverage.test.mjs
 mkdir -p coverage
-cargo llvm-cov --workspace --locked --json --output-path coverage/rust.json  # needs PostgreSQL 16
+cargo llvm-cov --workspace --locked --json --output-path coverage/rust.json  # needs PostgreSQL 18
 node ../donka-runtime/scripts/check-rust-coverage.mjs coverage/rust.json scripts/rust-coverage.json
 cargo audit
 scripts/check-engine-version.sh        # same zen-engine as Studio; needs ../donka-runtime (or pass its path)
@@ -164,6 +164,7 @@ for the measured scope, companion Rust test modules and image scan before public
 ```
 apps/app/            Studio backend service (Axum). Routes, config, error model, wiring.
 apps/web/            Studio web app (Next.js static export, served by apps/app)
+apps/wake/           The public demo's wake page (static page and one function on Vercel); not in the product
 crates/engine/       DecisionRuntime trait + ZenRuntime (the only zen_engine user)
 crates/audit/        append-only audit log: `record` in the change's transaction; list, export
 crates/decision/     decisions of a project (JDM graphs), drafts with conflict detection, versions, test scenarios, simulate bundle

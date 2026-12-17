@@ -11,6 +11,7 @@ import {
   getSession,
   regenerateRecoveryCodes,
   signIn,
+  signInVisitor,
   signOut,
   startSignInEnrolment,
 } from './identity.service';
@@ -32,6 +33,17 @@ export function useSignIn() {
     mutationFn: (values: SignInValues) => signIn(values),
     onSuccess: (result) => {
       if (result.ok && result.data.step === 'signedIn') signedIn(queryClient, result.data.user);
+    },
+  });
+}
+
+/** The public demo's shared account (DNK-105): no password, no second step. */
+export function useSignInVisitor() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => signInVisitor(),
+    onSuccess: (result) => {
+      if (result.ok) signedIn(queryClient, result.data);
     },
   });
 }
