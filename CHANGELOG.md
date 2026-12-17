@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.3.0](https://github.com/youmssi/donka/compare/v0.2.2...v0.3.0) (2026-12-17)
+
+
+### Features
+
+* **app:** let visitors try the public demo and say a free plan may sleep ([#180](https://github.com/youmssi/donka/issues/180)) ([1656399](https://github.com/youmssi/donka/commit/16563993f11a0d06699f31aacfff7e4a8f815fe6))
+* **app:** serve the demo's fake bureau from Studio on the public demo ([#182](https://github.com/youmssi/donka/issues/182)) ([9b7bb5e](https://github.com/youmssi/donka/commit/9b7bb5e79c5d755d18a44377d289a4d112d1d425))
+* **infra:** add the public demo's wake page ([#183](https://github.com/youmssi/donka/issues/183)) ([6baf30d](https://github.com/youmssi/donka/commit/6baf30d75a6d3e13e12b750b2d5d567593e36607))
+* **infra:** reset the public demo nightly and check its journey ([#184](https://github.com/youmssi/donka/issues/184)) ([6a78739](https://github.com/youmssi/donka/commit/6a78739ab926dc7b2115c132572f14590e1189e0))
+
+
+### Bug Fixes
+
+* **deps:** update ecdsa to 0.17.1 for RUSTSEC-2026-0675 ([#181](https://github.com/youmssi/donka/issues/181)) ([a8d3a03](https://github.com/youmssi/donka/commit/a8d3a0319cfd040ca503bd04b09a4e8c505ea502))
+* **web:** move vite to 8.3.7 for GHSA-p4f5-76q4-ffq7 ([#187](https://github.com/youmssi/donka/issues/187)) ([474b69e](https://github.com/youmssi/donka/commit/474b69ec63d5e20f58060bc6e4e07373e8fe6013))
+
+
+### Performance
+
+* **db:** measure the decision log on PostgreSQL 17 and 18 ([#178](https://github.com/youmssi/donka/issues/178)) ([51ca5ad](https://github.com/youmssi/donka/commit/51ca5adeffa999adea2077912cfe344f27b5203d))
+
 ## [0.2.2](https://github.com/youmssi/donka/compare/v0.2.1...v0.2.2) (2026-12-13)
 
 
