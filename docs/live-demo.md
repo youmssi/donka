@@ -11,13 +11,13 @@ Every stage uses these released versions. Deploy them together, never `latest`:
 | --- | --- | --- |
 | Studio | `ghcr.io/youmssi/donka-studio:0.3.0` | `cosign.pub` of `youmssi/donka` |
 | Runtime | `ghcr.io/youmssi/donka-runtime:1.29.3` | `cosign.pub` of `youmssi/donka-runtime` |
-| Fieldkit | `ghcr.io/youmssi/fieldkit:0.2.0` | `cosign.pub` of `youmssi/fieldkit` |
+| Fieldkit | `ghcr.io/youmssi/fieldkit:0.2.1` | `cosign.pub` of `youmssi/fieldkit` |
 
 All three images are public, so Koyeb pulls them without a registry secret. Check a signature
 before the first deployment of a new version:
 
 ```bash
-cosign verify --key cosign.pub --insecure-ignore-tlog ghcr.io/youmssi/fieldkit:0.2.0
+cosign verify --key cosign.pub --insecure-ignore-tlog ghcr.io/youmssi/fieldkit:0.2.1
 ```
 
 Secrets are entered by their holder in each platform's own secret store. They never go in a
@@ -243,10 +243,18 @@ If Studio is asleep, the Runtime keeps the record and sends it when Studio answe
 
 ## Stage 6: Fieldkit on Koyeb, account C
 
+**On its own first.** Fieldkit can run before Studio and the Runtime exist: the image carries a
+demonstration form, a salary loan pre-qualification with fictional answers. Create the service
+below with only two variables, `FIELDKIT_FORMS` set to
+`[{"key":"demo","file":"/app/examples/demo.json"}]` and `FIELDKIT_FREE_PLAN` set to `true`. Check
+that `GET /api/health` answers, that the page lists the form, and that sending it shows a
+reference. Answers are dropped: nothing is stored or sent. Once stages 4 and 5 are done, replace
+`FIELDKIT_FORMS` with the Donka form and add the variables below; the image stays the same.
+
 **In Studio first,** under **Runtimes**, click **New token** for **staging**, named
 `Fieldkit demo`. This is a second decision-log token. Fieldkit sends the requests to Studio with it.
 
-**Service.** Web service, Docker image `ghcr.io/youmssi/fieldkit:0.2.0`, Free, Frankfurt, port
+**Service.** Web service, Docker image `ghcr.io/youmssi/fieldkit:0.2.1`, Free, Frankfurt, port
 8070 HTTP public, health check `GET /api/health`. Generate its sign-in secret with
 `openssl rand -base64 32`.
 
