@@ -79,15 +79,26 @@ Central 1 (Frankfurt)**. A database far from its service adds its round trip to 
 
 ## Stage 1: the documentation on Vercel
 
-1. In Vercel, **Add New → Project**, import `youmssi/donka-docs`. Vercel detects Next.js; keep
-   its build command (`pnpm build`, which assembles the guides from the product repositories,
-   builds the site and exports the PDFs).
-2. The repository's default branch is `develop`, so set **Settings → Git → Production Branch**
-   to `develop`.
-3. Deploy. Check that the home page and one guide open, in English and in French.
-4. Optional: add the domain under **Settings → Domains** once the owner has one.
+The documentation site holds every release's guides, its API references and its PDFs. Building it
+needs the product repositories, Rust and Chromium, which Vercel's own builder does not have. So
+the `donka-docs` repository builds it in GitHub Actions (its **Deploy** workflow) and Vercel only
+serves the result.
 
-Every push to `develop` then redeploys the documentation, and pull requests get preview addresses.
+1. In Vercel, **Add New → Project**, import `youmssi/donka-docs`. Leave the build settings as
+   they are: the repository turns Vercel's Git builds off, so the first build is skipped.
+2. Note two IDs, neither of them secret: the team's ID (`team_…`, team **Settings → General**)
+   and the project's ID (`prj_…`, project **Settings → General**).
+3. In Vercel, **Account Settings → Tokens → Create**, scoped to that team only, named
+   `donka-docs deploy`. It is shown once.
+4. In `youmssi/donka-docs` on GitHub, **Settings → Secrets and variables → Actions**:
+   - variables `VERCEL_ORG_ID` (the team's ID) and `VERCEL_PROJECT_ID` (the project's ID);
+   - secret `VERCEL_TOKEN`: the token, entered by the Vercel account's holder.
+5. Run the **Deploy** workflow by hand from the repository's **Actions** tab (about a quarter
+   of an hour). Check that the home page and one guide open, in English and in French, and that
+   the version menu lists every release.
+6. Optional: add the domain under the project's **Settings → Domains** once the owner has one.
+
+Every push to `develop` then rebuilds and redeploys the documentation.
 
 ## Stage 2: the databases on Neon
 
@@ -106,7 +117,8 @@ The two connection strings are secrets: the owner pastes them into Koyeb in stag
 
 ## Stage 3: release storage on Cloudflare R2
 
-1. **R2 → Create bucket**: `donka-demo-releases`, automatic location, Standard storage class.
+1. **R2 → Create bucket**: `donka-demo-releases`, location hint **Western Europe**, Standard
+   storage class. Near the Runtime in Frankfurt, its listings answer faster.
 2. **R2 → Manage API tokens**, two tokens scoped to that bucket only:
    - `studio-demo`: **Object Read & Write**;
    - `runtime-demo`: **Object Read only**.
