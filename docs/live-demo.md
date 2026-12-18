@@ -2,8 +2,23 @@
 
 The public demo runs Studio, the Runtime and Fieldkit together on free plans (DNK-105). This
 runbook sets it up in stages. Each stage can be deployed and checked before the next one starts.
-Stages 1 to 6 use what is released today. Stage 7 needs the demo features that DNK-105 adds to
-the products. Stages 8 and 9 cover daily operation.
+Stages 1 to 6 connect the three products. Stage 7 opens the demo to visitors. Stages 8 and 9
+cover daily operation.
+
+Every stage uses these released versions. Deploy them together, never `latest`:
+
+| Product | Image | Signed with |
+| --- | --- | --- |
+| Studio | `ghcr.io/youmssi/donka-studio:0.3.0` | `cosign.pub` of `youmssi/donka` |
+| Runtime | `ghcr.io/youmssi/donka-runtime:1.29.3` | `cosign.pub` of `youmssi/donka-runtime` |
+| Fieldkit | `ghcr.io/youmssi/fieldkit:0.2.0` | `cosign.pub` of `youmssi/fieldkit` |
+
+All three images are public, so Koyeb pulls them without a registry secret. Check a signature
+before the first deployment of a new version:
+
+```bash
+cosign verify --key cosign.pub --insecure-ignore-tlog ghcr.io/youmssi/fieldkit:0.2.0
+```
 
 Secrets are entered by their holder in each platform's own secret store. They never go in a
 repository, an issue, a chat or this document. Where a step says "store it as a secret", that
@@ -62,7 +77,7 @@ the owner reading along.
 Choose one region for everything and keep it: Koyeb **Frankfurt** with Neon **AWS Europe
 Central 1 (Frankfurt)**. A database far from its service adds its round trip to every query.
 
-## Stage 1: the documentation on Vercel (deployable now)
+## Stage 1: the documentation on Vercel
 
 1. In Vercel, **Add New → Project**, import `youmssi/donka-docs`. Vercel detects Next.js; keep
    its build command (`pnpm build`, which assembles the guides from the product repositories,
@@ -74,7 +89,7 @@ Central 1 (Frankfurt)**. A database far from its service adds its round trip to 
 
 Every push to `develop` then redeploys the documentation, and pull requests get preview addresses.
 
-## Stage 2: the databases on Neon (deployable now)
+## Stage 2: the databases on Neon
 
 1. Create a project `donka-demo`, PostgreSQL **18**, region Frankfurt. Studio refuses to start
    on an older major version.
@@ -89,7 +104,7 @@ Every push to `develop` then redeploys the documentation, and pull requests get 
 
 The two connection strings are secrets: the owner pastes them into Koyeb in stages 4 and 6.
 
-## Stage 3: release storage on Cloudflare R2 (deployable now)
+## Stage 3: release storage on Cloudflare R2
 
 1. **R2 → Create bucket**: `donka-demo-releases`, automatic location, Standard storage class.
 2. **R2 → Manage API tokens**, two tokens scoped to that bucket only:
@@ -102,7 +117,7 @@ The two connection strings are secrets: the owner pastes them into Koyeb in stag
 The Runtime lists the bucket every 5 seconds while it is awake. That is at most about 520,000
 Class A operations a month, under the free million, and far fewer while it sleeps.
 
-## Stage 4: Studio on Koyeb, account A (deployable now)
+## Stage 4: Studio on Koyeb, account A
 
 **Before:** generate the keys on the owner's computer, never in a shared place:
 
@@ -118,21 +133,17 @@ empty folder on the owner's computer, take two values from it, then delete the f
 ```bash
 mkdir /tmp/donka-keys && cd /tmp/donka-keys
 docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/install" -w /install \
-  ghcr.io/youmssi/donka-studio:0.2.2 donka-admin init --yes
+  ghcr.io/youmssi/donka-studio:0.3.0 donka-admin init --yes
 cat secrets/artifact_signing_key          # Studio's DONKA_ARTIFACT_SIGNING_KEY (secret)
 grep ARTIFACT__PUBLIC_KEY runtime.env     # the Runtime's ARTIFACT__PUBLIC_KEY (public)
 cd / && rm -rf /tmp/donka-keys
 ```
 
-**Registry access.** Studio's image is private. In Koyeb, **Secrets → Create secret → Registry
-secret → GitHub Container Registry**: the holder's GitHub user and a token with only the
-`read:packages` scope.
-
 **Service.** **Create service → Web service → Docker**:
 
 | Field | Value |
 | --- | --- |
-| Image | `ghcr.io/youmssi/donka-studio:0.2.2` (a version, never `latest`), with the registry secret |
+| Image | `ghcr.io/youmssi/donka-studio:0.3.0` (a version, never `latest`) |
 | Instance | Free, Frankfurt |
 | Port | 8080, HTTP, public |
 | Health check | HTTP `GET /api/v1/health` on 8080 |
@@ -148,7 +159,7 @@ secret → GitHub Container Registry**: the holder's GitHub user and a token wit
 | `DONKA_BOOTSTRAP_ADMIN_EMAIL` | The owner's address: the first administrator |
 | `DONKA_DEFAULT_LOCALE` | `en` or `fr` |
 | `DONKA_DEMO` | `true`: at the first start, the retail-credit pack is imported, released and deployed to staging |
-| `DONKA_DEMO_BUREAU_KEY` | *secret*: a key made with `openssl rand -base64 32`. Studio serves the fake credit bureau at `/demo-bureau`, and the demo project's connector calls it there. Needs a Studio version with DNK-105 |
+| `DONKA_DEMO_BUREAU_KEY` | *secret*: a key made with `openssl rand -base64 32`. Studio serves the fake credit bureau at `/demo-bureau`, and the demo project's connector calls it there |
 | `DONKA_STORAGE_URL` | `s3://donka-demo-releases` |
 | `DONKA_STORAGE_ENDPOINT` | The R2 endpoint from stage 3 |
 | `DONKA_STORAGE_REGION` | `auto` |
@@ -178,10 +189,10 @@ The demo uses staging only.
 Docker install runs it as its own service. On Koyeb, Studio serves it when `DONKA_DEMO_BUREAU_KEY`
 is set, and the demo project's connector then calls `https://<studio address>/demo-bureau/report`.
 The key must be set before Studio's first start: the address is written into the demo project
-then. On a Studio version without it, the decisions that call the bureau fall back to "not
-checked", and the pack's other decisions work.
+then. Without the key, the decisions that call the bureau fall back to "not checked", and the
+pack's other decisions work.
 
-## Stage 5: the Runtime on Koyeb, account B (deployable now)
+## Stage 5: the Runtime on Koyeb, account B
 
 **In Studio first,** as the administrator:
 1. Under **Runtimes**, click **New token** for **staging**, named `Demo Runtime (Koyeb)`. It is
@@ -190,8 +201,7 @@ checked", and the pack's other decisions work.
    named `Fieldkit demo`. Callers send this token to the Runtime. It is shown once, stage 6 uses
    it, and it reaches the Runtime with the next artifact Studio publishes.
 
-**Service.** Web service, Docker image `ghcr.io/youmssi/donka-runtime:1.29.2` (public, no
-registry secret), Free, Frankfurt, port 8080 HTTP public, health check `GET /api/health`.
+**Service.** Web service, Docker image `ghcr.io/youmssi/donka-runtime:1.29.3`, Free, Frankfurt, port 8080 HTTP public, health check `GET /api/health`.
 
 | Variable | Value |
 | --- | --- |
@@ -219,12 +229,12 @@ registry secret), Free, Frankfurt, port 8080 HTTP public, health check `GET /api
 
 If Studio is asleep, the Runtime keeps the record and sends it when Studio answers again.
 
-## Stage 6: Fieldkit on Koyeb, account C (deployable now)
+## Stage 6: Fieldkit on Koyeb, account C
 
 **In Studio first,** under **Runtimes**, click **New token** for **staging**, named
 `Fieldkit demo`. This is a second decision-log token. Fieldkit sends the requests to Studio with it.
 
-**Service.** Web service, Docker image `ghcr.io/youmssi/fieldkit:0.1.0`, Free, Frankfurt, port
+**Service.** Web service, Docker image `ghcr.io/youmssi/fieldkit:0.2.0`, Free, Frankfurt, port
 8070 HTTP public, health check `GET /api/health`. Generate its sign-in secret with
 `openssl rand -base64 32`.
 
@@ -250,10 +260,9 @@ If Studio is asleep, the Runtime keeps the record and sends it when Studio answe
 
 At this point the three products run connected, with the owner's account only.
 
-## Stage 7: open it to visitors (after the DNK-105 releases)
+## Stage 7: open it to visitors
 
-These steps use features that DNK-105 adds to the products. Each one names the setting it needs.
-The table of versions is filled in when they are released.
+Each step names the setting it needs.
 
 | Step | Needs |
 | --- | --- |
