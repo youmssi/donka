@@ -1219,6 +1219,7 @@ dependencies = [
  "donka-installation",
  "donka-licence",
  "donka-mail",
+ "donka-model",
  "donka-pack",
  "donka-project",
  "donka-release",
@@ -1361,7 +1362,7 @@ name = "donka-explain"
 version = "0.3.0"
 dependencies = [
  "axum",
- "reqwest 0.12.28",
+ "donka-model",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -1441,6 +1442,20 @@ dependencies = [
  "lettre",
  "thiserror 2.0.21",
  "tokio",
+]
+
+[[package]]
+name = "donka-model"
+version = "0.3.0"
+dependencies = [
+ "axum",
+ "jsonschema",
+ "reqwest 0.12.28",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]

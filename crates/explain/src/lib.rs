@@ -5,71 +5,22 @@
 //! the installation configures an endpoint. The model gets no tools and its
 //! answer is only shown: an explanation cannot change any decision.
 //!
-//! Two request formats are spoken, as endpoints differ:
-//! - [`Protocol::Anthropic`]: Anthropic's Messages API (`POST …/v1/messages`).
-//! - [`Protocol::OpenAi`]: OpenAI-compatible chat completions
-//!   (`POST …/v1/chat/completions`), which most self-hosted models serve.
+//! The endpoint is reached through [`donka_model`], the client authoring shares (DNK-109),
+//! which speaks Anthropic's Messages API and OpenAI-compatible chat completions.
 
-use reqwest::Url;
+#[cfg(test)]
+use donka_model::{ANTHROPIC_VERSION, FALLBACK_BETA};
 use serde_json::{json, Value};
-use std::str::FromStr;
+#[cfg(test)]
 use std::time::Duration;
+
+use donka_model::{Client, ModelError};
+pub use donka_model::{Protocol, Settings};
 
 /// Above this, the trace is left out so the request stays reasonable.
 const MAX_CONTEXT_BYTES: usize = 256 * 1024;
-/// Room for the model's reasoning and the explanation.
-const MAX_TOKENS: u32 = 16_000;
 /// Enough for the check's one-word answer.
 const CHECK_MAX_TOKENS: u32 = 16;
-const ANTHROPIC_VERSION: &str = "2023-06-01";
-const FALLBACK_BETA: &str = "server-side-fallback-2026-07-01";
-
-/// The request format the endpoint speaks.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Protocol {
-    Anthropic,
-    OpenAi,
-}
-
-impl FromStr for Protocol {
-    type Err = String;
-
-    fn from_str(value: &str) -> Result<Self, Self::Err> {
-        match value {
-            "anthropic" => Ok(Self::Anthropic),
-            "openai" => Ok(Self::OpenAi),
-            _ => Err("must be anthropic or openai".into()),
-        }
-    }
-}
-
-/// Where and how to ask for explanations.
-#[derive(Clone, PartialEq)]
-pub struct Settings {
-    /// The endpoint requests are posted to, e.g. `https://api.anthropic.com/v1/messages`.
-    pub url: String,
-    /// Sent as `x-api-key` (Anthropic) or `Authorization: Bearer` (OpenAI). A secret.
-    pub api_key: String,
-    pub protocol: Protocol,
-    pub model: String,
-    pub timeout: Duration,
-    /// Messages API only: let the endpoint answer a declined request with
-    /// another model (`fallbacks: "default"`). Only Anthropic's own API accepts it.
-    pub fallbacks: bool,
-}
-
-impl std::fmt::Debug for Settings {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Settings")
-            .field("url", &self.url)
-            .field("api_key", &"…")
-            .field("protocol", &self.protocol)
-            .field("model", &self.model)
-            .field("timeout", &self.timeout)
-            .field("fallbacks", &self.fallbacks)
-            .finish()
-    }
-}
 
 /// The language the reader reads Studio in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -119,23 +70,34 @@ pub enum ExplainError {
     Unreadable,
 }
 
+impl From<ModelError> for ExplainError {
+    fn from(err: ModelError) -> Self {
+        match err {
+            ModelError::Unreachable => Self::Unreachable,
+            ModelError::Status(code) => Self::Status(code),
+            ModelError::Declined => Self::Declined,
+            ModelError::Unreadable
+            | ModelError::Unstructured { .. }
+            | ModelError::InvalidSchema(_) => Self::Unreadable,
+        }
+    }
+}
+
 #[derive(Clone)]
 pub struct Explainer {
-    http: reqwest::Client,
-    settings: Settings,
+    client: Client,
 }
 
 impl Explainer {
     pub fn new(settings: Settings) -> Result<Self, String> {
-        let url = Url::parse(&settings.url).map_err(|err| err.to_string())?;
-        if !matches!(url.scheme(), "http" | "https") {
-            return Err("must start with http:// or https://".into());
-        }
-        let http = reqwest::Client::builder()
-            .timeout(settings.timeout)
-            .build()
-            .map_err(|err| err.to_string())?;
-        Ok(Self { http, settings })
+        Ok(Self {
+            client: Client::new(settings)?,
+        })
+    }
+
+    /// The client, shared with authoring (DNK-109).
+    pub fn client(&self) -> &Client {
+        &self.client
     }
 
     /// Asks the endpoint to explain `question`. Nothing is retried: the reader
@@ -151,119 +113,13 @@ impl Explainer {
             .await
     }
 
-    /// `limit` caps the answer's tokens; without it, the Messages API gets room for an
-    /// explanation and an OpenAI-compatible endpoint its own default.
     async fn ask(&self, prompt: &str, limit: Option<u32>) -> Result<Explanation, ExplainError> {
-        let request = match self.settings.protocol {
-            Protocol::Anthropic => self.anthropic_request(prompt, limit.unwrap_or(MAX_TOKENS)),
-            Protocol::OpenAi => self.openai_request(prompt, limit),
-        };
-        let response = request.send().await.map_err(|err| {
-            tracing::warn!(error = %err, "explanation endpoint unreachable");
-            ExplainError::Unreachable
-        })?;
-        let status = response.status();
-        if !status.is_success() {
-            let body = response.text().await.unwrap_or_default();
-            let excerpt: String = body.chars().take(300).collect();
-            tracing::warn!(status = status.as_u16(), body = %excerpt, "explanation endpoint refused");
-            return Err(ExplainError::Status(status.as_u16()));
-        }
-        let body: Value = response.json().await.map_err(|err| {
-            tracing::warn!(error = %err, "explanation endpoint answered something other than JSON");
-            ExplainError::Unreadable
-        })?;
-        let explanation = match self.settings.protocol {
-            Protocol::Anthropic => read_anthropic(&body),
-            Protocol::OpenAi => read_openai(&body),
-        }?;
+        let answer = self.client.ask(system_prompt(), prompt, limit).await?;
         Ok(Explanation {
-            model: explanation
-                .model
-                .unwrap_or_else(|| self.settings.model.clone()),
-            text: explanation.text,
+            text: answer.text,
+            model: answer.model,
         })
     }
-
-    fn anthropic_request(&self, prompt: &str, max_tokens: u32) -> reqwest::RequestBuilder {
-        let mut body = json!({
-            "model": self.settings.model,
-            "max_tokens": max_tokens,
-            "system": system_prompt(),
-            "messages": [{ "role": "user", "content": prompt }],
-        });
-        let mut request = self
-            .http
-            .post(&self.settings.url)
-            .header("x-api-key", &self.settings.api_key)
-            .header("anthropic-version", ANTHROPIC_VERSION);
-        if self.settings.fallbacks {
-            body["fallbacks"] = json!("default");
-            request = request.header("anthropic-beta", FALLBACK_BETA);
-        }
-        request.json(&body)
-    }
-
-    fn openai_request(&self, prompt: &str, limit: Option<u32>) -> reqwest::RequestBuilder {
-        let mut body = json!({
-            "model": self.settings.model,
-            "messages": [
-                { "role": "system", "content": system_prompt() },
-                { "role": "user", "content": prompt },
-            ],
-        });
-        if let Some(limit) = limit {
-            body["max_tokens"] = json!(limit);
-        }
-        self.http
-            .post(&self.settings.url)
-            .bearer_auth(&self.settings.api_key)
-            .json(&body)
-    }
-}
-
-struct Answer {
-    text: String,
-    model: Option<String>,
-}
-
-fn read_anthropic(body: &Value) -> Result<Answer, ExplainError> {
-    if body["stop_reason"] == "refusal" {
-        return Err(ExplainError::Declined);
-    }
-    let text = body["content"]
-        .as_array()
-        .ok_or(ExplainError::Unreadable)?
-        .iter()
-        .filter(|block| block["type"] == "text")
-        .filter_map(|block| block["text"].as_str())
-        .collect::<Vec<_>>()
-        .join("\n\n");
-    answer(text, body["model"].as_str())
-}
-
-fn read_openai(body: &Value) -> Result<Answer, ExplainError> {
-    let choice = &body["choices"][0];
-    if choice["finish_reason"] == "content_filter"
-        || choice["message"]["refusal"].as_str().is_some()
-    {
-        return Err(ExplainError::Declined);
-    }
-    let text = choice["message"]["content"]
-        .as_str()
-        .ok_or(ExplainError::Unreadable)?;
-    answer(text.to_owned(), body["model"].as_str())
-}
-
-fn answer(text: String, model: Option<&str>) -> Result<Answer, ExplainError> {
-    let text = text.trim().to_owned();
-    if text.is_empty() {
-        return Err(ExplainError::Unreadable);
-    }
-    Ok(Answer {
-        text,
-        model: model.map(str::to_owned),
-    })
 }
 
 fn system_prompt() -> &'static str {

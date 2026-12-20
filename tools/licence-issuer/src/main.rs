@@ -83,7 +83,7 @@ fn issue(args: &[String]) -> anyhow::Result<()> {
             "--out" => out = Some(PathBuf::from(value)),
             "--module" => {
                 let module = Module::parse(value).with_context(|| {
-                    format!("unknown module `{value}`: explain, connectors or analysis")
+                    format!("unknown module `{value}`: explain, connectors, analysis or authoring")
                 })?;
                 modules.insert(module);
             }

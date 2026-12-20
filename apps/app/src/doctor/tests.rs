@@ -225,6 +225,48 @@ async fn the_language_model_answers_or_says_why_not() {
     assert!(fix.contains("DONKA_EXPLAIN_MODEL"), "{fix}");
 }
 
+#[tokio::test]
+async fn the_authoring_model_is_checked_when_the_module_is_on() {
+    // No language model, or the module turned off: nothing to check.
+    assert!(matches!(
+        authoring_model(&config(&[])).await.outcome,
+        Outcome::Off(_)
+    ));
+    let url = fake_model(
+        StatusCode::OK,
+        json!({ "model": "qwen3:14b", "content": [{ "type": "text", "text": "OK" }] }),
+    )
+    .await;
+    let mut off = with_model(&url);
+    off.modules = Some(std::collections::BTreeSet::from([
+        donka_licence::Module::Explain,
+    ]));
+    assert!(matches!(
+        authoring_model(&off).await.outcome,
+        Outcome::Off(_)
+    ));
+
+    // Without its own model, authoring uses the explanations' one.
+    assert_eq!(
+        authoring_model(&with_model(&url)).await.outcome,
+        Outcome::Working("uses the explanations' model, the-model".to_owned())
+    );
+    let mut own = with_model(&url);
+    own.authoring_model = Some("qwen3:14b".to_owned());
+    assert_eq!(
+        authoring_model(&own).await.outcome,
+        Outcome::Working(format!("qwen3:14b answers at {url}"))
+    );
+
+    let unknown = fake_model(StatusCode::NOT_FOUND, json!({})).await;
+    let mut missing = with_model(&unknown);
+    missing.authoring_model = Some("qwen3:14b".to_owned());
+    let check = authoring_model(&missing).await;
+    let (reason, fix) = failing(&check);
+    assert!(reason.contains("qwen3:14b"), "{reason}");
+    assert!(fix.contains("DONKA_AUTHORING_MODEL"), "{fix}");
+}
+
 #[test]
 fn the_licence_is_verified_offline() {
     let key = licence_key();
