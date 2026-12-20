@@ -837,6 +837,44 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/projects/{project_id}/assignment-rules': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Who new requests go to, by product and branch (any member reads them). */
+    get: operations['rules'];
+    put?: never;
+    /**
+     * Adds a rule (owners): new requests for this product and branch go to a member. The most
+     *     specific rule wins. Audited (`intake_rule.created`).
+     */
+    post: operations['add_rule'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/projects/{project_id}/assignment-rules/{assignment_rule_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Removes a rule (owners); requests already given keep their owner. Audited. */
+    delete: operations['remove_rule'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/projects/{project_id}/audit': {
     parameters: {
       query?: never;
@@ -1616,6 +1654,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/projects/{project_id}/requests': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * The project's requests from Fieldkit, newest first (any member). Holds no answer and no
+     *     phone number.
+     */
+    get: operations['list'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/projects/{project_id}/requests/{request_id}': {
     parameters: {
       query?: never;
@@ -1629,6 +1687,84 @@ export interface paths {
      */
     get: operations['get'];
     put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/projects/{project_id}/requests/{request_id}/assignee': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Gives a request to a member of the project, or to nobody (editors and owners). Audited
+     *     (`intake_request.assigned`).
+     */
+    put: operations['assign'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/projects/{project_id}/requests/{request_id}/calls': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** A request's calls, oldest first (any member). */
+    get: operations['calls'];
+    put?: never;
+    /**
+     * Logs a call to the applicant (editors and owners); the first moves a pre-qualified request
+     *     to contacted. Audited (`intake_call.logged`).
+     */
+    post: operations['log_call'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/projects/{project_id}/requests/{request_id}/follow-up': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** How one request is followed up: status, owner, calls (any member). Holds no answer. */
+    get: operations['follow_up'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/projects/{project_id}/requests/{request_id}/status': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Moves a request on (editors and owners). In verification or sent on opens a file, which
+     *     keeps the call-back number. Audited (`intake_request.status_changed`).
+     */
+    put: operations['status'];
     post?: never;
     delete?: never;
     options?: never;
@@ -2051,6 +2187,11 @@ export interface components {
       | 'decision_record.replayed'
       | 'intake_request.viewed'
       | 'intake_callbacks.erased'
+      | 'intake_request.assigned'
+      | 'intake_request.status_changed'
+      | 'intake_call.logged'
+      | 'intake_rule.created'
+      | 'intake_rule.removed'
       | 'authoring_document.uploaded'
       | 'authoring_document.read'
       | 'authoring_document.deleted'
@@ -2143,6 +2284,33 @@ export interface components {
     };
     /** @enum {string} */
     ApprovalStatusResponse: 'pending' | 'approved' | 'rejected' | 'withdrawn';
+    AssignRequest: {
+      /**
+       * Format: uuid
+       * @description The member to give the request to; `null` gives it to nobody.
+       */
+      assigneeId?: string | null;
+    };
+    AssignmentRuleRequest: {
+      /** Format: uuid */
+      assigneeId: string;
+      branch?: string | null;
+      decisionKey?: string | null;
+    };
+    AssignmentRuleResponse: {
+      /** Format: uuid */
+      assigneeId: string;
+      /** @description The branch it covers; any when absent. */
+      branch?: string | null;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: uuid */
+      createdBy: string;
+      /** @description The product it covers; any when absent. */
+      decisionKey?: string | null;
+      /** Format: uuid */
+      id: string;
+    };
     AuditEventResponse: {
       action: components['schemas']['Action'];
       actor?: null | components['schemas']['PersonRef'];
@@ -2172,6 +2340,30 @@ export interface components {
      * @enum {string}
      */
     BumpRequest: 'major' | 'minor' | 'patch';
+    /**
+     * @description How a call went.
+     * @enum {string}
+     */
+    CallOutcomeName: 'reached' | 'no_answer' | 'wrong_number' | 'call_back_later';
+    CallRequest: {
+      /**
+       * Format: date-time
+       * @description When the applicant is to be called or seen next.
+       */
+      nextAppointment?: string | null;
+      outcome: components['schemas']['CallOutcomeName'];
+    };
+    CallResponse: {
+      /** Format: date-time */
+      calledAt: string;
+      /** Format: uuid */
+      calledBy: string;
+      /** Format: uuid */
+      id: string;
+      /** Format: date-time */
+      nextAppointment?: string | null;
+      outcome: components['schemas']['CallOutcomeName'];
+    };
     /** @enum {string} */
     ChangeResponse: 'added' | 'changed' | 'removed' | 'unchanged';
     ChangeRoleRequest: {
@@ -2715,6 +2907,8 @@ export interface components {
       agent?: unknown;
       /** @description The answers, as the Runtime evaluated them. */
       answers: unknown;
+      /** @description The branch the applicant chose, when the form asks (DNK-81). */
+      branch?: string | null;
       /** @description The consent the applicant gave: when, and the text they read. */
       consent?: unknown;
       /**
@@ -2726,6 +2920,7 @@ export interface components {
       /** @description The language of `link`; English when left out. */
       locale?: components['schemas']['LinkLocale'];
       mode: components['schemas']['IntakeModeName'];
+      outcome?: null | components['schemas']['RequestOutcome'];
       /** @description The code Fieldkit gave the applicant; a request sent again with it is stored once. */
       reference: string;
       /**
@@ -3032,6 +3227,42 @@ export interface components {
       /** @example 1.6.0 */
       version: string;
     };
+    QueueItemResponse: {
+      /** Format: uuid */
+      assigneeId?: string | null;
+      branch?: string | null;
+      /** @description Whether the applicant left a call-back number (DNK-80); the number is on the request. */
+      callback: boolean;
+      /** Format: int64 */
+      calls: number;
+      /**
+       * Format: date-time
+       * @description The first call, reached or not.
+       */
+      contactedAt?: string | null;
+      decisionKey: string;
+      /** Format: uuid */
+      id: string;
+      /** Format: date-time */
+      nextAppointment?: string | null;
+      outcome?: null | components['schemas']['RequestOutcome'];
+      /** @description Still waiting for a first call past the target delay. */
+      overdue: boolean;
+      /** Format: date-time */
+      receivedAt: string;
+      reference: string;
+      status: components['schemas']['RequestStatus'];
+    };
+    QueueResponse: {
+      items: components['schemas']['QueueItemResponse'][];
+      /**
+       * Format: int64
+       * @description How long a request may wait for its first call, in hours.
+       */
+      targetHours: number;
+      /** Format: int64 */
+      total: number;
+    };
     RecordListResponse: {
       items: components['schemas']['RecordSummaryResponse'][];
       /**
@@ -3189,6 +3420,16 @@ export interface components {
       releaseId: string;
       timeZone?: string;
     };
+    /**
+     * @description The result Fieldkit showed the applicant.
+     * @enum {string}
+     */
+    RequestOutcome: 'favourable' | 'review' | 'unfavourable';
+    /**
+     * @description Where a request stands.
+     * @enum {string}
+     */
+    RequestStatus: 'pre_qualified' | 'contacted' | 'in_verification' | 'sent_on' | 'abandoned' | 'not_eligible';
     RestoreRequest: {
       /**
        * Format: int32
@@ -3465,6 +3706,9 @@ export interface components {
       from: string;
       /** Format: date-time */
       until: string;
+    };
+    StatusRequest: {
+      status: components['schemas']['RequestStatus'];
     };
     /**
      * @description A step from an empty Studio to a decision a Runtime answers, in order.
@@ -5817,6 +6061,117 @@ export interface operations {
         };
       };
       /** @description PROJECT_NOT_FOUND */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  rules: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AssignmentRuleResponse'][];
+        };
+      };
+    };
+  };
+  add_rule: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AssignmentRuleRequest'];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AssignmentRuleResponse'];
+        };
+      };
+      /** @description Not a member, or a name longer than 200 characters (INVALID_REQUEST) */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description Owners only (FORBIDDEN) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description A rule already covers this product and branch (RULE_TAKEN) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  remove_rule: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+        assignment_rule_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Owners only (FORBIDDEN) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description No such rule (ASSIGNMENT_RULE_NOT_FOUND) */
       404: {
         headers: {
           [name: string]: unknown;
@@ -8367,6 +8722,61 @@ export interface operations {
       };
     };
   };
+  list: {
+    parameters: {
+      query?: {
+        /** @description Only this product (decision key). */
+        decisionKey?: string;
+        /** @description Only this branch. */
+        branch?: string;
+        outcome?: components['schemas']['RequestOutcome'];
+        status?: components['schemas']['RequestStatus'];
+        /** @description Only requests given to this member. */
+        assigneeId?: string;
+        /** @description Only requests received at least this many hours ago. */
+        olderThanHours?: number;
+        /** @description Only requests waiting for a first call past the target delay. */
+        overdue?: boolean;
+        /** @description Page size, 1 to 100 (default 50). */
+        limit?: number;
+        offset?: number;
+      };
+      header?: never;
+      path: {
+        project_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['QueueResponse'];
+        };
+      };
+      /** @description A product or branch longer than 200 characters (INVALID_REQUEST) */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description Not a member (PROJECT_NOT_FOUND) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
   get: {
     parameters: {
       query?: never;
@@ -8388,6 +8798,218 @@ export interface operations {
         };
       };
       /** @description Not a member, or no such request in this project (PROJECT_NOT_FOUND, REQUEST_NOT_FOUND) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  assign: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+        request_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AssignRequest'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['QueueItemResponse'];
+        };
+      };
+      /** @description Not a member of the project (INVALID_REQUEST) */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description Viewers follow requests up only by reading (FORBIDDEN) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description No such request (REQUEST_NOT_FOUND) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  calls: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+        request_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CallResponse'][];
+        };
+      };
+      /** @description No such request (REQUEST_NOT_FOUND) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  log_call: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+        request_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CallRequest'];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CallResponse'];
+        };
+      };
+      /** @description Next appointment in the past (INVALID_REQUEST) */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description Viewers cannot (FORBIDDEN) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description No such request (REQUEST_NOT_FOUND) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  follow_up: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+        request_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['QueueItemResponse'];
+        };
+      };
+      /** @description No such request (REQUEST_NOT_FOUND) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  status: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+        request_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['StatusRequest'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['QueueItemResponse'];
+        };
+      };
+      /** @description Viewers cannot (FORBIDDEN) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description No such request (REQUEST_NOT_FOUND) */
       404: {
         headers: {
           [name: string]: unknown;

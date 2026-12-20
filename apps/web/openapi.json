@@ -140,6 +140,11 @@
           "decision_record.replayed",
           "intake_request.viewed",
           "intake_callbacks.erased",
+          "intake_request.assigned",
+          "intake_request.status_changed",
+          "intake_call.logged",
+          "intake_rule.created",
+          "intake_rule.removed",
           "authoring_document.uploaded",
           "authoring_document.read",
           "authoring_document.deleted",
@@ -367,6 +372,86 @@
         ],
         "type": "string"
       },
+      "AssignRequest": {
+        "properties": {
+          "assigneeId": {
+            "description": "The member to give the request to; `null` gives it to nobody.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "AssignmentRuleRequest": {
+        "properties": {
+          "assigneeId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "branch": {
+            "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decisionKey": {
+            "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "assigneeId"
+        ],
+        "type": "object"
+      },
+      "AssignmentRuleResponse": {
+        "properties": {
+          "assigneeId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "branch": {
+            "description": "The branch it covers; any when absent.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdBy": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "decisionKey": {
+            "description": "The product it covers; any when absent.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "assigneeId",
+          "createdBy",
+          "createdAt"
+        ],
+        "type": "object"
+      },
       "AuditEventResponse": {
         "properties": {
           "action": {
@@ -451,6 +536,68 @@
           "patch"
         ],
         "type": "string"
+      },
+      "CallOutcomeName": {
+        "description": "How a call went.",
+        "enum": [
+          "reached",
+          "no_answer",
+          "wrong_number",
+          "call_back_later"
+        ],
+        "type": "string"
+      },
+      "CallRequest": {
+        "properties": {
+          "nextAppointment": {
+            "description": "When the applicant is to be called or seen next.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/CallOutcomeName"
+          }
+        },
+        "required": [
+          "outcome"
+        ],
+        "type": "object"
+      },
+      "CallResponse": {
+        "properties": {
+          "calledAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "calledBy": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "nextAppointment": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/CallOutcomeName"
+          }
+        },
+        "required": [
+          "id",
+          "calledAt",
+          "calledBy",
+          "outcome"
+        ],
+        "type": "object"
       },
       "ChangeResponse": {
         "enum": [
@@ -1906,6 +2053,14 @@
           "answers": {
             "description": "The answers, as the Runtime evaluated them."
           },
+          "branch": {
+            "description": "The branch the applicant chose, when the form asks (DNK-81).",
+            "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "consent": {
             "description": "The consent the applicant gave: when, and the text they read."
           },
@@ -1927,6 +2082,17 @@
           },
           "mode": {
             "$ref": "#/components/schemas/IntakeModeName"
+          },
+          "outcome": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RequestOutcome",
+                "description": "The result Fieldkit showed the applicant (DNK-81), for the queue's filters."
+              }
+            ]
           },
           "reference": {
             "description": "The code Fieldkit gave the applicant; a request sent again with it is stored once.",
@@ -2854,6 +3020,113 @@
         ],
         "type": "object"
       },
+      "QueueItemResponse": {
+        "properties": {
+          "assigneeId": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "branch": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "callback": {
+            "description": "Whether the applicant left a call-back number (DNK-80); the number is on the request.",
+            "type": "boolean"
+          },
+          "calls": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "contactedAt": {
+            "description": "The first call, reached or not.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decisionKey": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "nextAppointment": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outcome": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RequestOutcome"
+              }
+            ]
+          },
+          "overdue": {
+            "description": "Still waiting for a first call past the target delay.",
+            "type": "boolean"
+          },
+          "receivedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/RequestStatus"
+          }
+        },
+        "required": [
+          "id",
+          "reference",
+          "decisionKey",
+          "status",
+          "receivedAt",
+          "callback",
+          "calls",
+          "overdue"
+        ],
+        "type": "object"
+      },
+      "QueueResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/QueueItemResponse"
+            },
+            "type": "array"
+          },
+          "targetHours": {
+            "description": "How long a request may wait for its first call, in hours.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "targetHours"
+        ],
+        "type": "object"
+      },
       "RecordListResponse": {
         "properties": {
           "items": {
@@ -3267,6 +3540,27 @@
           "releaseId"
         ],
         "type": "object"
+      },
+      "RequestOutcome": {
+        "description": "The result Fieldkit showed the applicant.",
+        "enum": [
+          "favourable",
+          "review",
+          "unfavourable"
+        ],
+        "type": "string"
+      },
+      "RequestStatus": {
+        "description": "Where a request stands.",
+        "enum": [
+          "pre_qualified",
+          "contacted",
+          "in_verification",
+          "sent_on",
+          "abandoned",
+          "not_eligible"
+        ],
+        "type": "string"
       },
       "RestoreRequest": {
         "properties": {
@@ -4017,6 +4311,17 @@
           "decisionKey",
           "from",
           "until"
+        ],
+        "type": "object"
+      },
+      "StatusRequest": {
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/RequestStatus"
+          }
+        },
+        "required": [
+          "status"
         ],
         "type": "object"
       },
@@ -7506,6 +7811,165 @@
         "summary": "Archives the project: read-only and hidden from the default list (owners).",
         "tags": [
           "projects"
+        ]
+      }
+    },
+    "/projects/{project_id}/assignment-rules": {
+      "get": {
+        "operationId": "rules",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AssignmentRuleResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Who new requests go to, by product and branch (any member reads them).",
+        "tags": [
+          "intake"
+        ]
+      },
+      "post": {
+        "operationId": "add_rule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignmentRuleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssignmentRuleResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not a member, or a name longer than 200 characters (INVALID_REQUEST)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Owners only (FORBIDDEN)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A rule already covers this product and branch (RULE_TAKEN)"
+          }
+        },
+        "summary": "Adds a rule (owners): new requests for this product and branch go to a member. The most\nspecific rule wins. Audited (`intake_rule.created`).",
+        "tags": [
+          "intake"
+        ]
+      }
+    },
+    "/projects/{project_id}/assignment-rules/{assignment_rule_id}": {
+      "delete": {
+        "operationId": "remove_rule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "assignment_rule_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Owners only (FORBIDDEN)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No such rule (ASSIGNMENT_RULE_NOT_FOUND)"
+          }
+        },
+        "summary": "Removes a rule (owners); requests already given keep their owner. Audited.",
+        "tags": [
+          "intake"
         ]
       }
     },
@@ -11369,6 +11833,143 @@
         ]
       }
     },
+    "/projects/{project_id}/requests": {
+      "get": {
+        "operationId": "list",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only this product (decision key).",
+            "in": "query",
+            "name": "decisionKey",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only this branch.",
+            "in": "query",
+            "name": "branch",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "outcome",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/RequestOutcome"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/RequestStatus"
+            }
+          },
+          {
+            "description": "Only requests given to this member.",
+            "in": "query",
+            "name": "assigneeId",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only requests received at least this many hours ago.",
+            "in": "query",
+            "name": "olderThanHours",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Only requests waiting for a first call past the target delay.",
+            "in": "query",
+            "name": "overdue",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Page size, 1 to 100 (default 50).",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A product or branch longer than 200 characters (INVALID_REQUEST)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not a member (PROJECT_NOT_FOUND)"
+          }
+        },
+        "summary": "The project's requests from Fieldkit, newest first (any member). Holds no answer and no\nphone number.",
+        "tags": [
+          "intake"
+        ]
+      }
+    },
     "/projects/{project_id}/requests/{request_id}": {
       "get": {
         "operationId": "get",
@@ -11415,6 +12016,342 @@
           }
         },
         "summary": "One request sent from Fieldkit (any member). Audited (`intake_request.viewed`): it holds\nthe applicant's answers.",
+        "tags": [
+          "intake"
+        ]
+      }
+    },
+    "/projects/{project_id}/requests/{request_id}/assignee": {
+      "put": {
+        "operationId": "assign",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueItemResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not a member of the project (INVALID_REQUEST)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Viewers follow requests up only by reading (FORBIDDEN)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No such request (REQUEST_NOT_FOUND)"
+          }
+        },
+        "summary": "Gives a request to a member of the project, or to nobody (editors and owners). Audited\n(`intake_request.assigned`).",
+        "tags": [
+          "intake"
+        ]
+      }
+    },
+    "/projects/{project_id}/requests/{request_id}/calls": {
+      "get": {
+        "operationId": "calls",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CallResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No such request (REQUEST_NOT_FOUND)"
+          }
+        },
+        "summary": "A request's calls, oldest first (any member).",
+        "tags": [
+          "intake"
+        ]
+      },
+      "post": {
+        "operationId": "log_call",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CallRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Next appointment in the past (INVALID_REQUEST)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Viewers cannot (FORBIDDEN)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No such request (REQUEST_NOT_FOUND)"
+          }
+        },
+        "summary": "Logs a call to the applicant (editors and owners); the first moves a pre-qualified request\nto contacted. Audited (`intake_call.logged`).",
+        "tags": [
+          "intake"
+        ]
+      }
+    },
+    "/projects/{project_id}/requests/{request_id}/follow-up": {
+      "get": {
+        "operationId": "follow_up",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueItemResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No such request (REQUEST_NOT_FOUND)"
+          }
+        },
+        "summary": "How one request is followed up: status, owner, calls (any member). Holds no answer.",
+        "tags": [
+          "intake"
+        ]
+      }
+    },
+    "/projects/{project_id}/requests/{request_id}/status": {
+      "put": {
+        "operationId": "status",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StatusRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueItemResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Viewers cannot (FORBIDDEN)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No such request (REQUEST_NOT_FOUND)"
+          }
+        },
+        "summary": "Moves a request on (editors and owners). In verification or sent on opens a file, which\nkeeps the call-back number. Audited (`intake_request.status_changed`).",
         "tags": [
           "intake"
         ]

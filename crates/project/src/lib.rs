@@ -427,6 +427,17 @@ impl Projects {
         Ok(project)
     }
 
+    /// The project's owners, for notices sent without a member asking (DNK-81).
+    pub async fn owner_ids(&self, project_id: Uuid) -> Result<Vec<Uuid>, ProjectError> {
+        Ok(sqlx::query_scalar(
+            "SELECT user_id FROM project_members WHERE project_id = $1 AND role = 'owner' \
+             ORDER BY added_at, user_id",
+        )
+        .bind(project_id)
+        .fetch_all(&self.pool)
+        .await?)
+    }
+
     pub async fn members(&self, access: &Access) -> Result<Vec<Member>, ProjectError> {
         Ok(sqlx::query_as(
             "SELECT user_id, role, added_at FROM project_members WHERE project_id = $1 \

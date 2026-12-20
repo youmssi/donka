@@ -93,10 +93,6 @@
     "INVALID_PACK": "Ce pack n'est pas utilisable.",
     "PACK_TOO_LARGE": "Un fichier pack fait 5 Mo au plus.",
     "PACK_NOT_FOUND": "Cette installation ne propose plus ce pack.",
-    "DOCUMENT_NOT_FOUND": "Ce projet n’a pas ce document.",
-    "DOCUMENT_VERSION_NOT_FOUND": "Ce document n’a pas cette version.",
-    "DOCUMENT_TOO_LARGE": "Ce fichier est trop lourd pour la bibliothèque.",
-    "DOCUMENT_UNREADABLE": "Ce fichier n’a pas pu être lu. Utilisez un PDF avec du texte, un Word (DOCX), un Markdown ou un fichier texte.",
     "SIGN_IN_EXPIRED": "Cette connexion a expiré. Saisissez à nouveau votre e-mail et votre mot de passe.",
     "INVALID_CODE": "Ce code n'est pas valide. Utilisez le code actuel de votre application d'authentification.",
     "SECOND_STEP_ALREADY_ON": "La connexion en deux étapes est déjà activée sur ce compte.",
@@ -111,7 +107,11 @@
     "NOT_SET_UP": "Terminez d'abord la configuration de l'installation.",
     "MODULE_OFF": "Ce module est désactivé sur cette installation. Un opérateur peut le réactiver ; ses données sont conservées.",
     "ANALYSIS_DISABLED": "L’analyse des décisions est désactivée sur cette installation.",
-    "ANALYSIS_OUTCOME_UNCONFIGURED": "Choisissez un champ de résultat dans les paramètres du journal des décisions avant de lancer une analyse."
+    "ANALYSIS_OUTCOME_UNCONFIGURED": "Choisissez un champ de résultat dans les paramètres du journal des décisions avant de lancer une analyse.",
+    "DOCUMENT_NOT_FOUND": "Ce projet n’a pas ce document.",
+    "DOCUMENT_VERSION_NOT_FOUND": "Ce document n’a pas cette version.",
+    "DOCUMENT_TOO_LARGE": "Ce fichier est trop lourd pour la bibliothèque.",
+    "DOCUMENT_UNREADABLE": "Ce fichier n’a pas pu être lu. Utilisez un PDF avec du texte, un Word (DOCX), un Markdown ou un fichier texte."
   },
   "validation": {
     "email": "Saisissez une adresse e-mail valide.",
@@ -317,6 +317,7 @@
     "decision-record": "Décision enregistrée",
     "people-requests": "Demandes des personnes",
     "stability": "Stabilité",
+    "intake": "Demandes à suivre",
     "documents": "Documents"
   },
   "members": {
@@ -491,15 +492,12 @@
       "explained": "Décision enregistrée expliquée"
     },
     "intake_request": {
-      "viewed": "Demande ouverte"
+      "viewed": "Demande ouverte",
+      "assigned": "Demande attribuée",
+      "status_changed": "Statut de demande changé"
     },
     "intake_callbacks": {
       "erased": "Numéros de rappel effacés"
-    },
-    "authoring_document": {
-      "uploaded": "Document ajouté",
-      "read": "Document lu",
-      "deleted": "Document supprimé"
     },
     "decision_log": {
       "purged": "Décisions enregistrées purgées",
@@ -538,6 +536,18 @@
     },
     "stability": {
       "snapshot_taken": "Instantané de stabilité pris"
+    },
+    "intake_call": {
+      "logged": "Appel noté"
+    },
+    "intake_rule": {
+      "created": "Règle d’attribution ajoutée",
+      "removed": "Règle d’attribution retirée"
+    },
+    "authoring_document": {
+      "uploaded": "Document ajouté",
+      "read": "Document lu",
+      "deleted": "Document supprimé"
     }
   },
   "auditSentences": {
@@ -569,9 +579,6 @@
     "decisionRecordViewed": "A ouvert la décision {key} {reference}",
     "intakeRequestViewed": "A ouvert la demande {key} {reference}",
     "intakeCallbacksErased": "A effacé {requests} numéros de rappel après {days} jours sans dossier ouvert",
-    "documentUploaded": "A ajouté « {name} » (version {version})",
-    "documentRead": "A lu « {name} » (version {version})",
-    "documentDeleted": "A supprimé « {name} » et ses versions",
     "decisionRecordReplayed": "A rejoué la décision {key} {reference}",
     "decisionLogPurged": "A purgé {records} décisions enregistrées de plus de {days} jours",
     "decisionLogResealed": "A rechiffré {records} décisions enregistrées avec la clé actuelle",
@@ -597,7 +604,15 @@
     "retentionRuleEnded": "A mis fin à la règle de conservation « {description} »",
     "decisionContestOpened": "A enregistré la contestation d'une décision",
     "decisionContestUpheld": "A examiné une contestation : la décision est maintenue",
-    "decisionContestRevised": "A examiné une contestation : la décision est révisée en {outcome}"
+    "decisionContestRevised": "A examiné une contestation : la décision est révisée en {outcome}",
+    "intakeRequestAssigned": "A attribué la demande {reference}",
+    "intakeRequestStatusChanged": "A passé la demande {reference} à {to}",
+    "intakeCallLogged": "A noté un appel sur la demande {reference}",
+    "intakeRuleCreated": "A ajouté une règle d’attribution",
+    "intakeRuleRemoved": "A retiré une règle d’attribution",
+    "documentUploaded": "A ajouté « {name} » (version {version})",
+    "documentRead": "A lu « {name} » (version {version})",
+    "documentDeleted": "A supprimé « {name} » et ses versions"
   },
   "ui": {
     "close": "Fermer",
@@ -1122,7 +1137,8 @@
     "redactedFieldsHintOff": "Un champ par ligne, par exemple customer.id. Les explications sont désactivées dans cette installation ; la liste s'appliquera quand elles seront activées. Au plus {max}.",
     "viewAuditedExplain": "Cet enregistrement peut contenir des données personnelles. Son ouverture, son rejeu et son explication sont inscrits au journal d'audit du projet.",
     "anonymisedTitle": "Données personnelles retirées",
-    "anonymised": "À la demande de la personne, ses données personnelles ont été retirées de cet enregistrement le"
+    "anonymised": "À la demande de la personne, ses données personnelles ont été retirées de cet enregistrement le",
+    "backToQueue": "Retour aux demandes"
   },
   "runtimes": {
     "title": "Runtimes",
@@ -1691,6 +1707,58 @@
     "unmeasurable": {
       "tooFewRecords": "Trop peu d'enregistrements",
       "noComparableValues": "Aucune valeur comparable"
+    }
+  },
+  "intake": {
+    "title": "Demandes à suivre",
+    "description": "Les demandes envoyées depuis Fieldkit, les plus récentes d’abord. La liste se met à jour seule ; une demande sans appel après {hours} heures est signalée et son responsable prévenu par e-mail.",
+    "request": "Demande",
+    "outcome": "Résultat",
+    "status": "Statut",
+    "owner": "Responsable",
+    "nobody": "Personne",
+    "received": "Reçue",
+    "nextAppointment": "Prochain rendez-vous",
+    "product": "Produit",
+    "branch": "Agence",
+    "apply": "Appliquer",
+    "allOutcomes": "Tous les résultats",
+    "allStatuses": "Tous les statuts",
+    "overdueOnly": "En attente trop longue",
+    "mineOnly": "Les miennes",
+    "clearFilters": "Effacer les filtres",
+    "overdueBadge": "En attente trop longue",
+    "emptyTitle": "Aucune demande pour l’instant",
+    "empty": "Les demandes apparaissent ici dès que les demandeurs les envoient depuis Fieldkit.",
+    "emptyFilteredTitle": "Aucune demande ne correspond",
+    "emptyFiltered": "Modifiez ou effacez les filtres.",
+    "followUp": "Suivi",
+    "followUpDescription": "Qui rappelle le demandeur, et où en est la demande.",
+    "logCall": "Noter un appel",
+    "callOutcome": "Résultat de l’appel",
+    "saveCall": "Noter l’appel",
+    "calls": "Appels",
+    "noCalls": "Aucun appel pour l’instant.",
+    "saved": "Enregistré.",
+    "notSaved": "Non enregistré.",
+    "outcomes": {
+      "favourable": "Éligible a priori",
+      "review": "À étudier",
+      "unfavourable": "Non éligible"
+    },
+    "statuses": {
+      "pre_qualified": "Pré-qualifiée",
+      "contacted": "Contactée",
+      "in_verification": "En vérification",
+      "sent_on": "Complète et transmise",
+      "abandoned": "Abandonnée",
+      "not_eligible": "Non éligible"
+    },
+    "callOutcomes": {
+      "reached": "Joint",
+      "no_answer": "Pas de réponse",
+      "wrong_number": "Mauvais numéro",
+      "call_back_later": "Rappeler plus tard"
     }
   },
   "documents": {

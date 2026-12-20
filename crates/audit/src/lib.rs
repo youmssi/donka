@@ -167,6 +167,22 @@ pub enum Action {
     #[serde(rename = "intake_callbacks.erased")]
     #[sqlx(rename = "intake_callbacks.erased")]
     IntakeCallbacksErased,
+    /// A request was given to a member, or to nobody (DNK-81).
+    #[serde(rename = "intake_request.assigned")]
+    #[sqlx(rename = "intake_request.assigned")]
+    IntakeRequestAssigned,
+    #[serde(rename = "intake_request.status_changed")]
+    #[sqlx(rename = "intake_request.status_changed")]
+    IntakeRequestStatusChanged,
+    #[serde(rename = "intake_call.logged")]
+    #[sqlx(rename = "intake_call.logged")]
+    IntakeCallLogged,
+    #[serde(rename = "intake_rule.created")]
+    #[sqlx(rename = "intake_rule.created")]
+    IntakeRuleCreated,
+    #[serde(rename = "intake_rule.removed")]
+    #[sqlx(rename = "intake_rule.removed")]
+    IntakeRuleRemoved,
     /// A document was added to the project's library, or a new version of it (DNK-110).
     #[serde(rename = "authoring_document.uploaded")]
     #[sqlx(rename = "authoring_document.uploaded")]
@@ -332,6 +348,11 @@ impl Action {
             Self::DecisionRecordReplayed => "decision_record.replayed",
             Self::IntakeRequestViewed => "intake_request.viewed",
             Self::IntakeCallbacksErased => "intake_callbacks.erased",
+            Self::IntakeRequestAssigned => "intake_request.assigned",
+            Self::IntakeRequestStatusChanged => "intake_request.status_changed",
+            Self::IntakeCallLogged => "intake_call.logged",
+            Self::IntakeRuleCreated => "intake_rule.created",
+            Self::IntakeRuleRemoved => "intake_rule.removed",
             Self::DocumentUploaded => "authoring_document.uploaded",
             Self::DocumentRead => "authoring_document.read",
             Self::DocumentDeleted => "authoring_document.deleted",

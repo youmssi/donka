@@ -32,6 +32,7 @@ pub mod aggregate;
 mod feed;
 pub mod intake;
 mod people;
+pub mod queue;
 pub mod report;
 
 pub use donka_shared::cipher::{Cipher, CipherError};
@@ -96,6 +97,14 @@ pub enum DecisionLogError {
     InvalidCallback,
     #[error("this request already has a call-back number")]
     CallbackTaken,
+    #[error("a product or branch name is at most 200 characters")]
+    InvalidQueueText,
+    #[error("the next appointment is in the past")]
+    AppointmentInThePast,
+    #[error("a rule already covers this product and branch")]
+    RuleTaken,
+    #[error("assignment rule not found")]
+    RuleNotFound,
     #[error(
         "an identifier is 1 to {MAX_IDENTIFIER_CHARS} characters, not only spaces, dashes or dots"
     )]
@@ -282,6 +291,8 @@ pub struct DecisionLog {
     person_key: Arc<PersonKey>,
     /// How long a call-back number is kept when no file is opened (DNK-80).
     callback_delay: Duration,
+    /// How long a request may wait for its first call before it is flagged (DNK-81).
+    contact_target: Duration,
 }
 
 impl DecisionLog {
@@ -303,7 +314,15 @@ impl DecisionLog {
             retention,
             person_key,
             callback_delay: Duration::days(intake::DEFAULT_CALLBACK_DAYS),
+            contact_target: Duration::hours(queue::DEFAULT_CONTACT_HOURS),
         }
+    }
+
+    /// How long a request may wait for its first call (`DONKA_INTAKE_CONTACT_HOURS`, DNK-81).
+    #[must_use]
+    pub fn with_contact_target(mut self, target: Duration) -> Self {
+        self.contact_target = target;
+        self
     }
 
     /// How long a call-back number is kept when no file is opened on its request
@@ -1335,7 +1354,7 @@ fn runtime_error(err: RuntimeError) -> Value {
     }
 }
 
-fn sql(text: String) -> sqlx::AssertSqlSafe<String> {
+pub(crate) fn sql(text: String) -> sqlx::AssertSqlSafe<String> {
     sqlx::AssertSqlSafe(text)
 }
 

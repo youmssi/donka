@@ -77,6 +77,11 @@ pub struct IntakeSubmission {
     /// The language of `link`; English when left out.
     #[serde(default)]
     pub locale: LinkLocale,
+    /// The result Fieldkit showed the applicant (DNK-81), for the queue's filters.
+    pub outcome: Option<crate::routes::queue::RequestOutcome>,
+    /// The branch the applicant chose, when the form asks (DNK-81).
+    #[schema(max_length = 200)]
+    pub branch: Option<String>,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -126,6 +131,8 @@ pub async fn receive(
                     agent: req.agent,
                     callback: None,
                 },
+                outcome: req.outcome.map(Into::into),
+                branch: req.branch,
             },
         )
         .await?;

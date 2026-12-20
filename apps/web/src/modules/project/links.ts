@@ -13,6 +13,7 @@ export type ProjectSection =
   | 'documents'
   | 'decision-record'
   | 'request'
+  | 'intake'
   | 'people-requests'
   | 'members'
   | 'settings'

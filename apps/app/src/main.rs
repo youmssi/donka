@@ -126,7 +126,8 @@ async fn main() -> anyhow::Result<()> {
         runtime.clone(),
         Duration::days(config.decision_log_retention_days.into()),
     )
-    .with_callback_delay(Duration::days(config.intake_callback_days.into()));
+    .with_callback_delay(Duration::days(config.intake_callback_days.into()))
+    .with_contact_target(Duration::hours(config.intake_contact_hours.into()));
     let library = donka_authoring::Library::new(
         db.clone(),
         clock.clone(),
@@ -226,8 +227,15 @@ async fn main() -> anyhow::Result<()> {
         identity.clone(),
         releases.clone(),
         analysis.clone(),
+        decision_log.clone(),
         installation.clone(),
         Arc::new(mailer),
+        config.public_url.clone(),
+    ));
+    tokio::spawn(donka_app::intake_worker::run(
+        decision_log.clone(),
+        projects.clone(),
+        identity.clone(),
         config.public_url.clone(),
     ));
 
