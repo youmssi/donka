@@ -13,6 +13,7 @@ pub mod onboarding;
 pub mod packs;
 pub mod people;
 pub mod projects;
+pub mod queue;
 pub mod releases;
 pub mod rights;
 pub mod rules_sync;

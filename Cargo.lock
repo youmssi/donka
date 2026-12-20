@@ -1324,6 +1324,7 @@ dependencies = [
  "donka-db",
  "donka-engine",
  "donka-identity",
+ "donka-mail",
  "donka-project",
  "donka-release",
  "donka-shared",

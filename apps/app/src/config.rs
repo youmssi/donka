@@ -82,6 +82,9 @@ pub struct Config {
     /// A call-back number left on an intake request is erased after this many days unless a
     /// file is opened on the request (`DONKA_INTAKE_CALLBACK_DAYS`, DNK-80).
     pub intake_callback_days: u32,
+    /// Hours a request from Fieldkit may wait for its first call before its owner is told
+    /// (`DONKA_INTAKE_CONTACT_HOURS`, DNK-81).
+    pub intake_contact_hours: u32,
     /// Whether production decision impact analysis is available.
     pub analysis_enabled: bool,
     /// Maximum decision-log records one analysis may read (`DONKA_ANALYSIS_MAX_RECORDS`).
@@ -423,6 +426,7 @@ impl Config {
             decision_log_retention_days: positive(&get, "DONKA_DECISION_LOG_RETENTION_DAYS")?
                 .unwrap_or(1825),
             intake_callback_days: positive(&get, "DONKA_INTAKE_CALLBACK_DAYS")?.unwrap_or(30),
+            intake_contact_hours: positive(&get, "DONKA_INTAKE_CONTACT_HOURS")?.unwrap_or(24),
             analysis_enabled: boolean(&get, "DONKA_ANALYSIS_ENABLED", true)?,
             analysis_max_records: positive(&get, "DONKA_ANALYSIS_MAX_RECORDS")?.unwrap_or(10_000)
                 as usize,
