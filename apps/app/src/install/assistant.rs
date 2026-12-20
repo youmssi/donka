@@ -115,15 +115,34 @@ pub fn run(
         let from = prompt.ask(t.smtp_from, "Donka <donka@localhost>")?;
         i.mail = Mail::Smtp { from };
     }
-    let model = choose(prompt, t.explanations, "off", |answer| {
+    // `--explain` and its options, when given, are the defaults.
+    let (given, given_url, given_model) = match &i.explanations {
+        Explanations::Off => ("off", None, None),
+        Explanations::Anthropic { url, model } => {
+            ("anthropic", Some(url.clone()), Some(model.clone()))
+        }
+        Explanations::Openai { url, model } => ("openai", Some(url.clone()), Some(model.clone())),
+    };
+    let model = choose(prompt, t.explanations, given, |answer| {
         matches!(answer, "off" | "anthropic" | "openai").then(|| answer.to_owned())
     })?;
+    i.explanations = Explanations::Off;
     if model != "off" {
         let (url, name) = if model == "anthropic" {
             ("https://api.anthropic.com/v1/messages", "claude-opus-5-5")
         } else {
             ("https://api.openai.com/v1/chat/completions", "gpt-5")
         };
+        let same = model == given;
+        let url = same
+            .then(|| given_url.clone())
+            .flatten()
+            .unwrap_or_else(|| url.to_owned());
+        let name = same
+            .then(|| given_model.clone())
+            .flatten()
+            .unwrap_or_else(|| name.to_owned());
+        let (url, name) = (url.as_str(), name.as_str());
         let url = prompt.ask(t.model_url, url)?;
         let model_name = prompt.ask(t.model_name, name)?;
         provided.explain_api_key = Some(ask_valid(prompt, t.model_key, "", |k| !k.is_empty())?);

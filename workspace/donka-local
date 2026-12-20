@@ -1,0 +1,483 @@
+#!/usr/bin/env bash
+# Donka on this machine, from the workspace get.sh made (DNK-108).
+#
+#   ./donka-local                 a menu: the demo, an empty installation, the development services…
+#   ./donka-local up --mode demo|empty|dev [--images source|published]
+#                    [--ai none|ollama|api] [--model <name>] [--api anthropic|openai] [--url <url>]
+#                    [--admin-email <email>] [--yes]
+#   ./donka-local status | logs [service] | stop | reset | update | help
+#
+# demo   Studio, the Runtime and Fieldkit, connected, with fictional data: the retail-credit pack
+#        is live on staging, Fieldkit shows its form, and each request reaches the Runtime and is
+#        recorded in Studio. Visitors can sign in with "Try the demo", without a password.
+# empty  A new installation, as a customer gets it (`donka-admin init`): the first administrator
+#        chooses a password, nothing is imported. Fieldkit runs on its own with its example form.
+# dev    Only the services development needs (PostgreSQL, SILO, Mailpit), for `cargo run` and
+#        `pnpm dev` in each repository.
+#
+# --images source (default) builds Studio, the Runtime and Fieldkit from this workspace's
+# checkouts; published uses the released images (Studio's needs `docker login ghcr.io`); local
+# uses images already built as donka.local/<name>:dev, as CI does.
+# --ai explains decisions with a language model: ollama runs one on this machine (the model is
+# downloaded once, about 3 to 5 GB), api uses a paid service (Anthropic's Messages API, or any
+# OpenAI-compatible one); its key is asked without being shown and kept in secrets/.
+# Everything runs on 127.0.0.1 with development defaults: never put real data in it.
+set -euo pipefail
+
+self="$(readlink -f "${BASH_SOURCE[0]}")"
+DONKA_DIR="$(cd "$(dirname "$self")/.." && pwd)"
+WORKSPACE="$(cd "$DONKA_DIR/.." && pwd)"
+STATE="$WORKSPACE/.donka-local"
+INSTALL="$STATE/install"
+PROJECT="donka-local"
+LOCAL_REGISTRY="donka.local"
+LOCAL_TAG="dev"
+PUBLISHED_REGISTRY="ghcr.io/youmssi"
+OLLAMA_IMAGE="${DONKA_OLLAMA_IMAGE:-ollama/ollama:latest}"
+OLLAMA_URL="http://ollama:11434/v1/chat/completions"
+STUDIO_URL="http://localhost:8080"
+RUNTIME_URL="http://localhost:8090"
+FIELDKIT_URL="http://localhost:8070"
+MAILPIT_URL="http://localhost:8025"
+
+case "${DONKA_LANG:-${LC_ALL:-${LANG:-}}}" in fr*) FR=true ;; *) FR=false ;; esac
+
+# ----- Output ---------------------------------------------------------------------------------
+
+t() { if $FR; then printf '%s' "$2"; else printf '%s' "$1"; fi; }
+say() { printf '%s\n' "$(t "$1" "$2")"; }
+step() { printf '\n\033[1m==> %s\033[0m\n' "$(t "$1" "$2")"; }
+die() { printf '\033[31m%s\033[0m\n' "$(t "$1" "$2")" >&2; exit 1; }
+interactive() { [ -t 0 ] && ! $YES; }
+
+# ask <English> <French> <default>: the answer, or the default when nothing is typed.
+ask() {
+  local answer
+  if ! interactive; then printf '%s' "$3"; return; fi
+  read -r -p "$(t "$1" "$2") [$3] " answer </dev/tty
+  printf '%s' "${answer:-$3}"
+}
+
+# choose <English> <French> <default> <option>...: one of the options, by number or by name.
+choose() {
+  local en="$1" fr="$2" default="$3"; shift 3
+  if ! interactive; then printf '%s' "$default"; return; fi
+  local i=1 answer
+  printf '%s\n' "$(t "$en" "$fr")" >/dev/tty
+  for option in "$@"; do printf '  %s) %s\n' "$i" "${option#*=}" >/dev/tty; i=$((i + 1)); done
+  while true; do
+    read -r -p "> " answer </dev/tty
+    answer="${answer:-$default}"
+    i=1
+    for option in "$@"; do
+      if [ "$answer" = "$i" ] || [ "$answer" = "${option%%=*}" ]; then printf '%s' "${option%%=*}"; return; fi
+      i=$((i + 1))
+    done
+    say "Type a number from the list." "Tape un numéro de la liste." >/dev/tty
+  done
+}
+
+# ----- Checks ---------------------------------------------------------------------------------
+
+need_docker() {
+  command -v docker >/dev/null || die "Docker is needed: https://docs.docker.com/get-docker/" \
+    "Docker est nécessaire : https://docs.docker.com/get-docker/"
+  docker info >/dev/null 2>&1 || die "Docker does not answer: start Docker Desktop or the Docker service." \
+    "Docker ne répond pas : démarre Docker Desktop ou le service Docker."
+  docker compose version >/dev/null 2>&1 || die "Docker Compose is needed (docker compose)." \
+    "Docker Compose est nécessaire (docker compose)."
+}
+
+installed_mode() { cat "$STATE/mode" 2>/dev/null || true; }
+
+# Compose for the installation (demo or empty), under its own project name.
+dc() { (cd "$INSTALL" && docker compose -p "$PROJECT" "$@"); }
+# Compose for the development services, from the donka repository.
+dev_dc() { docker compose -p "$PROJECT-dev" -f "$DONKA_DIR/docker-compose.yml" "$@"; }
+
+# ----- Images ---------------------------------------------------------------------------------
+
+build_images() {
+  step "Building the images from this workspace (the first build takes a while)" \
+    "Construction des images depuis cet espace (la première prend du temps)"
+  local version
+  version="$(git -C "$DONKA_DIR" describe --tags --always 2>/dev/null || echo dev)"
+  docker build -t "$LOCAL_REGISTRY/donka-studio:$LOCAL_TAG" -f "$DONKA_DIR/apps/app/Dockerfile" \
+    --build-arg "SERVICE_VERSION=$version" "$DONKA_DIR"
+  local runtime="$WORKSPACE/donka-runtime"
+  [ -d "$runtime" ] || runtime="https://github.com/youmssi/donka-runtime.git#develop"
+  docker build -t "$LOCAL_REGISTRY/donka-runtime:$LOCAL_TAG" "$runtime"
+  if [ -d "$WORKSPACE/fieldkit" ]; then
+    docker build -t "$LOCAL_REGISTRY/fieldkit:$LOCAL_TAG" "$WORKSPACE/fieldkit"
+    FIELDKIT_IMAGE="$LOCAL_REGISTRY/fieldkit:$LOCAL_TAG"
+  else
+    FIELDKIT_IMAGE=""
+    say "Fieldkit is not in the workspace (private repository): it is left out." \
+      "Fieldkit n'est pas dans l'espace (dépôt privé) : il est laissé de côté."
+  fi
+  REGISTRY="$LOCAL_REGISTRY"; STUDIO_VERSION="$LOCAL_TAG"; RUNTIME_VERSION="$LOCAL_TAG"
+}
+
+local_images() {
+  REGISTRY="$LOCAL_REGISTRY"; STUDIO_VERSION="$LOCAL_TAG"; RUNTIME_VERSION="$LOCAL_TAG"
+  for name in donka-studio donka-runtime; do
+    docker image inspect "$LOCAL_REGISTRY/$name:$LOCAL_TAG" >/dev/null 2>&1 || die \
+      "$LOCAL_REGISTRY/$name:$LOCAL_TAG is not built: use --images source." \
+      "$LOCAL_REGISTRY/$name:$LOCAL_TAG n'est pas construite : utilise --images source."
+  done
+  FIELDKIT_IMAGE=""
+  if docker image inspect "$LOCAL_REGISTRY/fieldkit:$LOCAL_TAG" >/dev/null 2>&1; then
+    FIELDKIT_IMAGE="$LOCAL_REGISTRY/fieldkit:$LOCAL_TAG"
+  fi
+}
+
+pull_images() {
+  step "Pulling the published images" "Téléchargement des images publiées"
+  REGISTRY="$PUBLISHED_REGISTRY"; STUDIO_VERSION="latest"; RUNTIME_VERSION="latest"
+  docker pull -q "$REGISTRY/donka-studio:$STUDIO_VERSION" >/dev/null || die \
+    "Studio's image is private: log in first with the read token Donka gives you:
+  echo \"\$DONKA_REGISTRY_TOKEN\" | docker login ghcr.io -u <your GitHub user> --password-stdin" \
+    "L'image de Studio est privée : connecte-toi d'abord avec le jeton de lecture fourni par Donka :
+  echo \"\$DONKA_REGISTRY_TOKEN\" | docker login ghcr.io -u <ton utilisateur GitHub> --password-stdin"
+  docker pull -q "$REGISTRY/donka-runtime:$RUNTIME_VERSION" >/dev/null
+  if docker pull -q "$REGISTRY/fieldkit:latest" >/dev/null 2>&1; then
+    FIELDKIT_IMAGE="$REGISTRY/fieldkit:latest"
+  else
+    FIELDKIT_IMAGE=""
+    say "Fieldkit's image is not reachable with this login: it is left out." \
+      "L'image de Fieldkit n'est pas accessible avec cette connexion : elle est laissée de côté."
+  fi
+}
+
+# ----- The installation (demo, empty) ---------------------------------------------------------
+
+choose_ai() {
+  if [ -z "$AI" ]; then
+    AI="$(choose "Explain decisions with a language model?" "Expliquer les décisions avec un modèle de langage ?" 1 \
+      "none=$(t 'No' 'Non')" \
+      "ollama=$(t 'Ollama, on this machine (free, data stays here)' 'Ollama, sur cette machine (gratuit, les données restent ici)')" \
+      "api=$(t 'A paid API (Claude, OpenAI, Mistral…)' 'Une API payante (Claude, OpenAI, Mistral…)')")"
+  fi
+  case "$AI" in
+    none) ;;
+    ollama)
+      if [ -z "$MODEL" ]; then
+        MODEL="$(choose "Which model?" "Quel modèle ?" 1 \
+          "qwen3:8b=$(t 'qwen3:8b, recommended (about 5 GB, 8 GB of memory)' 'qwen3:8b, recommandé (environ 5 Go, 8 Go de mémoire)')" \
+          "qwen3:4b=$(t 'qwen3:4b, lighter and less precise (about 3 GB)' 'qwen3:4b, plus léger et moins précis (environ 3 Go)')" \
+          "other=$(t 'Another model from ollama.com/library' 'Un autre modèle de ollama.com/library')")"
+        [ "$MODEL" = other ] && MODEL="$(ask "Model name:" "Nom du modèle :" "mistral-small3.2")"
+      fi
+      EXPLAIN_API="openai"; EXPLAIN_URL="$OLLAMA_URL"; EXPLAIN_KEY="ollama" ;;
+    api)
+      [ -n "$API" ] || API="$(choose "Which kind of API?" "Quel type d'API ?" 1 \
+        "anthropic=$(t "Anthropic's Messages API (Claude)" "L'API Messages d'Anthropic (Claude)")" \
+        "openai=$(t 'OpenAI-compatible (OpenAI, Mistral, Groq, OpenRouter…)' 'Compatible OpenAI (OpenAI, Mistral, Groq, OpenRouter…)')")"
+      if [ "$API" = anthropic ]; then
+        URL="${URL:-$(ask "Its address:" "Son adresse :" "https://api.anthropic.com/v1/messages")}"
+        MODEL="${MODEL:-$(ask "The model:" "Le modèle :" "claude-opus-5-5")}"
+      else
+        URL="${URL:-$(ask "Its address:" "Son adresse :" "https://api.openai.com/v1/chat/completions")}"
+        MODEL="${MODEL:-$(ask "The model:" "Le modèle :" "gpt-5")}"
+      fi
+      EXPLAIN_KEY="${DONKA_EXPLAIN_API_KEY:-}"
+      if [ -z "$EXPLAIN_KEY" ] && interactive; then
+        read -r -s -p "$(t "Its key (not shown): " "Sa clé (non affichée) : ")" EXPLAIN_KEY </dev/tty; echo >/dev/tty
+      fi
+      [ -n "$EXPLAIN_KEY" ] || die "The API's key is needed: type it, or set DONKA_EXPLAIN_API_KEY." \
+        "La clé de l'API est nécessaire : tape-la, ou mets-la dans DONKA_EXPLAIN_API_KEY."
+      EXPLAIN_API="$API"; EXPLAIN_URL="$URL" ;;
+    *) die "--ai takes none, ollama or api." "--ai prend none, ollama ou api." ;;
+  esac
+}
+
+# donka-admin init, from the Studio image, in the installation folder.
+init_installation() {
+  step "Preparing the installation (donka-admin init)" "Préparation de l'installation (donka-admin init)"
+  mkdir -p "$INSTALL"
+  local args=(init --yes --registry "$REGISTRY" --studio-version "$STUDIO_VERSION"
+    --runtime-version "$RUNTIME_VERSION" --admin-email "$ADMIN_EMAIL")
+  [ "$MODE" = demo ] && args+=(--demo)
+  if [ "$AI" != none ]; then
+    args+=(--explain "$EXPLAIN_API" --explain-url "$EXPLAIN_URL" --explain-model "$MODEL")
+  fi
+  # The key goes by the environment, never on the command line.
+  DONKA_EXPLAIN_API_KEY="${EXPLAIN_KEY:-}" docker run --rm -u "$(id -u):$(id -g)" \
+    -e DONKA_EXPLAIN_API_KEY -v "$INSTALL:/install" -w /install \
+    "$REGISTRY/donka-studio:$STUDIO_VERSION" donka-admin "${args[@]}"
+}
+
+# docker-compose.override.yml: what this machine adds to the installation donka-admin wrote.
+write_override() {
+  local file="$INSTALL/docker-compose.override.yml"
+  {
+    echo "# Written by donka-local (DNK-108): Fieldkit and the local model next to the installation"
+    echo "# donka-admin init wrote. Changed on each \`./donka-local up\`."
+    echo "services:"
+    if [ "$MODE" = demo ]; then
+      cat <<'YAML'
+  app:
+    environment:
+      DONKA_DEMO_VISITORS: "true"
+      DONKA_DEMO_FIELDKIT_DIR: /var/lib/donka/wiring/fieldkit
+YAML
+    fi
+    if [ -n "$FIELDKIT_IMAGE" ]; then
+      echo "  fieldkit:"
+      echo "    image: $FIELDKIT_IMAGE"
+      echo "    environment:"
+      if [ "$MODE" = demo ]; then
+        cat <<'YAML'
+      FIELDKIT_FORMS: '[{"key":"pret-personnel","project":"retail-credit","decision":"credit-application"}]'
+      FIELDKIT_RUNTIME_URL: http://runtime:8080
+      FIELDKIT_RUNTIME_TOKEN_FILE: /var/lib/donka/wiring/fieldkit/fieldkit-runtime-token
+      FIELDKIT_STUDIO_URL: http://app:8080
+      FIELDKIT_STUDIO_TOKEN_FILE: /var/lib/donka/wiring/fieldkit/fieldkit-studio-token
+    # It restarts until Studio has written its tokens, at the demo's first start.
+    volumes: ["wiring:/var/lib/donka/wiring:ro"]
+    depends_on:
+      runtime: { condition: service_started }
+YAML
+      else
+        cat <<'YAML'
+      FIELDKIT_FORMS: '[{"key":"demo","file":"/app/examples/demo.json"}]'
+YAML
+      fi
+      cat <<'YAML'
+    ports: ["127.0.0.1:8070:8070"]
+    restart: unless-stopped
+YAML
+    fi
+    if [ "$AI" = ollama ]; then
+      cat <<YAML
+  ollama:
+    image: $OLLAMA_IMAGE
+    volumes: ["ollama:/root/.ollama"]
+    ports: ["127.0.0.1:11434:11434"]
+    restart: unless-stopped
+YAML
+    fi
+    echo "volumes:"
+    echo "  # Its own database volume, apart from the development services' and a real installation's."
+    echo "  postgres:"
+    echo "    name: donka-local-postgres-18"
+    if [ "$AI" = ollama ]; then echo "  ollama:"; fi
+  } >"$file"
+}
+
+wait_for_studio() {
+  step "Waiting for Studio" "Attente de Studio"
+  for _ in $(seq 1 120); do
+    if curl -fsS "$STUDIO_URL/api/v1/health" >/dev/null 2>&1; then return 0; fi
+    sleep 3
+  done
+  dc logs --tail 40 app >&2 || true
+  die "Studio did not answer within 6 minutes; its log is above." \
+    "Studio n'a pas répondu en 6 minutes ; son journal est ci-dessus."
+}
+
+pull_model() {
+  step "Downloading the model $MODEL into Ollama (once)" "Téléchargement du modèle $MODEL dans Ollama (une fois)"
+  for _ in $(seq 1 30); do dc exec -T ollama ollama list >/dev/null 2>&1 && break; sleep 2; done
+  dc exec -T ollama ollama pull "$MODEL"
+}
+
+up_installation() {
+  local previous
+  previous="$(installed_mode)"
+  if [ -n "$previous" ] && [ "$previous" != "$MODE" ]; then
+    say "An installation in mode '$previous' exists. Its data is deleted to start '$MODE'." \
+      "Une installation en mode « $previous » existe. Ses données sont supprimées pour lancer « $MODE »."
+    [ "$(ask "Continue? (y/n)" "Continuer ? (o/n)" "$(t y o)")" = "$(t y o)" ] || exit 0
+    reset_all
+  fi
+  dev_dc down >/dev/null 2>&1 || true
+  choose_ai
+  case "$IMAGES" in
+    published) pull_images ;;
+    local) local_images ;;
+    *) build_images ;;
+  esac
+  if [ ! -f "$INSTALL/donka.yaml" ]; then
+    init_installation
+  elif [ "$AI" != none ]; then
+    say "The installation exists: its language model stays as donka.yaml says." \
+      "L'installation existe : son modèle de langage reste celui de donka.yaml."
+  fi
+  echo "$MODE" >"$STATE/mode"
+  write_override
+  step "Starting Donka" "Démarrage de Donka"
+  dc up -d
+  if [ "$AI" = ollama ]; then pull_model; fi
+  wait_for_studio
+  summary
+}
+
+# ----- Development services -------------------------------------------------------------------
+
+up_dev() {
+  if [ -n "$(installed_mode)" ]; then dc stop >/dev/null 2>&1 || true; fi
+  step "Starting PostgreSQL, SILO and Mailpit for development" \
+    "Démarrage de PostgreSQL, SILO et Mailpit pour le développement"
+  dev_dc up -d postgres minio minio-init mailpit
+  if [ "$AI" = ollama ]; then
+    docker run -d --name donka-local-ollama -p 127.0.0.1:11434:11434 -v donka-local-ollama:/root/.ollama \
+      "$OLLAMA_IMAGE" >/dev/null 2>&1 || docker start donka-local-ollama >/dev/null
+    docker exec donka-local-ollama ollama pull "${MODEL:-qwen3:8b}"
+  fi
+  cat <<EOF
+
+$(t "Development services are up. Run each product from its repository:" "Les services de développement tournent. Lance chaque produit depuis son dépôt :")
+  Studio (API)  cd donka && cp -n .env.example .env && cargo run -p donka-app
+  Studio (web)  cd donka/apps/web && pnpm install && pnpm dev
+  Runtime       cd donka-runtime && cargo run
+  Fieldkit      cd fieldkit && pnpm install && pnpm dev
+  CLI           cd donka-cli && pnpm install && pnpm build
+$(t "Database" "Base de données") postgres://donka:donka@127.0.0.1:5432/donka · SILO http://127.0.0.1:9001 · Mailpit $MAILPIT_URL
+EOF
+  if [ "$AI" = ollama ]; then
+    echo "DONKA_EXPLAIN_API=openai DONKA_EXPLAIN_URL=http://127.0.0.1:11434/v1/chat/completions DONKA_EXPLAIN_MODEL=${MODEL:-qwen3:8b} DONKA_EXPLAIN_API_KEY=ollama"
+  fi
+}
+
+# ----- Other commands -------------------------------------------------------------------------
+
+summary() {
+  local link
+  link="$(dc logs app 2>/dev/null | grep -Eo 'https?://[^ ]*setup-password[^ ]*' | tail -n 1 || true)"
+  echo
+  say "Donka is running ($MODE):" "Donka tourne ($MODE) :"
+  echo "  Studio    $STUDIO_URL"
+  echo "  Runtime   $RUNTIME_URL"
+  if [ -n "${FIELDKIT_IMAGE:-}" ]; then echo "  Fieldkit  $FIELDKIT_URL"; fi
+  echo "  Mailpit   $MAILPIT_URL"
+  if [ "$MODE" = demo ]; then
+    say "In Studio, \"Try the demo\" signs you in without a password. Fieldkit's form goes to the
+Runtime, and the request appears in Studio under the Retail credit project." \
+      "Dans Studio, « Essayer la démo » te connecte sans mot de passe. Le formulaire de Fieldkit
+part au Runtime, et la demande apparaît dans Studio sous le projet Crédit aux particuliers."
+  fi
+  if [ -n "$link" ]; then
+    say "Choose $ADMIN_EMAIL's password with this one-time link:" \
+      "Choisis le mot de passe de $ADMIN_EMAIL avec ce lien à usage unique :"
+    echo "  $link"
+  fi
+}
+
+status() {
+  local mode
+  mode="$(installed_mode)"
+  if [ -n "$mode" ]; then
+    say "Installation: $mode ($INSTALL)" "Installation : $mode ($INSTALL)"
+    dc ps
+  else
+    say "No installation yet." "Pas encore d'installation."
+  fi
+  if [ -n "$(dev_dc ps -q 2>/dev/null)" ]; then
+    say "Development services:" "Services de développement :"
+    dev_dc ps
+  fi
+}
+
+stop_all() {
+  if [ -n "$(installed_mode)" ]; then dc stop; fi
+  dev_dc stop >/dev/null 2>&1 || true
+  docker stop donka-local-ollama >/dev/null 2>&1 || true
+  say "Stopped. Data is kept: ./donka-local up starts it again." \
+    "Arrêté. Les données sont gardées : ./donka-local up relance."
+}
+
+reset_all() {
+  if [ -n "$(installed_mode)" ]; then dc down -v --remove-orphans || true; fi
+  dev_dc down -v >/dev/null 2>&1 || true
+  docker rm -f donka-local-ollama >/dev/null 2>&1 || true
+  rm -rf "$INSTALL" "$STATE/mode"
+  say "Installation and its data deleted (downloaded models are kept)." \
+    "Installation et données supprimées (les modèles téléchargés sont gardés)."
+}
+
+update_repos() {
+  bash "$DONKA_DIR/workspace/get.sh" "$WORKSPACE"
+}
+
+menu() {
+  echo
+  say "Donka on this machine" "Donka sur cette machine"
+  local mode
+  mode="$(installed_mode)"
+  [ -n "$mode" ] && say "Current installation: $mode" "Installation actuelle : $mode"
+  local action
+  action="$(choose "What do you want to do?" "Que veux-tu faire ?" 1 \
+    "demo=$(t 'Start the demo: Studio, Runtime and Fieldkit, connected, fictional data' 'Lancer la démo : Studio, Runtime et Fieldkit, connectés, données fictives')" \
+    "empty=$(t 'Install from zero, as a customer does' 'Installer de zéro, comme un client')" \
+    "dev=$(t 'Start only the development services' 'Lancer seulement les services de développement')" \
+    "status=$(t 'See what runs' 'Voir ce qui tourne')" \
+    "logs=$(t 'Follow the logs' 'Suivre les journaux')" \
+    "stop=$(t 'Stop everything (data kept)' 'Tout arrêter (données gardées)')" \
+    "reset=$(t 'Delete the installation and its data' "Supprimer l'installation et ses données")" \
+    "update=$(t 'Bring every repository up to date' 'Mettre à jour tous les dépôts')" \
+    "quit=$(t 'Quit' 'Quitter')")"
+  case "$action" in
+    demo|empty|dev)
+      MODE="$action"
+      [ "$MODE" = dev ] || IMAGES="$(choose "Which images?" "Quelles images ?" 1 \
+        "source=$(t 'Built from this workspace' 'Construites depuis cet espace')" \
+        "published=$(t 'The published releases' 'Les versions publiées')")"
+      [ "$MODE" != empty ] || ADMIN_EMAIL="$(ask "First administrator's email:" "E-mail du premier administrateur :" "$ADMIN_EMAIL")"
+      run_up ;;
+    status) status ;;
+    logs) need_docker; dc logs -f --tail 50 ;;
+    stop) stop_all ;;
+    reset)
+      if [ "$(ask "Delete everything? (y/n)" "Tout supprimer ? (o/n)" "n")" = "$(t y o)" ]; then reset_all; fi ;;
+    update) update_repos ;;
+    quit) ;;
+  esac
+}
+
+run_up() {
+  need_docker
+  mkdir -p "$STATE"
+  case "$MODE" in
+    demo|empty) up_installation ;;
+    dev) up_dev ;;
+    *) die "--mode takes demo, empty or dev." "--mode prend demo, empty ou dev." ;;
+  esac
+}
+
+# ----- Arguments ------------------------------------------------------------------------------
+
+MODE=""; IMAGES="source"; AI=""; MODEL=""; API=""; URL=""; YES=false
+ADMIN_EMAIL="admin@donka.local"; FIELDKIT_IMAGE=""; EXPLAIN_KEY=""
+command="${1:-menu}"
+[ $# -gt 0 ] && shift
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --mode) MODE="${2:?}"; shift 2 ;;
+    --images) IMAGES="${2:?}"; shift 2 ;;
+    --ai) AI="${2:?}"; shift 2 ;;
+    --model) MODEL="${2:?}"; shift 2 ;;
+    --api) API="${2:?}"; shift 2 ;;
+    --url) URL="${2:?}"; shift 2 ;;
+    --admin-email) ADMIN_EMAIL="${2:?}"; shift 2 ;;
+    --lang) [ "${2:?}" = fr ] && FR=true || FR=false; shift 2 ;;
+    --yes|-y) YES=true; shift ;;
+    *) [ "$command" = logs ] && break; die "Unknown option $1 (./donka-local help)." "Option inconnue $1 (./donka-local help)." ;;
+  esac
+done
+case "$IMAGES" in source|published|local) ;; *) die "--images takes source, published or local." "--images prend source, published ou local." ;; esac
+
+case "$command" in
+  menu) menu ;;
+  up)
+    if [ -z "$MODE" ]; then MODE="$(choose "Which mode?" "Quel mode ?" 1 "demo=demo" "empty=empty" "dev=dev")"; fi
+    if $YES && [ -z "$AI" ]; then AI=none; fi
+    run_up ;;
+  status) need_docker; status ;;
+  logs) need_docker; dc logs -f --tail 50 "$@" ;;
+  stop) need_docker; stop_all ;;
+  reset) need_docker; reset_all ;;
+  update) update_repos ;;
+  help|-h|--help) sed -n '2,25p' "$self" | sed 's/^# \{0,1\}//' ;;
+  *) die "Unknown command $command (./donka-local help)." "Commande inconnue $command (./donka-local help)." ;;
+esac

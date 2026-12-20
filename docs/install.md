@@ -19,6 +19,8 @@ Studio publishes releases to the `releases` volume, which the staging Runtime se
 when a deployment changes it; Studio wires the Runtime to its decision log at first start
 (the token is in the `wiring` volume). Expose Studio and the Runtime through your reverse proxy
 (TLS), not directly. To build Donka from source instead, see [CONTRIBUTING.md](../CONTRIBUTING.md).
+To try everything on your own computer in two commands, demo and Fieldkit included, see
+[Donka on your machine](local.md).
 
 ## 1. Install
 
@@ -42,6 +44,11 @@ docker compose up -d
    unattended upgrades. It shows a summary before writing anything. Every answer can also be
    given as an option (`--public-url`, `--admin-email`, `--role`…, see `donka-admin --help`);
    with `--yes`, or without a terminal (no `-it`), init asks nothing and takes the defaults.
+   The language model is set with `--explain anthropic|openai --explain-url <url>
+   --explain-model <model>`, its key passed in the `DONKA_EXPLAIN_API_KEY` variable
+   (`docker run -e DONKA_EXPLAIN_API_KEY …`), never on the command line. `openai` covers every
+   OpenAI-compatible endpoint: OpenAI, Mistral, or an Ollama on your own server
+   (`http://<host>:11434/v1/chat/completions`, any key).
 2. It writes, in the folder:
 
    | File | What it holds |

@@ -135,6 +135,10 @@ pub struct Config {
     /// fake credit bureau at `/demo-bureau`, to callers that send this key, and the demo
     /// project's connector calls it there. A secret. Unset: the bureau runs as its own service.
     pub demo_bureau_key: Option<String>,
+    /// The demo on one machine (DNK-108, `DONKA_DEMO_FIELDKIT_DIR`, needs `DONKA_DEMO`): Studio
+    /// writes, in this folder, the two tokens Fieldkit sends the demo project's requests with
+    /// (one for the staging Runtime, one for the intake route), so nobody copies them by hand.
+    pub demo_fieldkit_dir: Option<PathBuf>,
     /// The release feed Studio checks once a day for a newer Donka (DNK-64); `None` with
     /// `DONKA_UPDATE_CHECK=false`, for installations without internet access.
     pub update_check_url: Option<String>,
@@ -359,6 +363,15 @@ impl Config {
                 "needs DONKA_DEMO=true: the bureau answers the demo project",
             ));
         }
+        let demo_fieldkit_dir = get("DONKA_DEMO_FIELDKIT_DIR")
+            .filter(|v| !v.trim().is_empty())
+            .map(PathBuf::from);
+        if demo_fieldkit_dir.is_some() && !demo {
+            return Err(invalid(
+                "DONKA_DEMO_FIELDKIT_DIR",
+                "needs DONKA_DEMO=true: the tokens give Fieldkit the demo project",
+            ));
+        }
         let local_sign_in_allowlist = get("DONKA_LOCAL_SIGN_IN_ALLOWLIST")
             .unwrap_or_default()
             .split(',')
@@ -433,6 +446,7 @@ impl Config {
             demo_visitors,
             free_plan: boolean(&get, "DONKA_FREE_PLAN", false)?,
             demo_bureau_key,
+            demo_fieldkit_dir,
             update_check_url: if boolean(&get, "DONKA_UPDATE_CHECK", true)? {
                 Some(
                     get("DONKA_UPDATE_CHECK_URL")
@@ -1220,6 +1234,18 @@ mod tests {
         assert_eq!(
             load(&[("DONKA_DEMO_BUREAU_KEY", "k")]).unwrap_err().var,
             "DONKA_DEMO_BUREAU_KEY"
+        );
+    }
+
+    #[test]
+    fn studio_wires_fieldkit_only_in_a_demo() {
+        assert_eq!(load(&[]).unwrap().demo_fieldkit_dir, None);
+        let dir = "/var/lib/donka/wiring/fieldkit";
+        let config = load(&[("DONKA_DEMO", "true"), ("DONKA_DEMO_FIELDKIT_DIR", dir)]).unwrap();
+        assert_eq!(config.demo_fieldkit_dir, Some(PathBuf::from(dir)));
+        assert_eq!(
+            load(&[("DONKA_DEMO_FIELDKIT_DIR", dir)]).unwrap_err().var,
+            "DONKA_DEMO_FIELDKIT_DIR"
         );
     }
 

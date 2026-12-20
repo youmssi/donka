@@ -82,6 +82,15 @@ Request ───▶ Fieldkit form ─▶ Customer backend ──evaluate──�
 
 ## Install
 
+**Everything on your machine, in two commands** (Studio, the Runtime and Fieldkit, connected,
+with a language model on the machine or a paid API): [Donka on your machine](docs/local.md)
+([français](docs/local.fr.md)).
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/youmssi/donka/develop/workspace/get.sh | bash
+cd donka-workspace && ./donka-local
+```
+
 Studio, a Runtime, PostgreSQL and MinIO on one server, with defaults that work out of the box:
 
 ```bash
