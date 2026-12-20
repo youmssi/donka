@@ -624,14 +624,19 @@ bank does not want, so the portal collects declarations only and the branch veri
 
 #### Decisions
 Recorded 2026-10-27 from the pilot requirements (cahier des charges v3.0, PQ-01 to PQ-10,
-SE-01, SE-02, DO-03). Phase 2, in the agreed order; not pulled into Phase 1.
+SE-01, SE-02, DO-03). Phase 2, in the agreed order; not pulled into Phase 1. Built 2026-12-20:
+the call-back number goes from Fieldkit straight to Studio's intake route
+(`POST /api/v1/intake/callbacks`), one per request within 24 hours of the result, sealed with
+the answers, and erased after `DONKA_INTAKE_CALLBACK_DAYS` (30 by default) unless a file is
+opened on the request (DNK-81 opens files). The indicative cost is one more output field the
+release names (`x-donka.form.result.cost`), never shown with an unfavourable result.
 
 #### Acceptance criteria
-- [ ] A public Fieldkit form, per product, renders from the release's input contract with band answers and conditional questions; it accepts no file upload and no identity or account number
-- [ ] The result is favourable, to review or unfavourable, labelled non-binding, with the documents to bring and an optional indicative cost
-- [ ] An unfavourable result is worded neutrally; a reason flagged as confidential in the contract (for example anti-money-laundering) is never shown
-- [ ] Each submission gets a reference code; a phone number for a call back is stored only after explicit, timestamped consent and is erased after a configurable delay when no file is opened
-- [ ] The public form runs in an exposed zone separate from Studio and the Runtime's internal API, with request limits and bot protection; a deployment guide shows the network layout
+- [x] A public Fieldkit form, per product, renders from the release's input contract with band answers and conditional questions; it accepts no file upload and no identity or account number
+- [x] The result is favourable, to review or unfavourable, labelled non-binding, with the documents to bring and an optional indicative cost
+- [x] An unfavourable result is worded neutrally; a reason flagged as confidential in the contract (for example anti-money-laundering) is never shown
+- [x] Each submission gets a reference code; a phone number for a call back is stored only after explicit, timestamped consent and is erased after a configurable delay when no file is opened
+- [x] The public form runs in an exposed zone separate from Studio and the Runtime's internal API, with request limits and bot protection; a deployment guide shows the network layout
 
 ---
 
