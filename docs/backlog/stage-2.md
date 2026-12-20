@@ -106,12 +106,12 @@ Confirmed 2026-11-19:
 | Production approval review | Diff of versions and contract | Swap-in/swap-out for a chosen period: outcome mix before and after, and an outcome-to-outcome table |
 
 #### Acceptance criteria
-- [ ] An owner starts a run for a decision and period; it reports progress, can be cancelled, and a second run for the project waits
+- [x] An owner starts a run for a decision and period; it reports progress, can be cancelled, and a second run for the project waits
 - [x] The result shows records compared, the outcome mix before and after and the outcome-to-outcome table; each changed cell lists its records
-- [ ] Records that cannot be compared (a connector call the original did not make, input the new contract rejects, an evaluation error, a time-dependent expression) are counted by reason, never dropped
-- [ ] Runs are bounded by configuration and audited with the number of records read; personal input stays encrypted at rest
+- [x] Records that cannot be compared (a connector call the original did not make, input the new contract rejects, an evaluation error, a time-dependent expression) are counted by reason, never dropped
+- [x] Runs are bounded by configuration and audited with the number of records read; personal input stays encrypted at rest
 - [x] Another project's members see nothing; an empty period shows an empty state
-- [ ] The table scrolls inside its area at 390 px; strings in English and French; tests cover each criterion above
+- [x] The table scrolls inside its area at 390 px; strings in English and French; tests cover each criterion above
 
 #### Out of scope
 Risk impact (needs repayment outcomes, a later candidate); the playground view (DNK-58);

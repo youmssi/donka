@@ -197,6 +197,8 @@ test('a separate owner rejects and approves production; an owner rolls back only
     await expect(swap).toHaveCount(1);
     await expect(swap.getByRole('cell', { name: '36', exact: true })).toBeVisible();
     await expect(swap.getByText(firstRecordId, { exact: true })).toBeVisible();
+    // The transition table scrolls inside its own area: the page never scrolls sideways, 390 px included.
+    expect(await owner.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     const analysisResponse = await admin.get(`${path}/approvals/${secondApproval.id}/analysis`);
     await expect(analysisResponse).toBeOK();
     const savedAnalysis: { status: string; result?: { recordsCompared: number } } = await analysisResponse.json();
