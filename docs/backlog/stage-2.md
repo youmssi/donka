@@ -800,6 +800,109 @@ it adds nothing a customer installation does not have, except Fieldkit and Ollam
 
 ---
 
+## AI authoring
+
+The approved Phase 2 workflow (delivery plan, steps 1 to 6) as stories, on ADR-013. Confirmed
+2026-12-20: models are reached through Ollama on the customer's machine or a paid API the
+customer plugs in, on the one model setting explanations already use. Order: DNK-109, DNK-113's
+evaluation set with DNK-110, then DNK-111, DNK-112 and DNK-114.
+
+### DNK-109 — One language model for explanations and authoring
+
+**Type:** feature · **Repos:** S · **Dependencies:** DNK-19 · **Size:** M
+
+#### Why
+Explanations already reach the customer's model through Anthropic's Messages API or an
+OpenAI-compatible endpoint, which Ollama serves. Authoring needs the same endpoint, with answers
+it can parse, without a second setting to keep in step.
+
+#### Decisions
+ADR-013: the client moves out of `crates/explain` into a shared crate; authoring uses the
+explanations' endpoint, protocol and key, with an optional `DONKA_AUTHORING_MODEL` on the same
+endpoint. Structured answers use the protocol's JSON output where it exists and a JSON-only
+instruction with a schema check otherwise, so a small local model is held to the same format.
+
+#### Acceptance criteria
+- [ ] Explanations and authoring call the model through one client; explanations behave exactly as before (their tests unchanged)
+- [ ] A structured request returns JSON that matches the given schema, or a typed error after a bounded number of retries; both protocols are tested against recorded answers, Ollama's included
+- [ ] `DONKA_AUTHORING_MODEL` names another model on the same endpoint; `donka-admin doctor` checks the authoring model when the module is on
+- [ ] Authoring is a module turned on or off with `donka-admin modules`, within the licence, off when no model is configured
+
+### DNK-110 — A document library per project
+
+**Type:** feature · **Repos:** S · **Dependencies:** DNK-109 · **Size:** M
+
+#### Why
+The assistant must work from the lender's own procedures and policies, and every proposed rule
+must point to the paragraph it comes from.
+
+#### Acceptance criteria
+- [ ] Editors upload PDF, Word (DOCX), Markdown and text documents to a project; each upload of the same name is a new version, older ones kept and readable
+- [ ] Each version is split into sections with its page and heading, shown with the document; a scanned PDF without text is refused with a message, not read wrong
+- [ ] Access follows project permissions; documents are encrypted at rest, audited when uploaded, read or deleted, and bounded in size by configuration
+- [ ] Strings in English and French; the library reads at 390 px; tests cover each criterion above
+
+### DNK-111 — The assistant drafts rules from the documents, checked by the engine
+
+**Type:** feature · **Repos:** S · **Dependencies:** DNK-109, DNK-110, DNK-113 · **Size:** L
+
+#### Why
+An analyst should start a decision from the policy rather than from a blank graph, and see,
+before accepting anything, which rule comes from which paragraph and whether it works.
+
+#### Decisions
+ADR-013: the model returns a proposal (graph changes, contract fields, scenarios, questions,
+sources); Studio checks it with the engine, the contract checker and the scenarios, sends the
+errors back at most `DONKA_AUTHORING_ATTEMPTS` times, and shows a diff. Nothing reaches the draft
+until an editor accepts it.
+
+#### Acceptance criteria
+- [ ] From chosen documents, an editor asks for a new decision or a change to one; the proposal covers graph, tables, expressions, the input contract (with its form hints) and scenarios
+- [ ] Each change cites its document sections; a change without a source is marked as the model's assumption; missing or conflicting requirements come back as questions
+- [ ] Every proposal is checked before it is shown: JDM schema, the engine through `DecisionRuntime`, the contract check and its scenarios in the simulator; failures are returned to the model, and what still fails is shown as failed
+- [ ] The editor accepts all or part of a proposal; the draft changes as their edit, with the proposal, sources and checks in the audit log; release and approval are unchanged
+- [ ] Works with Ollama and a paid API; strings in English and French; tests cover each criterion with recorded model answers
+
+### DNK-112 — Chat that explains and revises rules, forms and mappings
+
+**Type:** feature · **Repos:** S · **Dependencies:** DNK-111 · **Size:** M
+
+#### Acceptance criteria
+- [ ] Beside the editor, a conversation per decision explains the rules and answers questions from the graph and the documents, with sources
+- [ ] A request to change something returns a proposal through DNK-111's checks and diff, never a direct edit
+- [ ] Conversations are kept per decision with who asked, readable by the project's members, audited, and deleted with the project
+- [ ] Built on shadcn chat, message and attachment components; strings in English and French; 390 px; tests cover each criterion above
+
+### DNK-113 — Measured authoring accuracy, published per model
+
+**Type:** quality · **Repos:** S, docs · **Dependencies:** DNK-109 · **Size:** M
+
+#### Why
+Accuracy must be measured, not assumed, and a customer choosing between Ollama and a paid API
+needs the numbers.
+
+#### Acceptance criteria
+- [ ] A fixed set of fictional policies (credit, KYC, mobile money, SME), each with the expected decision, scenarios and the points the policy leaves open
+- [ ] One command runs the set against a configured model and reports: proposals valid on the first and last attempt, scenarios passed, changes with a correct source, open points raised as questions, time and tokens
+- [ ] Results for Ollama (a small and a recommended model) and at least one paid API are published in the documentation with the date and model versions
+- [ ] CI runs the set nightly on a small Ollama model and fails on a drop beyond a margin; the paid run is manual, with a key the owner adds
+
+### DNK-114 — The playground: form, rules and proposal side by side
+
+**Type:** feature · **Repos:** S · **Dependencies:** DNK-111 · **Size:** M
+
+#### Decisions
+Confirmed 2026-10-25: a mode of the editor's simulator panel (form input, proposed diff side by
+side), not a separate page; one evaluation path through `DecisionRuntime`.
+
+#### Acceptance criteria
+- [ ] The simulator takes its input through the decision's form, as Fieldkit shows it
+- [ ] Connector responses can be set by hand for a run, without calling the connector
+- [ ] A proposal runs next to the current draft on the same input, with both results, traces and the cited sources
+- [ ] Strings in English and French; 390 px; tests cover each criterion above
+
+---
+
 ## Later candidates (not agreed)
 
 Kept for the phase-entry discussion; each needs its own story and the owner's agreement.
