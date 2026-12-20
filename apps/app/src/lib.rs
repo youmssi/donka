@@ -12,6 +12,7 @@ pub mod error;
 pub mod extract;
 pub mod index_people;
 pub mod install;
+pub mod intake_worker;
 pub mod licence;
 pub mod load;
 pub mod oidc;
@@ -358,6 +359,13 @@ pub fn router(state: AppState, api_base_path: &str, web_dir: Option<&Path>) -> R
         .routes(routes!(routes::decision_log::replay))
         .routes(routes!(routes::decision_log::explain))
         .routes(routes!(routes::intake::get))
+        .routes(routes!(routes::queue::list))
+        .routes(routes!(routes::queue::follow_up))
+        .routes(routes!(routes::queue::assign))
+        .routes(routes!(routes::queue::status))
+        .routes(routes!(routes::queue::log_call, routes::queue::calls))
+        .routes(routes!(routes::queue::rules, routes::queue::add_rule))
+        .routes(routes!(routes::queue::remove_rule))
         .routes(routes!(
             routes::analysis::start,
             routes::analysis::latest_for_approval

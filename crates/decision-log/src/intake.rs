@@ -137,6 +137,10 @@ pub struct Submission {
     pub reference: String,
     pub mode: IntakeMode,
     pub payload: IntakePayload,
+    /// The result Fieldkit showed (DNK-81), kept in clear for the queue's filters.
+    pub outcome: Option<crate::queue::Outcome>,
+    /// The branch the applicant chose, when the form asks (DNK-81).
+    pub branch: Option<String>,
 }
 
 /// Where a request was stored.
@@ -218,10 +222,19 @@ impl DecisionLog {
             reference,
             mode,
             payload,
+            outcome,
+            branch,
         } = submission;
+        let branch = branch
+            .map(|branch| branch.trim().to_owned())
+            .filter(|branch| !branch.is_empty());
         let text_ok =
             |text: &str| !text.trim().is_empty() && text.chars().count() <= MAX_INTAKE_TEXT_CHARS;
-        if !text_ok(&reference) || !text_ok(&decision_key) || !payload.answers.is_object() {
+        if !text_ok(&reference)
+            || !text_ok(&decision_key)
+            || branch.as_deref().is_some_and(|branch| !text_ok(branch))
+            || !payload.answers.is_object()
+        {
             return Err(DecisionLogError::InvalidRequest);
         }
         let plaintext =
@@ -244,10 +257,17 @@ impl DecisionLog {
         }
         let id = Uuid::new_v4();
         let sealed = self.cipher.seal(id, &plaintext)?;
+        let now = self.clock.now();
+        let mut tx = self.pool.begin().await?;
+        // A rule gives the request its owner as it arrives (DNK-81).
+        let assignee =
+            crate::queue::assignee_for(&mut tx, project_id, &decision_key, branch.as_deref())
+                .await?;
         let inserted: Option<Uuid> = sqlx::query_scalar(
             "INSERT INTO intake_requests (id, project_id, release_id, environment, decision_key, \
-             decision_id, reference, mode, received_at, token_id, key_id, nonce, payload) \
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) \
+             decision_id, reference, mode, received_at, token_id, key_id, nonce, payload, \
+             outcome, branch, assignee_id, assigned_at) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17) \
              ON CONFLICT (reference) DO NOTHING RETURNING id",
         )
         .bind(id)
@@ -258,13 +278,18 @@ impl DecisionLog {
         .bind(decision_id)
         .bind(&reference)
         .bind(mode.as_str())
-        .bind(self.clock.now())
+        .bind(now)
         .bind(token.id)
         .bind(&sealed.key_id)
         .bind(&sealed.nonce)
         .bind(&sealed.ciphertext)
-        .fetch_optional(&self.pool)
+        .bind(outcome.map(crate::queue::Outcome::as_str))
+        .bind(&branch)
+        .bind(assignee)
+        .bind(assignee.map(|_| now))
+        .fetch_optional(&mut *tx)
         .await?;
+        tx.commit().await?;
         if inserted.is_some() {
             return Ok(Stored { id, project_id });
         }

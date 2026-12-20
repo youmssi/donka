@@ -167,6 +167,22 @@ pub enum Action {
     #[serde(rename = "intake_callbacks.erased")]
     #[sqlx(rename = "intake_callbacks.erased")]
     IntakeCallbacksErased,
+    /// A request was given to a member, or to nobody (DNK-81).
+    #[serde(rename = "intake_request.assigned")]
+    #[sqlx(rename = "intake_request.assigned")]
+    IntakeRequestAssigned,
+    #[serde(rename = "intake_request.status_changed")]
+    #[sqlx(rename = "intake_request.status_changed")]
+    IntakeRequestStatusChanged,
+    #[serde(rename = "intake_call.logged")]
+    #[sqlx(rename = "intake_call.logged")]
+    IntakeCallLogged,
+    #[serde(rename = "intake_rule.created")]
+    #[sqlx(rename = "intake_rule.created")]
+    IntakeRuleCreated,
+    #[serde(rename = "intake_rule.removed")]
+    #[sqlx(rename = "intake_rule.removed")]
+    IntakeRuleRemoved,
     /// Records older than the retention period were deleted; no actor.
     #[serde(rename = "decision_log.purged")]
     #[sqlx(rename = "decision_log.purged")]
@@ -320,6 +336,11 @@ impl Action {
             Self::DecisionRecordReplayed => "decision_record.replayed",
             Self::IntakeRequestViewed => "intake_request.viewed",
             Self::IntakeCallbacksErased => "intake_callbacks.erased",
+            Self::IntakeRequestAssigned => "intake_request.assigned",
+            Self::IntakeRequestStatusChanged => "intake_request.status_changed",
+            Self::IntakeCallLogged => "intake_call.logged",
+            Self::IntakeRuleCreated => "intake_rule.created",
+            Self::IntakeRuleRemoved => "intake_rule.removed",
             Self::DecisionLogPurged => "decision_log.purged",
             Self::DecisionLogResealed => "decision_log.resealed",
             Self::DecisionLogSettingsUpdated => "decision_log.settings_updated",

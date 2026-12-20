@@ -651,13 +651,17 @@ slice of the Phase 3 Case Tracker, limited to intake.
 
 #### Decisions
 Recorded 2026-10-27 from the pilot requirements (CA-01 to CA-05, CA-10, NO-01). Phase 2.
-Analysis, committee, minutes and disbursement stay in the bank's existing process.
+Analysis, committee, minutes and disbursement stay in the bank's existing process. Built
+2026-12-21: "real time" is a list that refreshes every 15 seconds; calls log an outcome and the
+next appointment with no free text, so no personal data is stored in clear; the target delay is
+`DONKA_INTAKE_CONTACT_HOURS` (24 by default). Studio takes the result and branch with each
+request; Fieldkit sends them in its own change.
 
 #### Acceptance criteria
-- [ ] Staff see pre-qualified requests in real time, filtered by product, branch, result, status and age
-- [ ] A request is assigned manually or by a configurable rule (branch, product), and each call is logged with date, outcome and next appointment
-- [ ] Statuses are pre-qualified, contacted, in verification, complete and sent on, abandoned, not eligible
-- [ ] Requests not contacted within the target delay are flagged and the owner is emailed
+- [x] Staff see pre-qualified requests in real time, filtered by product, branch, result, status and age
+- [x] A request is assigned manually or by a configurable rule (branch, product), and each call is logged with date, outcome and next appointment
+- [x] Statuses are pre-qualified, contacted, in verification, complete and sent on, abandoned, not eligible
+- [x] Requests not contacted within the target delay are flagged and the owner is emailed
 
 ---
 
@@ -942,9 +946,15 @@ The services were built one story at a time. A customer runs them together: sett
 logs, errors and versions should read the same everywhere, so the installation behaves as one
 tool and one operator runbook covers it.
 
+#### Decisions
+The standard is [service-standard.md](../engineering/service-standard.md) (2026-12-20). Changes
+are additive: routes and fields clients use today stay. The Runtime's unprefixed settings, the
+error code styles of Studio and the Runtime, and the English-only CLI are kept, each with its
+reason on that page.
+
 #### Acceptance criteria
-- [ ] A written standard (in docs) covers settings names and secret files (`*_FILE`), health and readiness routes, structured JSON logs with the same field names and the request or decision reference, error bodies with a stable code, version reporting, image user and ports, and the languages offered
-- [ ] Each service is checked against it, in a table per service; each gap is fixed or recorded as a story with its reason
+- [x] A written standard (in docs) covers settings names and secret files (`*_FILE`), health and readiness routes, structured JSON logs with the same field names and the request or decision reference, error bodies with a stable code, version reporting, image user and ports, and the languages offered
+- [ ] Each service is checked against it, in a table per service; each gap is fixed or recorded as a story with its reason (checked and recorded; fixes follow, one pull request per repository)
 - [ ] `donka-admin doctor` and `donka-local status` report every service the same way
 - [ ] CI checks the parts that can be checked (health routes, log format, `*_FILE` support) in each repository
 
