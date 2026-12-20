@@ -903,6 +903,58 @@ side), not a separate page; one evaluation path through `DecisionRuntime`.
 
 ---
 
+## One tool: documentation, a common standard, then each service's limits
+
+Asked by the owner on 2026-12-20: before pushing any one service further, every service follows
+one standard and works as a single tool; the documentation finds the steps of any action from a
+keyword, with pictures; then each service's limits are measured and listed. Order: DNK-115 and
+DNK-116, then DNK-117.
+
+### DNK-115 — How-to guides found by keyword, with screenshots that stay current
+
+**Type:** docs · **Repos:** S, Fieldkit, docs · **Dependencies:** DNK-66, DNK-106 · **Size:** M
+
+#### Why
+An analyst, an operator or a bank's architect looks for "deploy to production" or "issue a
+Runtime token" and wants the steps, with what the screen shows, not a long guide to read.
+
+#### Acceptance criteria
+- [ ] One short page per action (create a project from a pack, edit a decision, run scenarios, make a release, deploy to staging, approve production, open the decision log, explain a decision, put a form online in Fieldkit, issue and revoke tokens, back up and restore, upgrade), each with numbered steps
+- [ ] The screenshots are taken by the end-to-end tests on the demo installation at each release, in English and French and in light mode, so a changed screen changes its picture; none is edited by hand
+- [ ] The site's search finds each guide from the words people use (synonyms such as "publish" for release and "token" for key), in both languages
+- [ ] Each guide names the role it needs and links to its reference; the guides read at 390 px
+
+### DNK-116 — One standard across Studio, the Runtime, Fieldkit and the CLI
+
+**Type:** infra · **Repos:** S, R, Fieldkit, CLI, docs · **Dependencies:** none · **Size:** M
+
+#### Why
+The services were built one story at a time. A customer runs them together: settings, health,
+logs, errors and versions should read the same everywhere, so the installation behaves as one
+tool and one operator runbook covers it.
+
+#### Acceptance criteria
+- [ ] A written standard (in docs) covers settings names and secret files (`*_FILE`), health and readiness routes, structured JSON logs with the same field names and the request or decision reference, error bodies with a stable code, version reporting, image user and ports, and the languages offered
+- [ ] Each service is checked against it, in a table per service; each gap is fixed or recorded as a story with its reason
+- [ ] `donka-admin doctor` and `donka-local status` report every service the same way
+- [ ] CI checks the parts that can be checked (health routes, log format, `*_FILE` support) in each repository
+
+### DNK-117 — Each service's limits, measured and listed
+
+**Type:** docs · **Repos:** S, R, Fieldkit, docs · **Dependencies:** DNK-116, DNK-113 · **Size:** M
+
+#### Why
+To decide where to push next, the owner needs, per service, what limits it today (speed, memory,
+accuracy, size, availability) and what is already as good as it gets, with the measure behind
+each claim.
+
+#### Acceptance criteria
+- [ ] Per service, a page lists its measured limits (latency and throughput, memory at rest and under load, start time, image size, the largest decision or form it handles, AI accuracy per model where it applies) with the method to reproduce each figure
+- [ ] Each limit says whether it can be raised and roughly at what cost, or why it is already at its best
+- [ ] The figures come from scripts in the repositories, run in CI or on the documented reference machine; none is estimated
+
+---
+
 ## Later candidates (not agreed)
 
 Kept for the phase-entry discussion; each needs its own story and the owner's agreement.
@@ -916,6 +968,12 @@ Kept for the phase-entry discussion; each needs its own story and the owner's ag
   logs it without applying it; a later step splits traffic deterministically by reference.
   Touches the release artifact contract (Runtime ships first), approvals and explanations.
 - **Passkeys** (`webauthn-rs`) for local accounts, after DNK-59.
+- **A local model fine-tuned for authoring**, after DNK-113. If a small Ollama model scores
+  clearly below a paid one on the evaluation set, fine-tune it on the fictional policies with an
+  open tool such as Soup (Apache-2.0, LoRA, GGUF export for Ollama; trysoup.dev), export it to
+  Ollama and measure the gain. Studio sees it as one more model; nothing in Studio changes. Needs
+  a training set Donka owns (never a customer's documents without their agreement) and a GPU to
+  train; discussed with the owner on 2026-12-20.
 - **Fieldkit Cloud**: forms and submissions as a hosted service for small institutions, with
   the renderer open source; decided after the pilot shows whether field agents use Fieldkit.
 - **Runtime client SDKs** generated from the Runtime's OpenAPI document with an open-source
