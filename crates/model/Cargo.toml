@@ -1,0 +1,22 @@
+[package]
+name = "donka-model"
+description = "The customer's language model, for explanations and authoring: one client, two protocols, structured answers"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+publish = false
+
+[dependencies]
+jsonschema = "0.49"
+reqwest = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+
+[dev-dependencies]
+axum = { workspace = true }
+tokio = { workspace = true }
+
+[lints]
+workspace = true

@@ -178,7 +178,7 @@ ships in `/srv/packs`. To offer your own, mount a folder of packs and point `DON
 it; Studio does not start if one of them is invalid, and names it.
 
 **Licence.** Donka sends each installation a licence file naming the organisation, the days it
-is valid and the modules it includes (explanations, connectors, analysis). Studio verifies it
+is valid and the modules it includes (explanations, connectors, analysis, authoring). Studio verifies it
 without network access, at start and every day. Give its path when init asks, or copy it to
 `secrets/licence.json`, set `licence: true` in `donka.yaml` and run `init --config donka.yaml`.
 

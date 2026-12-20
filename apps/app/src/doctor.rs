@@ -97,6 +97,7 @@ pub async fn run(
     checks.push(timed("mail", mail(&config)).await);
     checks.push(sign_in(config.mfa_required));
     checks.push(timed("language model", language_model(&config)).await);
+    checks.push(timed("authoring model", authoring_model(&config)).await);
     checks.push(licence(&config, &key));
     checks.push(packs(&config));
     if let Some(pool) = pool {
@@ -344,6 +345,56 @@ async fn language_model(config: &Config) -> Check {
             NAME,
             format!("{err} ({url})"),
             "check DONKA_EXPLAIN_URL and that a firewall lets Studio reach it",
+        ),
+    }
+}
+
+/// The model authoring asks (DNK-109), when the module is on: the explanations' model, or the
+/// one `DONKA_AUTHORING_MODEL` names on the same endpoint, which is asked for one word.
+async fn authoring_model(config: &Config) -> Check {
+    const NAME: &str = "authoring model";
+    let turned_on = config
+        .modules
+        .as_ref()
+        .is_none_or(|on| on.contains(&donka_licence::Module::Authoring));
+    if !turned_on {
+        return Check::off(NAME, "the authoring module is turned off");
+    }
+    let Some(settings) = config.explain.clone() else {
+        return Check::off(NAME, "no language model is configured: authoring is off");
+    };
+    let Some(model) = config.authoring_model.clone() else {
+        return Check::working(
+            NAME,
+            format!("uses the explanations' model, {}", settings.model),
+        );
+    };
+    let url = settings.url.clone();
+    let client = match donka_model::Client::new(settings) {
+        Ok(client) => client.with_model(&model),
+        Err(err) => return Check::failing(NAME, err, "check DONKA_EXPLAIN_URL"),
+    };
+    match client
+        .ask(
+            "You check a connection.",
+            "Answer with the single word OK.",
+            Some(16),
+        )
+        .await
+    {
+        Ok(answer) => Check::working(NAME, format!("{} answers at {url}", answer.model)),
+        Err(donka_model::ModelError::Declined) => {
+            Check::working(NAME, format!("{model} answers at {url}"))
+        }
+        Err(donka_model::ModelError::Status(code @ (400 | 404))) => Check::failing(
+            NAME,
+            format!("{url} answered HTTP {code}: it does not know the model {model}"),
+            "check DONKA_AUTHORING_MODEL (with Ollama: ollama pull the model first)",
+        ),
+        Err(err) => Check::failing(
+            NAME,
+            format!("{err} ({url})"),
+            "check DONKA_AUTHORING_MODEL and that Studio reaches the endpoint",
         ),
     }
 }

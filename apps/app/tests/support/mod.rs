@@ -450,6 +450,10 @@ fn assemble_full(
                 minimum_bin: 5,
                 alerts: false,
             },
+            authoring: explainer
+                .as_ref()
+                .map(|explainer| explainer.client().clone()),
+            authoring_attempts: 3,
             explainer,
             audit,
             packs: packs.clone(),

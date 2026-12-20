@@ -826,12 +826,16 @@ ADR-013: the client moves out of `crates/explain` into a shared crate; authoring
 explanations' endpoint, protocol and key, with an optional `DONKA_AUTHORING_MODEL` on the same
 endpoint. Structured answers use the protocol's JSON output where it exists and a JSON-only
 instruction with a schema check otherwise, so a small local model is held to the same format.
+Built 2026-12-20: the client is the `donka-model` crate; the OpenAI-compatible protocol (Ollama
+included) is sent the schema as `response_format`, the Messages API gets the instruction, and
+both are checked with a draft-07 validator, the errors sent back up to `DONKA_AUTHORING_ATTEMPTS`
+times. Authoring is off when no model is configured.
 
 #### Acceptance criteria
-- [ ] Explanations and authoring call the model through one client; explanations behave exactly as before (their tests unchanged)
-- [ ] A structured request returns JSON that matches the given schema, or a typed error after a bounded number of retries; both protocols are tested against recorded answers, Ollama's included
-- [ ] `DONKA_AUTHORING_MODEL` names another model on the same endpoint; `donka-admin doctor` checks the authoring model when the module is on
-- [ ] Authoring is a module turned on or off with `donka-admin modules`, within the licence, off when no model is configured
+- [x] Explanations and authoring call the model through one client; explanations behave exactly as before (their tests unchanged)
+- [x] A structured request returns JSON that matches the given schema, or a typed error after a bounded number of retries; both protocols are tested against recorded answers, Ollama's included
+- [x] `DONKA_AUTHORING_MODEL` names another model on the same endpoint; `donka-admin doctor` checks the authoring model when the module is on
+- [x] Authoring is a module turned on or off with `donka-admin modules`, within the licence, off when no model is configured
 
 ### DNK-110 — A document library per project
 

@@ -191,7 +191,7 @@ l'image fournit dans `/srv/packs`. Pour proposer les vôtres, montez un dossier 
 indiquez-le dans `DONKA_PACKS_DIR` ; Studio ne démarre pas si l'un d'eux est invalide, et le nomme.
 
 **Licence.** Donka envoie à chaque installation un fichier de licence qui nomme l'organisation,
-les jours de validité et les modules inclus (explications, connecteurs, analyse). Studio le
+les jours de validité et les modules inclus (explications, connecteurs, analyse, assistant de rédaction). Studio le
 vérifie sans accès réseau, au démarrage puis chaque jour. Donnez son chemin quand init le
 demande, ou copiez-le dans `secrets/licence.json`, mettez `licence: true` dans `donka.yaml` et
 lancez `init --config donka.yaml`.
