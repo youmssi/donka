@@ -387,6 +387,7 @@ pub fn router(state: AppState, api_base_path: &str, web_dir: Option<&Path>) -> R
     let feed = OpenApiRouter::new()
         .routes(routes!(routes::decision_log::receive))
         .routes(routes!(routes::intake::receive))
+        .routes(routes!(routes::intake::callback))
         .routes(routes!(routes::rules_sync::sync))
         .routes(routes!(routes::rules_sync::release_artifact))
         .routes(routes!(routes::rules_sync::deployment_artifact));

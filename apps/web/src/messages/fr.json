@@ -488,6 +488,9 @@
     "intake_request": {
       "viewed": "Demande ouverte"
     },
+    "intake_callbacks": {
+      "erased": "Numéros de rappel effacés"
+    },
     "decision_log": {
       "purged": "Décisions enregistrées purgées",
       "resealed": "Décisions enregistrées rechiffrées",
@@ -555,6 +558,7 @@
     "releaseRolledBack": "A ramené la production de {from} à {version} : « {reason} »",
     "decisionRecordViewed": "A ouvert la décision {key} {reference}",
     "intakeRequestViewed": "A ouvert la demande {key} {reference}",
+    "intakeCallbacksErased": "A effacé {requests} numéros de rappel après {days} jours sans dossier ouvert",
     "decisionRecordReplayed": "A rejoué la décision {key} {reference}",
     "decisionLogPurged": "A purgé {records} décisions enregistrées de plus de {days} jours",
     "decisionLogResealed": "A rechiffré {records} décisions enregistrées avec la clé actuelle",
@@ -1060,6 +1064,10 @@
     "consent": "Consentement",
     "consentText": "« {text} »",
     "noConsent": "Non demandé",
+    "callback": "Rappel",
+    "noCallback": "Aucun numéro laissé",
+    "callbackErases": "Effacé, si aucun dossier n’est ouvert, le",
+    "callbackErased": "Numéro effacé le",
     "requestId": "Identifiant de la demande",
     "recordTitle": "Décision",
     "recordOf": "Décision {key}, telle que le Runtime l'a prise.",

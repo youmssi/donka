@@ -124,7 +124,8 @@ async fn main() -> anyhow::Result<()> {
         releases.clone(),
         runtime.clone(),
         Duration::days(config.decision_log_retention_days.into()),
-    );
+    )
+    .with_callback_delay(Duration::days(config.intake_callback_days.into()));
     let analysis = donka_analysis::Analysis::new(
         db.clone(),
         decision_log.clone(),

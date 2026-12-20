@@ -1,5 +1,6 @@
 //! Background purge of decision records older than the retention period, and the monthly
-//! partitions the coming records go to (DNK-68).
+//! partitions the coming records go to (DNK-68), and of call-back numbers past their delay
+//! (DNK-80).
 
 use donka_decision_log::DecisionLog;
 use std::time::Duration;
@@ -18,6 +19,12 @@ pub async fn run(decision_log: DecisionLog) {
             Ok(0) => {}
             Ok(purged) => tracing::info!(purged, "decision records past retention purged"),
             Err(err) => tracing::warn!(%err, "decision log purge failed"),
+        }
+        // Call-back numbers left on intake requests no file was opened on (DNK-80).
+        match decision_log.erase_callbacks().await {
+            Ok(0) => {}
+            Ok(erased) => tracing::info!(erased, "call-back numbers past their delay erased"),
+            Err(err) => tracing::warn!(%err, "call-back numbers could not be erased"),
         }
         tokio::time::sleep(INTERVAL).await;
     }

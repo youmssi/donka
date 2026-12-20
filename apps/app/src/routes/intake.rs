@@ -6,10 +6,10 @@ use crate::extract::{ApiJson, ProjectAccess, RequestId};
 use crate::routes::releases::EnvironmentName;
 use crate::AppState;
 use axum::extract::State;
-use axum::http::{header, HeaderMap};
+use axum::http::{header, HeaderMap, StatusCode};
 use axum::Json;
 use chrono::{DateTime, Utc};
-use donka_decision_log::intake::{IntakeMode, IntakePayload, Submission};
+use donka_decision_log::intake::{Callback, IntakeMode, IntakePayload, Submission};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use utoipa::ToSchema;
@@ -108,12 +108,7 @@ pub async fn receive(
     headers: HeaderMap,
     ApiJson(req): ApiJson<IntakeSubmission>,
 ) -> Result<Json<IntakeReceipt>, ApiError> {
-    let bearer = headers
-        .get(header::AUTHORIZATION)
-        .and_then(|value| value.to_str().ok())
-        .and_then(|value| value.strip_prefix("Bearer "))
-        .ok_or(ApiError::InvalidLogToken)?;
-    let token = state.decision_log.authenticate(bearer.trim()).await?;
+    let token = state.decision_log.authenticate(bearer(&headers)?).await?;
     let stored = state
         .decision_log
         .receive_request(
@@ -129,6 +124,7 @@ pub async fn receive(
                     result: req.result,
                     consent: req.consent,
                     agent: req.agent,
+                    callback: None,
                 },
             },
         )
@@ -149,6 +145,65 @@ pub async fn receive(
     }))
 }
 
+/// A phone number the applicant left for a call back, after reading the result.
+#[derive(Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct IntakeCallback {
+    /// The code Fieldkit gave the applicant with the result.
+    #[schema(max_length = 200)]
+    pub reference: String,
+    /// 6 to 15 digits, an optional leading `+`, and spaces, dots, dashes or brackets.
+    pub phone: String,
+    /// The consent the applicant gave: `{ "at": <RFC 3339>, "text": { "en": …, "fr": … } }`.
+    pub consent: Value,
+}
+
+/// Keeps the number an applicant left for a call back (`Authorization: Bearer <decision-log
+/// token>` of the request's environment), with the consent they gave. One number per request,
+/// within 24 hours of the result; it is erased after `DONKA_INTAKE_CALLBACK_DAYS` unless a file
+/// is opened on the request.
+#[utoipa::path(
+    post,
+    path = "/intake/callbacks",
+    tag = "intake",
+    request_body = IntakeCallback,
+    responses(
+        (status = 204, description = "The number is kept with the request"),
+        (status = 400, description = "Not a phone number, or no consent with its time and text (INVALID_REQUEST)", body = ErrorBody),
+        (status = 401, description = "Missing, unknown or revoked token (INVALID_TOKEN)", body = ErrorBody),
+        (status = 404, description = "No request with this reference in the token's environment in the last 24 hours (REQUEST_NOT_FOUND)", body = ErrorBody),
+        (status = 409, description = "The request already has a number (CALLBACK_TAKEN)", body = ErrorBody),
+    )
+)]
+pub async fn callback(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    ApiJson(req): ApiJson<IntakeCallback>,
+) -> Result<StatusCode, ApiError> {
+    let token = state.decision_log.authenticate(bearer(&headers)?).await?;
+    state
+        .decision_log
+        .receive_callback(
+            token,
+            Callback {
+                reference: req.reference,
+                phone: req.phone,
+                consent: req.consent,
+            },
+        )
+        .await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+fn bearer(headers: &HeaderMap) -> Result<&str, ApiError> {
+    headers
+        .get(header::AUTHORIZATION)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.strip_prefix("Bearer "))
+        .map(str::trim)
+        .ok_or(ApiError::InvalidLogToken)
+}
+
 #[derive(Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct IntakeRequestResponse {
@@ -165,6 +220,14 @@ pub struct IntakeRequestResponse {
     pub result: Option<Value>,
     pub consent: Option<Value>,
     pub agent: Option<Value>,
+    /// The number the applicant left for a call back, with their consent; absent once erased.
+    pub callback: Option<Value>,
+    /// When the applicant left a call-back number.
+    pub callback_at: Option<DateTime<Utc>>,
+    /// When it is erased, unless a file is opened first.
+    pub callback_erase_at: Option<DateTime<Utc>>,
+    /// When it was erased.
+    pub callback_erased_at: Option<DateTime<Utc>>,
 }
 
 /// One request sent from Fieldkit (any member). Audited (`intake_request.viewed`): it holds
@@ -199,5 +262,9 @@ pub async fn get(
         result: request.payload.result,
         consent: request.payload.consent,
         agent: request.payload.agent,
+        callback: request.payload.callback,
+        callback_at: summary.callback_at,
+        callback_erase_at: summary.callback_erase_at,
+        callback_erased_at: summary.callback_erased_at,
     }))
 }

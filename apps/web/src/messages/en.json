@@ -488,6 +488,9 @@
     "intake_request": {
       "viewed": "Intake request opened"
     },
+    "intake_callbacks": {
+      "erased": "Call-back numbers erased"
+    },
     "decision_log": {
       "purged": "Decision records purged",
       "resealed": "Decision records re-sealed",
@@ -555,6 +558,7 @@
     "releaseRolledBack": "Rolled production back from {from} to {version}: “{reason}”",
     "decisionRecordViewed": "Opened the {key} decision {reference}",
     "intakeRequestViewed": "Opened the {key} request {reference}",
+    "intakeCallbacksErased": "Erased {requests} call-back numbers after {days} days with no file opened",
     "decisionRecordReplayed": "Replayed the {key} decision {reference}",
     "decisionLogPurged": "Purged {records} decision records older than {days} days",
     "decisionLogResealed": "Re-sealed {records} decision records with the current key",
@@ -1060,6 +1064,10 @@
     "consent": "Consent",
     "consentText": "“{text}”",
     "noConsent": "None asked",
+    "callback": "Call back",
+    "noCallback": "No number left",
+    "callbackErases": "Erased, unless a file is opened, on",
+    "callbackErased": "Number erased on",
     "requestId": "Request id",
     "recordTitle": "Decision",
     "recordOf": "Decision {key}, as the Runtime made it.",

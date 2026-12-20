@@ -79,6 +79,9 @@ pub struct Config {
     pub mfa_required: MfaRequired,
     /// Decision records older than this are purged.
     pub decision_log_retention_days: u32,
+    /// A call-back number left on an intake request is erased after this many days unless a
+    /// file is opened on the request (`DONKA_INTAKE_CALLBACK_DAYS`, DNK-80).
+    pub intake_callback_days: u32,
     /// Whether production decision impact analysis is available.
     pub analysis_enabled: bool,
     /// Maximum decision-log records one analysis may read (`DONKA_ANALYSIS_MAX_RECORDS`).
@@ -419,6 +422,7 @@ impl Config {
             // Five years, a common minimum for credit files.
             decision_log_retention_days: positive(&get, "DONKA_DECISION_LOG_RETENTION_DAYS")?
                 .unwrap_or(1825),
+            intake_callback_days: positive(&get, "DONKA_INTAKE_CALLBACK_DAYS")?.unwrap_or(30),
             analysis_enabled: boolean(&get, "DONKA_ANALYSIS_ENABLED", true)?,
             analysis_max_records: positive(&get, "DONKA_ANALYSIS_MAX_RECORDS")?.unwrap_or(10_000)
                 as usize,

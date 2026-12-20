@@ -2377,3 +2377,178 @@ async fn requests_go_with_the_records_at_purge_and_move_to_a_new_key(db: PgPool)
     let audit = audit_of(&rotated, &admin, &p, "decision_log.purged").await;
     assert_eq!(audit["items"][0]["details"]["requests"], 1, "{audit}");
 }
+
+// ----- Call-back numbers (DNK-80) -------------------------------------------------------
+
+async fn callback(app: &TestApp, token: &str, body: &Value) -> Reply {
+    let req = Request::post(format!("{BASE}/intake/callbacks"))
+        .header(header::CONTENT_TYPE, "application/json")
+        .header(header::AUTHORIZATION, format!("Bearer {token}"));
+    send(&app.router, req.body(Body::from(body.to_string())).unwrap()).await
+}
+
+fn callback_body(reference: &str) -> Value {
+    json!({
+        "reference": reference,
+        "phone": "+224 620 12 34 56",
+        "consent": { "at": "2026-12-10T09:05:00Z", "text": { "en": "Call me back on this number", "fr": "Rappelez-moi à ce numéro" } }
+    })
+}
+
+#[sqlx::test(migrator = "donka_db::MIGRATOR")]
+async fn a_call_back_number_is_kept_with_its_consent_once_and_only_by_its_environment(db: PgPool) {
+    let app = with_database(db.clone());
+    let (admin, p, rid) = released(&app).await;
+    let token = staging_token(&app, &admin).await;
+    let production = issue(&app, &admin, "production").await.body["token"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let sent = intake(&app, Some(&token), &submission(&rid, "FK-CALL")).await;
+    let id = sent.body["id"].as_str().unwrap().to_owned();
+
+    // No number without consent, nor a number that is not one.
+    for (field, value) in [
+        ("phone", json!("12")),
+        ("phone", json!("call me")),
+        ("phone", json!("+224 620 12 34 56 78 90 12")),
+        ("consent", json!(null)),
+        (
+            "consent",
+            json!({ "at": "yesterday", "text": { "fr": "Rappelez-moi" } }),
+        ),
+        (
+            "consent",
+            json!({ "at": "2026-12-10T09:05:00Z", "text": { "fr": " " } }),
+        ),
+    ] {
+        let mut invalid = callback_body("FK-CALL");
+        invalid[field] = value;
+        let refused = callback(&app, &token, &invalid).await;
+        assert_eq!(
+            refused.status,
+            StatusCode::BAD_REQUEST,
+            "{field}: {}",
+            refused.body
+        );
+    }
+    // Another environment's token, or an unknown reference, finds no request.
+    assert_eq!(
+        callback(&app, &production, &callback_body("FK-CALL"))
+            .await
+            .body["code"],
+        "REQUEST_NOT_FOUND"
+    );
+    assert_eq!(
+        callback(&app, &token, &callback_body("FK-NONE"))
+            .await
+            .status,
+        StatusCode::NOT_FOUND
+    );
+
+    let kept = callback(&app, &token, &callback_body("FK-CALL")).await;
+    assert_eq!(kept.status, StatusCode::NO_CONTENT, "{}", kept.body);
+    let again = callback(&app, &token, &callback_body("FK-CALL")).await;
+    assert_eq!(again.status, StatusCode::CONFLICT);
+    assert_eq!(again.body["code"], "CALLBACK_TAKEN");
+
+    // The number is sealed with the answers: the table holds no phone in clear.
+    let clear: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM intake_requests WHERE position('620' in encode(payload, 'escape')) > 0",
+    )
+    .fetch_one(&db)
+    .await
+    .unwrap();
+    assert_eq!(clear, 0);
+
+    let opened = call(
+        &app,
+        "GET",
+        &format!("/projects/{p}/requests/{id}"),
+        None,
+        &admin,
+    )
+    .await;
+    assert_eq!(opened.status, StatusCode::OK, "{}", opened.body);
+    assert_eq!(opened.body["callback"]["phone"], "+224 620 12 34 56");
+    assert_eq!(
+        opened.body["callback"]["consent"]["text"]["fr"],
+        "Rappelez-moi à ce numéro"
+    );
+    assert!(opened.body["callbackAt"].is_string());
+    assert!(opened.body["callbackEraseAt"].is_string());
+    assert!(opened.body["callbackErasedAt"].is_null());
+
+    // A request older than a day takes no number any more.
+    let late = intake(&app, Some(&token), &submission(&rid, "FK-LATE")).await;
+    assert_eq!(late.status, StatusCode::OK);
+    sqlx::query("UPDATE intake_requests SET received_at = received_at - interval '25 hours' WHERE reference = 'FK-LATE'")
+        .execute(&db)
+        .await
+        .unwrap();
+    assert_eq!(
+        callback(&app, &token, &callback_body("FK-LATE"))
+            .await
+            .status,
+        StatusCode::NOT_FOUND
+    );
+}
+
+#[sqlx::test(migrator = "donka_db::MIGRATOR")]
+async fn a_call_back_number_is_erased_after_its_delay_unless_a_file_is_opened(db: PgPool) {
+    let app = with_database(db.clone());
+    let (admin, p, rid) = released(&app).await;
+    let token = staging_token(&app, &admin).await;
+    let mut ids = Vec::new();
+    for reference in ["FK-GONE", "FK-FILE"] {
+        let sent = intake(&app, Some(&token), &submission(&rid, reference)).await;
+        ids.push(sent.body["id"].as_str().unwrap().to_owned());
+        let kept = callback(&app, &token, &callback_body(reference)).await;
+        assert_eq!(kept.status, StatusCode::NO_CONTENT, "{}", kept.body);
+    }
+    // Not yet: nothing goes before the delay.
+    assert_eq!(app.decision_log.erase_callbacks().await.unwrap(), 0);
+
+    // Staff opened a file on the second request (DNK-81); then the delay passes.
+    sqlx::query("UPDATE intake_requests SET file_opened_at = now() WHERE reference = 'FK-FILE'")
+        .execute(&db)
+        .await
+        .unwrap();
+    sqlx::query(
+        "UPDATE intake_requests SET callback_erase_at = callback_erase_at - interval '31 days'",
+    )
+    .execute(&db)
+    .await
+    .unwrap();
+    assert_eq!(app.decision_log.erase_callbacks().await.unwrap(), 1);
+
+    let gone = call(
+        &app,
+        "GET",
+        &format!("/projects/{p}/requests/{}", ids[0]),
+        None,
+        &admin,
+    )
+    .await;
+    assert!(gone.body["callback"].is_null(), "{}", gone.body);
+    assert!(gone.body["callbackErasedAt"].is_string());
+    assert!(gone.body["callbackEraseAt"].is_null());
+    // The answers stay: only the number went.
+    assert_eq!(gone.body["answers"], json!({ "input": 12 }));
+    let filed = call(
+        &app,
+        "GET",
+        &format!("/projects/{p}/requests/{}", ids[1]),
+        None,
+        &admin,
+    )
+    .await;
+    assert_eq!(filed.body["callback"]["phone"], "+224 620 12 34 56");
+
+    let audit = audit_of(&app, &admin, &p, "intake_callbacks.erased").await;
+    assert_eq!(audit["total"], 1, "{audit}");
+    assert_eq!(audit["items"][0]["details"]["requests"], 1);
+    assert_eq!(audit["items"][0]["details"]["delayDays"], 30);
+    // A second pass finds nothing left to erase.
+    assert_eq!(app.decision_log.erase_callbacks().await.unwrap(), 0);
+}

@@ -90,6 +90,13 @@ pub enum DecisionLogError {
     #[error("request not found")]
     RequestNotFound,
     #[error(
+        "a call-back has a phone number of 6 to 15 digits, which may start with + and hold \
+         spaces, dots, dashes or brackets, and the consent given: when, and the text read"
+    )]
+    InvalidCallback,
+    #[error("this request already has a call-back number")]
+    CallbackTaken,
+    #[error(
         "an identifier is 1 to {MAX_IDENTIFIER_CHARS} characters, not only spaces, dashes or dots"
     )]
     InvalidIdentifier,
@@ -273,6 +280,8 @@ pub struct DecisionLog {
     retention: Duration,
     /// Hashes the identifiers people are found by (DNK-75).
     person_key: Arc<PersonKey>,
+    /// How long a call-back number is kept when no file is opened (DNK-80).
+    callback_delay: Duration,
 }
 
 impl DecisionLog {
@@ -293,7 +302,16 @@ impl DecisionLog {
             runtime,
             retention,
             person_key,
+            callback_delay: Duration::days(intake::DEFAULT_CALLBACK_DAYS),
         }
+    }
+
+    /// How long a call-back number is kept when no file is opened on its request
+    /// (`DONKA_INTAKE_CALLBACK_DAYS`, DNK-80).
+    #[must_use]
+    pub fn with_callback_delay(mut self, delay: Duration) -> Self {
+        self.callback_delay = delay;
+        self
     }
 
     // ----- Tokens (administrators) ------------------------------------------
