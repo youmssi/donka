@@ -3574,6 +3574,11 @@ export interface components {
     };
     VersionResponse: {
       /**
+       * @description Always `donka-studio`: every Donka service answers `/version` the same way (DNK-116).
+       * @example donka-studio
+       */
+      service: string;
+      /**
        * @description Release version baked in at build time, or `unknown` for a local build.
        * @example 1.4.0
        */

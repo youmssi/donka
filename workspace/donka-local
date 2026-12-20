@@ -364,11 +364,34 @@ part au Runtime, et la demande apparaît dans Studio sous le projet Crédit aux 
   fi
 }
 
+# One line per service, read from its /version and /ready (the service standard, DNK-116):
+# "fieldkit   0.2.1   ready". A release from before the standard says only that it is alive.
+service_line() {
+  local name="$1" url="$2" version ready
+  if ! curl -fsS --max-time 3 "$url/health" >/dev/null 2>&1 \
+    && ! curl -fsS --max-time 3 "$url/api/health" >/dev/null 2>&1 \
+    && ! curl -fsS --max-time 3 "$url/api/v1/health" >/dev/null 2>&1; then
+    printf '  %-9s %-10s %s\n' "$name" "-" "$(t "not running" "arrêté")"
+    return
+  fi
+  version="$(curl -fsS --max-time 3 "$url/version" 2>/dev/null | sed -n 's/.*"version" *: *"\([^"]*\)".*/\1/p')"
+  if ready="$(curl -sS --max-time 3 -o /dev/null -w '%{http_code}' "$url/ready" 2>/dev/null)" && [ "$ready" = 200 ]; then
+    printf '  %-9s %-10s %s\n' "$name" "${version:-?}" "$(t ready prêt)"
+  elif [ "$ready" = 404 ]; then
+    printf '  %-9s %-10s %s\n' "$name" "${version:-?}" "$(t "alive (older release)" "en marche (version ancienne)")"
+  else
+    printf '  %-9s %-10s %s\n' "$name" "${version:-?}" "$(t "not ready" "pas prêt")"
+  fi
+}
+
 status() {
   local mode
   mode="$(installed_mode)"
   if [ -n "$mode" ]; then
     say "Installation: $mode ($INSTALL)" "Installation : $mode ($INSTALL)"
+    service_line studio "$STUDIO_URL"
+    service_line runtime "$RUNTIME_URL"
+    service_line fieldkit "$FIELDKIT_URL"
     dc ps
   else
     say "No installation yet." "Pas encore d'installation."

@@ -401,6 +401,13 @@ pub fn router(state: AppState, api_base_path: &str, web_dir: Option<&Path>) -> R
         .merge(protected)
         .with_state(state.clone())
         .split_for_parts();
+    // Liveness, readiness and version also answer at the root, as every Donka service does
+    // (DNK-116); the `/api/v1` routes stay.
+    let operations = Router::new()
+        .route("/health", get(routes::health::health))
+        .route("/ready", get(routes::health::ready))
+        .route("/version", get(routes::health::version))
+        .with_state(state.clone());
     let (feed, feed_doc) = feed.with_state(state).split_for_parts();
     doc.merge(feed_doc);
     doc.servers = Some(vec![Server::new(api_base_path)]);
@@ -428,7 +435,10 @@ $spec
         .fallback(api_not_found)
         .layer(DefaultBodyLimit::max(MAX_BODY_BYTES));
 
-    let app = Router::new().merge(scalar).nest(api_base_path, api);
+    let app = Router::new()
+        .merge(scalar)
+        .merge(operations)
+        .nest(api_base_path, api);
     let app = match bureau {
         Some(key) => app.nest("/demo-bureau", demo::bureau::router(key)),
         None => app,

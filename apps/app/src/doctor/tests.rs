@@ -353,3 +353,61 @@ fn the_report_puts_the_fix_under_a_failing_check() {
         Some("doctor: everything Studio depends on works")
     );
 }
+
+/// A service answering the standard routes (DNK-116), or a release from before them.
+async fn sibling(standard: bool, ready: bool) -> String {
+    use axum::response::IntoResponse;
+    use axum::routing::get;
+    let app = if standard {
+        Router::new()
+            .route(
+                "/version",
+                get(|| async { Json(json!({ "service": "donka-runtime", "version": "1.30.0" })) }),
+            )
+            .route(
+                "/ready",
+                get(move || async move {
+                    if ready {
+                        (StatusCode::OK, "ready".to_owned()).into_response()
+                    } else {
+                        (
+                            StatusCode::SERVICE_UNAVAILABLE,
+                            Json(json!({ "code": "NOT_READY", "message": "rules not loaded" })),
+                        )
+                            .into_response()
+                    }
+                }),
+            )
+    } else {
+        Router::new().route("/api/health", get(|| async { "healthy" }))
+    };
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    format!("http://{address}")
+}
+
+#[tokio::test]
+async fn the_doctor_reports_each_service_the_same_way() {
+    let ready = service("runtime", &sibling(true, true).await).await;
+    assert!(!ready.failed());
+    assert!(format!("{ready:?}").contains("1.30.0, ready"), "{ready:?}");
+
+    let not_ready = service("runtime", &sibling(true, false).await).await;
+    assert!(not_ready.failed());
+    assert!(
+        format!("{not_ready:?}").contains("not ready: rules not loaded"),
+        "{not_ready:?}"
+    );
+
+    let older = service("fieldkit", &sibling(false, true).await).await;
+    assert!(!older.failed());
+
+    // Nothing listens there: not part of this installation.
+    let absent = service("fieldkit", "http://127.0.0.1:9").await;
+    assert!(!absent.failed());
+    assert!(
+        format!("{absent:?}").contains("not part of this installation"),
+        "{absent:?}"
+    );
+}

@@ -4638,6 +4638,11 @@
       },
       "VersionResponse": {
         "properties": {
+          "service": {
+            "description": "Always `donka-studio`: every Donka service answers `/version` the same way (DNK-116).",
+            "example": "donka-studio",
+            "type": "string"
+          },
           "version": {
             "description": "Release version baked in at build time, or `unknown` for a local build.",
             "example": "1.4.0",
@@ -4645,6 +4650,7 @@
           }
         },
         "required": [
+          "service",
           "version"
         ],
         "type": "object"
