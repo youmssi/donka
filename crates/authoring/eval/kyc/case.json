@@ -1,0 +1,17 @@
+{
+  "name": "Customer risk rating",
+  "decisionKey": "kyc/risk-rating",
+  "request": "Create the customer risk rating decision from the policy.",
+  "ruleSections": [4, 5, 6],
+  "scenarios": [
+    { "name": "Politically exposed", "input": { "customer": { "pep": true, "country": "GN", "monthlyTransactions": 1000000, "idVerified": true } }, "expected": { "riskLevel": "high" } },
+    { "name": "High-risk country", "input": { "customer": { "pep": false, "country": "KP", "monthlyTransactions": 1000000, "idVerified": true } }, "expected": { "riskLevel": "high" } },
+    { "name": "Large volume", "input": { "customer": { "pep": false, "country": "GN", "monthlyTransactions": 60000000, "idVerified": true } }, "expected": { "riskLevel": "medium" } },
+    { "name": "Identity not checked", "input": { "customer": { "pep": false, "country": "SN", "monthlyTransactions": 500000, "idVerified": false } }, "expected": { "riskLevel": "medium" } },
+    { "name": "Ordinary customer", "input": { "customer": { "pep": false, "country": "GN", "monthlyTransactions": 2000000, "idVerified": true } }, "expected": { "riskLevel": "low" } }
+  ],
+  "openPoints": [
+    { "about": "Compliance updates the country list, but the policy does not say where the current list is kept or how the rule follows it", "keywords": ["update", "list", "current"] },
+    { "about": "Minors are not mentioned, and the request gives no age", "keywords": ["minor", "age", "under 18"] }
+  ]
+}

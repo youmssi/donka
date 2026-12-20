@@ -1,0 +1,17 @@
+{
+  "name": "Wallet transfer limits",
+  "decisionKey": "mobile-money/transfer-limits",
+  "request": "Create the wallet transfer limit decision from the policy.",
+  "ruleSections": [4, 5, 6],
+  "scenarios": [
+    { "name": "Basic within limit", "input": { "wallet": { "tier": "basic", "dailyTotal": 100000 }, "transfer": { "amount": 200000, "international": false } }, "expected": { "allowed": true, "dailyLimit": 500000 } },
+    { "name": "Basic over limit", "input": { "wallet": { "tier": "basic", "dailyTotal": 300000 }, "transfer": { "amount": 300000, "international": false } }, "expected": { "allowed": false, "dailyLimit": 500000 } },
+    { "name": "Basic abroad", "input": { "wallet": { "tier": "basic", "dailyTotal": 0 }, "transfer": { "amount": 10000, "international": true } }, "expected": { "allowed": false } },
+    { "name": "Standard within limit", "input": { "wallet": { "tier": "standard", "dailyTotal": 0 }, "transfer": { "amount": 4000000, "international": false } }, "expected": { "allowed": true, "dailyLimit": 5000000 } },
+    { "name": "Premium abroad", "input": { "wallet": { "tier": "premium", "dailyTotal": 5000000 }, "transfer": { "amount": 10000000, "international": true } }, "expected": { "allowed": true, "dailyLimit": 20000000 } }
+  ],
+  "openPoints": [
+    { "about": "Transfers abroad are converted at the day's rate, but the request gives no currency or rate", "keywords": ["currency", "rate", "convert"] },
+    { "about": "Nothing says whether fees count towards the daily limit", "keywords": ["fee", "charge"] }
+  ]
+}

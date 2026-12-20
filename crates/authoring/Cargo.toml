@@ -11,6 +11,9 @@ base64 = { workspace = true }
 chrono = { workspace = true }
 donka-audit = { workspace = true }
 donka-db = { workspace = true }
+donka-decision = { workspace = true }
+donka-engine = { workspace = true }
+donka-model = { workspace = true }
 donka-project = { workspace = true }
 donka-shared = { workspace = true }
 pdf-extract = "0.12"
@@ -30,3 +33,4 @@ workspace = true
 
 [dev-dependencies]
 lopdf = "0.42"
+axum = { workspace = true }
