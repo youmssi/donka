@@ -122,6 +122,33 @@ async fn version_needs_neither_session_nor_database() {
     let reply = send(&app.router, get("/api/v1/version", None)).await;
     assert_eq!(reply.status, StatusCode::OK);
     assert_eq!(reply.body["version"], donka_app::VERSION);
+    assert_eq!(reply.body["service"], "donka-studio");
+}
+
+/// Every Donka service answers liveness, readiness and version at the root (DNK-116), whatever
+/// the API's base path.
+#[sqlx::test(migrator = "donka_db::MIGRATOR")]
+async fn health_readiness_and_version_also_answer_at_the_root(db: PgPool) {
+    let app = build(db, Arc::new(donka_engine::ZenRuntime::new(1)), "/studio/v2");
+    let health = send(&app.router, get("/health", None)).await;
+    assert_eq!((health.status, health.body), (StatusCode::OK, json!("ok")));
+    let ready = send(&app.router, get("/ready", None)).await;
+    assert_eq!((ready.status, ready.body), (StatusCode::OK, json!("ready")));
+    let version = send(&app.router, get("/version", None)).await;
+    assert_eq!(version.status, StatusCode::OK);
+    assert_eq!(version.body["service"], "donka-studio");
+    assert!(version.request_id.is_some());
+}
+
+#[tokio::test]
+async fn readiness_at_the_root_is_503_without_the_database() {
+    let app = without_database();
+    let reply = send(&app.router, get("/ready", None)).await;
+    assert_error(
+        &reply,
+        StatusCode::SERVICE_UNAVAILABLE,
+        "DATABASE_UNAVAILABLE",
+    );
 }
 
 // --- simulate ---------------------------------------------------------------

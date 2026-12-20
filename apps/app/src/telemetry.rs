@@ -25,7 +25,7 @@ use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
-use tracing_subscriber::EnvFilter;
+use tracing_subscriber::{EnvFilter, Layer};
 
 /// Span attribute holding the request id; the same value as the `x-request-id` header.
 pub const REQUEST_ID: &str = "donka.request_id";
@@ -55,11 +55,22 @@ impl Telemetry {
     }
 }
 
-/// Installs logging, and OTLP export of traces and metrics when `otel_enabled`.
-pub fn init(otel_enabled: bool) -> Result<Telemetry, String> {
+/// Installs logging, one JSON object per line unless `readable_logs`, and OTLP export of traces
+/// and metrics when `otel_enabled`.
+pub fn init(otel_enabled: bool, readable_logs: bool) -> Result<Telemetry, String> {
     let filter =
         EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new(DEFAULT_FILTER));
-    let logs = tracing_subscriber::fmt::layer();
+    // One JSON object per line by default (DNK-116); `DONKA_LOG_FORMAT=text` for a terminal.
+    let logs = if readable_logs {
+        tracing_subscriber::fmt::layer().boxed()
+    } else {
+        tracing_subscriber::fmt::layer()
+            .json()
+            .flatten_event(true)
+            .with_current_span(true)
+            .with_span_list(false)
+            .boxed()
+    };
     if !otel_enabled {
         tracing_subscriber::registry()
             .with(filter)
