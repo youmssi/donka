@@ -293,6 +293,28 @@ async fn main() -> anyhow::Result<()> {
             Err(err) => tracing::error!(%err, "demo: cannot set up the demo project"),
         }
     }
+    if let (true, Some(dir)) = (config.demo, &config.demo_fieldkit_dir) {
+        let admin = config.bootstrap_admin_email.as_deref().unwrap_or_default();
+        let wired = donka_app::demo::wire_fieldkit(
+            &identity,
+            &projects,
+            &releases,
+            &decision_log,
+            admin,
+            dir,
+        )
+        .await;
+        match wired {
+            Ok(donka_app::wiring::Wired::Issued) => tracing::info!(
+                dir = %dir.display(),
+                "demo: Fieldkit's tokens are issued and written"
+            ),
+            Ok(donka_app::wiring::Wired::Already) => {}
+            Err(err) => {
+                tracing::error!(%err, "demo: cannot wire Fieldkit (DONKA_DEMO_FIELDKIT_DIR)")
+            }
+        }
+    }
     if config.demo_visitors {
         let admin = config.bootstrap_admin_email.as_deref().unwrap_or_default();
         match donka_app::demo::admit_visitors(&identity, &projects, admin).await {

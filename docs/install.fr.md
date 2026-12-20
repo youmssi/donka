@@ -20,7 +20,8 @@ Studio publie les versions dans le volume `releases`, que le Runtime de staging 
 recharge quand un déploiement le modifie ; Studio relie le Runtime à son journal des décisions
 au premier démarrage (le jeton est dans le volume `wiring`). Exposez Studio et le Runtime
 derrière votre proxy inverse (TLS), pas directement. Pour construire Donka depuis les sources,
-voir [CONTRIBUTING.md](../CONTRIBUTING.md).
+voir [CONTRIBUTING.md](../CONTRIBUTING.md). Pour tout essayer sur votre ordinateur en deux
+commandes, démo et Fieldkit compris, voir [Donka sur votre machine](local.fr.md).
 
 ## 1. Installer
 
@@ -46,6 +47,11 @@ docker compose up -d
    avant d'écrire quoi que ce soit. Chaque réponse peut aussi être donnée en option
    (`--public-url`, `--admin-email`, `--role`…, voir `donka-admin --help`) ; avec `--yes`, ou
    sans terminal (sans `-it`), init ne pose aucune question et prend les valeurs par défaut.
+   Le modèle de langage se règle avec `--explain anthropic|openai --explain-url <url>
+   --explain-model <modèle>`, sa clé passée dans la variable `DONKA_EXPLAIN_API_KEY`
+   (`docker run -e DONKA_EXPLAIN_API_KEY …`), jamais sur la ligne de commande. `openai` couvre
+   toute API compatible OpenAI : OpenAI, Mistral, ou un Ollama sur votre propre serveur
+   (`http://<hôte>:11434/v1/chat/completions`, clé au choix).
 2. Il écrit, dans le dossier :
 
    | Fichier | Contenu |

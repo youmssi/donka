@@ -6,7 +6,7 @@
 //!   ghcr.io/youmssi/donka-studio:<version> donka-admin init [--demo]
 //! ```
 
-use donka_app::install::{self, assistant, Installation, Outcome, Provided};
+use donka_app::install::{self, assistant, Explanations, Installation, Outcome, Provided};
 use donka_app::upgrade;
 use donka_app::upgrade::auto::{self, Role, Window};
 use donka_licence::Module;
@@ -17,6 +17,7 @@ const USAGE: &str = "usage:
   donka-admin init [--dir <dir>] [--public-url <url>] [--publish-address <ip>] [--admin-email <email>]
                    [--studio-version <tag>] [--runtime-version <tag>] [--registry <host/path>]
                    [--demo] [--offline] [--role production|staging|demo]
+                   [--explain anthropic|openai --explain-url <url> --explain-model <model>]
                    [--auto-upgrade \"<day> <HH:MM>-<HH:MM>\"] [--yes]
       Prepares an installation in <dir> (the current folder by default). On a terminal it asks
       its questions, in English or French, each with a default (the options set them); --yes,
@@ -26,6 +27,9 @@ const USAGE: &str = "usage:
       --demo also releases the retail-credit pack to staging at the first start, its bureau
       connector answered by a fake bureau (its key in secrets/connector_bureau_api_key).
       --registry names a mirror of the images (ghcr.io/youmssi by default).
+      --explain explains decisions with a language model: its Messages API (anthropic) or an
+      OpenAI-compatible endpoint (openai: OpenAI, Mistral, a local Ollama…). Its key is read
+      from the DONKA_EXPLAIN_API_KEY variable, never from the command line.
       --offline: the server has no internet access, Studio never checks for new releases.
       --role says what the installation is (production by default, demo with --demo);
       --auto-upgrade \"Sun 02:00-04:00\" turns on unattended upgrades in that weekly window,
@@ -287,6 +291,7 @@ fn init(args: &[String]) -> Result<(), String> {
     let mut dir = PathBuf::from(".");
     let mut config = None;
     let mut ask = std::io::stdin().is_terminal();
+    let mut explain = ExplainOptions::default();
     let mut rest = args.iter();
     while let Some(flag) = rest.next() {
         match flag.as_str() {
@@ -320,9 +325,13 @@ fn init(args: &[String]) -> Result<(), String> {
             "--registry" => installation.images.registry = Some(value),
             "--role" => installation.role = Role::parse(&value)?,
             "--auto-upgrade" => installation.auto_upgrade = Some(Window::parse(&value)?),
+            "--explain" => explain.api = Some(value),
+            "--explain-url" => explain.url = Some(value),
+            "--explain-model" => explain.model = Some(value),
             _ => return Err(format!("unknown option `{flag}`\n\n{USAGE}")),
         }
     }
+    installation.explanations = explain.explanations()?;
     let random = |buf: &mut [u8]| {
         getrandom::fill(buf).map_err(|err| format!("no secure random source: {err}"))
     };
@@ -354,7 +363,10 @@ fn init(args: &[String]) -> Result<(), String> {
             installation = answers;
             provided
         } else {
-            Provided::default()
+            Provided {
+                explain_api_key: explain_key(&installation)?,
+                ..Provided::default()
+            }
         };
         install::init(&dir, &installation, &provided, random)?
     };
@@ -371,6 +383,51 @@ fn init(args: &[String]) -> Result<(), String> {
     );
     Ok(())
 }
+
+/// `--explain`, `--explain-url` and `--explain-model`: all three, or none.
+#[derive(Default)]
+struct ExplainOptions {
+    api: Option<String>,
+    url: Option<String>,
+    model: Option<String>,
+}
+
+impl ExplainOptions {
+    fn explanations(self) -> Result<Explanations, String> {
+        match (self.api, self.url, self.model) {
+            (None, None, None) => Ok(Explanations::Off),
+            (Some(api), Some(url), Some(model)) => {
+                if !url.starts_with("http://") && !url.starts_with("https://") {
+                    return Err(format!("--explain-url `{url}` is not an http(s) URL"));
+                }
+                match api.as_str() {
+                    "anthropic" => Ok(Explanations::Anthropic { url, model }),
+                    "openai" => Ok(Explanations::Openai { url, model }),
+                    other => Err(format!("--explain `{other}`: anthropic or openai")),
+                }
+            }
+            _ => Err(format!(
+                "--explain, --explain-url and --explain-model go together\n\n{USAGE}"
+            )),
+        }
+    }
+}
+
+/// The language model's key, from `DONKA_EXPLAIN_API_KEY`, when init asks nothing.
+fn explain_key(installation: &Installation) -> Result<Option<String>, String> {
+    if installation.explanations == Explanations::Off {
+        return Ok(None);
+    }
+    match std::env::var(EXPLAIN_KEY_VAR) {
+        Ok(key) if !key.trim().is_empty() => Ok(Some(key.trim().to_owned())),
+        _ => Err(format!(
+            "--explain needs the model's key in the {EXPLAIN_KEY_VAR} variable \
+             (any value for a local model that takes none)"
+        )),
+    }
+}
+
+const EXPLAIN_KEY_VAR: &str = "DONKA_EXPLAIN_API_KEY";
 
 /// The Runtime's public key in the installation folder: its images have their own key.
 const RUNTIME_KEY: &str = "runtime-cosign.pub";
@@ -487,4 +544,46 @@ fn demo_bureau() -> Result<(), String> {
             .await
             .map_err(|err| err.to_string())
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn options(api: Option<&str>, url: Option<&str>, model: Option<&str>) -> ExplainOptions {
+        ExplainOptions {
+            api: api.map(str::to_owned),
+            url: url.map(str::to_owned),
+            model: model.map(str::to_owned),
+        }
+    }
+
+    #[test]
+    fn explanations_are_off_unless_all_three_options_are_given() {
+        assert_eq!(
+            options(None, None, None).explanations(),
+            Ok(Explanations::Off)
+        );
+        let ollama = "http://ollama:11434/v1/chat/completions";
+        assert_eq!(
+            options(Some("openai"), Some(ollama), Some("qwen3:8b")).explanations(),
+            Ok(Explanations::Openai {
+                url: ollama.to_owned(),
+                model: "qwen3:8b".to_owned()
+            })
+        );
+        let anthropic = "https://api.anthropic.com/v1/messages";
+        assert!(matches!(
+            options(Some("anthropic"), Some(anthropic), Some("m")).explanations(),
+            Ok(Explanations::Anthropic { .. })
+        ));
+        for wrong in [
+            options(Some("openai"), None, Some("m")),
+            options(None, Some(ollama), None),
+            options(Some("gemini"), Some(ollama), Some("m")),
+            options(Some("openai"), Some("ollama:11434"), Some("m")),
+        ] {
+            assert!(wrong.explanations().is_err());
+        }
+    }
 }

@@ -773,6 +773,33 @@ the documentation and the landing pages. Studio's licence decides where it may b
 
 ---
 
+### DNK-108 — The whole of Donka on one machine, in two commands
+
+**Type:** infra · **Repos:** S, docs · **Dependencies:** DNK-64, DNK-93 · **Size:** M
+
+#### Why
+Six repositories, two forks and three services make a first look slow for a developer, an expert
+or a bank's architect. One command should bring every repository; a second should run the demo,
+an empty installation or the development services, and offer a language model on the machine or
+a paid API, without reading three guides.
+
+#### Decisions
+Asked by the owner on 2026-12-20: one command clones every repository, a second starts a menu
+with the installation from zero, the demo and the other modes; at most two commands, through
+Docker. Confirmed the same day: decisions are explained by Ollama on the machine or by a paid
+API the owner plugs in (Anthropic's Messages API or any OpenAI-compatible one); the same choice
+will serve AI authoring. The tool wraps `donka-admin init` and the installation's compose file:
+it adds nothing a customer installation does not have, except Fieldkit and Ollama beside it.
+
+#### Acceptance criteria
+- [ ] `workspace/get.sh` clones, or brings up to date, every Donka repository in one folder; a private repository the developer cannot reach is skipped with what to do, and the rest works
+- [ ] `./donka-local` offers, in English or French, the demo, an installation from zero and the development services, plus status, logs, stop, reset and update; every choice is also an option, so a script or CI runs it without questions
+- [ ] The demo runs Studio, the Runtime and Fieldkit, built from the workspace or from the published images, connected: Studio writes Fieldkit's two tokens at its first start, Fieldkit shows the retail-credit form, its request is decided by the Runtime and recorded in Studio
+- [ ] `donka-admin init --explain anthropic|openai --explain-url --explain-model` sets the language model without questions, its key read from `DONKA_EXPLAIN_API_KEY`; `donka-local` offers none, Ollama (the model downloaded once, explained through its OpenAI-compatible endpoint) or a paid API, its key asked without being shown
+- [ ] The installation guide (EN/FR) documents both commands; CI runs the demo without questions and checks the journey
+
+---
+
 ## Later candidates (not agreed)
 
 Kept for the phase-entry discussion; each needs its own story and the owner's agreement.

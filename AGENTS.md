@@ -183,6 +183,7 @@ crates/<module>/     one crate per business module
 migrations/          PostgreSQL migrations (sqlx), forward-only; <UTC timestamp>_<what>.sql
 packs/               starter packs: decisions, test scenarios and guides (EN/FR), offered by Studio (DONKA_PACKS_DIR)
 tools/licence-issuer/ `donka-licence`: issues licence files at Donka; never built into the image
+workspace/           every repository in one folder and Donka on one machine: get.sh, donka-local (DNK-108)
 scripts/             repo scripts (engine version drift check, end-to-end release test, image and install checks, offline bundle, post-deploy smoke test, pack import)
 docs/adr/            architecture decision records
 docs/brand/          logo family: marks, lockups, usage rules

@@ -50,7 +50,7 @@ pub async fn runtime_log_token(
 
 /// Writes `content` to a temporary file readable by its owner only, then renames it, so the
 /// Runtime never reads half a token.
-fn write_private(file: &Path, content: &str) -> std::io::Result<()> {
+pub(crate) fn write_private(file: &Path, content: &str) -> std::io::Result<()> {
     let dir = file.parent().unwrap_or_else(|| Path::new("."));
     std::fs::create_dir_all(dir)?;
     let name = file
