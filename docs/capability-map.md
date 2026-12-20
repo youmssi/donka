@@ -25,7 +25,7 @@ Status: **Done** · **P1**, **P2**, **P3** (phase) · **Later** (candidate, not 
 | Up-to-date engine, upgraded on replay evidence | Done | DNK-62 (zen-engine 2.1.6) |
 | Impact of a change on past decisions (swap-in/out) | P2 | DNK-56, DNK-58 |
 | Branches, several approvers, webhooks, Git sync | P2 | Delivery plan, Phase 2 |
-| Document-assisted authoring and chat edits accepted as a diff | P2 | Delivery plan, Phase 2 |
+| Document-assisted authoring and chat edits accepted as a diff (Ollama or a paid API) | P2 | DNK-109 to DNK-114, ADR-013 |
 | Policies effective from a date | Done | DNK-78 |
 | Rules document for auditors (PDF) | Done | DNK-79 |
 | Batch evaluation of a portfolio | P2 | DNK-70 |
