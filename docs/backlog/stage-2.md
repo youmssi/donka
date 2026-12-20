@@ -955,7 +955,7 @@ reason on that page.
 #### Acceptance criteria
 - [x] A written standard (in docs) covers settings names and secret files (`*_FILE`), health and readiness routes, structured JSON logs with the same field names and the request or decision reference, error bodies with a stable code, version reporting, image user and ports, and the languages offered
 - [ ] Each service is checked against it, in a table per service; each gap is fixed or recorded as a story with its reason (checked and recorded; fixes follow, one pull request per repository)
-- [ ] `donka-admin doctor` and `donka-local status` report every service the same way
+- [x] `donka-admin doctor` and `donka-local status` report every service the same way
 - [ ] CI checks the parts that can be checked (health routes, log format, `*_FILE` support) in each repository
 
 ### DNK-117 — Each service's limits, measured and listed
