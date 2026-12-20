@@ -9,6 +9,8 @@ it('knows where the person is from the address', () => {
   expect(placeOf('/projects/members/')).toEqual({ kind: 'project', section: 'members' });
   expect(placeOf('/projects/decision')).toEqual({ kind: 'project', section: 'decision' });
   expect(placeOf('/projects/approval/')).toEqual({ kind: 'project', section: 'approval' });
+  expect(placeOf('/projects/intake')).toEqual({ kind: 'project', section: 'intake' });
+  expect(placeOf('/projects/request')).toEqual({ kind: 'project', section: 'request' });
   expect(placeOf('/sign-in')).toEqual({ kind: 'other' });
 });
 
@@ -29,6 +31,7 @@ it("offers people's requests and the audit log to owners only", () => {
     'environments',
     'approvals',
     'decision-log',
+    'intake',
     'members',
     'settings',
     'stability',
@@ -42,6 +45,7 @@ it("offers people's requests and the audit log to owners only", () => {
     'environments',
     'approvals',
     'decision-log',
+    'intake',
     'members',
     'settings',
   ]);

@@ -126,6 +126,10 @@ pub enum ApiError {
     RequestNotFound,
     #[error("call-back number already given")]
     CallbackTaken,
+    #[error("assignment rule taken")]
+    RuleTaken,
+    #[error("assignment rule not found")]
+    AssignmentRuleNotFound,
     /// A documented retention rule keeps the records whole (the rule in details).
     #[error("a retention rule runs")]
     RetentionRuleRuns(Value),
@@ -391,6 +395,16 @@ impl From<DecisionLogError> for ApiError {
                 message: err.to_string(),
             },
             DecisionLogError::CallbackTaken => Self::CallbackTaken,
+            DecisionLogError::InvalidQueueText => Self::InvalidField {
+                field: "request",
+                message: err.to_string(),
+            },
+            DecisionLogError::AppointmentInThePast => Self::InvalidField {
+                field: "nextAppointment",
+                message: err.to_string(),
+            },
+            DecisionLogError::RuleTaken => Self::RuleTaken,
+            DecisionLogError::RuleNotFound => Self::AssignmentRuleNotFound,
             DecisionLogError::InvalidIdentifier => Self::InvalidField {
                 field: "identifier",
                 message: err.to_string(),
@@ -811,6 +825,20 @@ impl IntoResponse for ApiError {
                 StatusCode::CONFLICT,
                 "CALLBACK_TAKEN",
                 "This request already has a call-back number.".to_owned(),
+                None,
+                None,
+            ),
+            Self::RuleTaken => (
+                StatusCode::CONFLICT,
+                "RULE_TAKEN",
+                "A rule already covers this product and branch.".to_owned(),
+                None,
+                None,
+            ),
+            Self::AssignmentRuleNotFound => (
+                StatusCode::NOT_FOUND,
+                "ASSIGNMENT_RULE_NOT_FOUND",
+                "This assignment rule does not exist in this project.".to_owned(),
                 None,
                 None,
             ),

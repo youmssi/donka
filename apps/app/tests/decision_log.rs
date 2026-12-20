@@ -2552,3 +2552,383 @@ async fn a_call_back_number_is_erased_after_its_delay_unless_a_file_is_opened(db
     // A second pass finds nothing left to erase.
     assert_eq!(app.decision_log.erase_callbacks().await.unwrap(), 0);
 }
+
+// ----- The intake queue (DNK-81) --------------------------------------------------------
+
+const EDITOR: &str = "eddie@bank.example";
+
+/// A member with `role`, signed in; returns their session and user id.
+async fn member(app: &TestApp, admin: &str, p: &str, email: &str, role: &str) -> (String, String) {
+    let session = signed_in_user(app, email, false).await;
+    let added = call(
+        app,
+        "POST",
+        &format!("/projects/{p}/members"),
+        Some(json!({ "email": email, "role": role })),
+        admin,
+    )
+    .await;
+    assert_eq!(added.status, StatusCode::CREATED, "{}", added.body);
+    let members = call(app, "GET", &format!("/projects/{p}/members"), None, admin).await;
+    let id = members.body["items"]
+        .as_array()
+        .or_else(|| members.body.as_array())
+        .unwrap()
+        .iter()
+        .find(|m| m["email"] == email)
+        .map(|m| m["userId"].as_str().unwrap().to_owned())
+        .unwrap();
+    (session, id)
+}
+
+fn queued(release: &str, reference: &str, outcome: &str, branch: &str) -> Value {
+    let mut body = submission(release, reference);
+    body["mode"] = json!("self_service");
+    body["outcome"] = json!(outcome);
+    body["branch"] = json!(branch);
+    body
+}
+
+#[sqlx::test(migrator = "donka_db::MIGRATOR")]
+async fn staff_see_requests_filtered_and_follow_them_up(db: PgPool) {
+    let app = with_database(db.clone());
+    let (admin, p, rid) = released(&app).await;
+    let token = staging_token(&app, &admin).await;
+    let (eddie, eddie_id) = member(&app, &admin, &p, EDITOR, "editor").await;
+    let (vera, _) = member(&app, &admin, &p, VIEWER, "viewer").await;
+
+    // A rule gives Kaloum's requests to Eddie as they arrive.
+    let rule = call(
+        &app,
+        "POST",
+        &format!("/projects/{p}/assignment-rules"),
+        Some(json!({ "branch": "Kaloum", "assigneeId": eddie_id })),
+        &admin,
+    )
+    .await;
+    assert_eq!(rule.status, StatusCode::CREATED, "{}", rule.body);
+    let again = call(
+        &app,
+        "POST",
+        &format!("/projects/{p}/assignment-rules"),
+        Some(json!({ "branch": "Kaloum", "assigneeId": eddie_id })),
+        &admin,
+    )
+    .await;
+    assert_eq!(again.body["code"], "RULE_TAKEN");
+    let not_member = call(
+        &app,
+        "POST",
+        &format!("/projects/{p}/assignment-rules"),
+        Some(json!({ "assigneeId": Uuid::new_v4() })),
+        &admin,
+    )
+    .await;
+    assert_eq!(not_member.status, StatusCode::BAD_REQUEST);
+    assert_eq!(
+        call(
+            &app,
+            "POST",
+            &format!("/projects/{p}/assignment-rules"),
+            Some(json!({ "assigneeId": eddie_id })),
+            &eddie,
+        )
+        .await
+        .status,
+        StatusCode::FORBIDDEN
+    );
+
+    for (reference, outcome, branch) in [
+        ("FK-A", "favourable", "Kaloum"),
+        ("FK-B", "review", "Matoto"),
+        ("FK-C", "unfavourable", "Kaloum"),
+    ] {
+        let sent = intake(
+            &app,
+            Some(&token),
+            &queued(&rid, reference, outcome, branch),
+        )
+        .await;
+        assert_eq!(sent.status, StatusCode::OK, "{}", sent.body);
+    }
+
+    // Any member reads the queue; it holds no answer.
+    let all = call(&app, "GET", &format!("/projects/{p}/requests"), None, &vera).await;
+    assert_eq!(all.status, StatusCode::OK, "{}", all.body);
+    assert_eq!(all.body["total"], 3);
+    assert_eq!(all.body["targetHours"], 24);
+    assert!(!all.body.to_string().contains("\"input\""));
+    let kaloum = call(
+        &app,
+        "GET",
+        &format!("/projects/{p}/requests?branch=Kaloum&outcome=favourable"),
+        None,
+        &vera,
+    )
+    .await;
+    assert_eq!(kaloum.body["total"], 1);
+    let a = &kaloum.body["items"][0];
+    assert_eq!(a["reference"], "FK-A");
+    assert_eq!(a["status"], "pre_qualified");
+    assert_eq!(a["assigneeId"], eddie_id.as_str());
+    assert_eq!(a["overdue"], false);
+    let a_id = a["id"].as_str().unwrap().to_owned();
+    let matoto = call(
+        &app,
+        "GET",
+        &format!("/projects/{p}/requests?branch=Matoto"),
+        None,
+        &vera,
+    )
+    .await;
+    assert!(matoto.body["items"][0]["assigneeId"].is_null());
+    let b_id = matoto.body["items"][0]["id"].as_str().unwrap().to_owned();
+
+    // A viewer only reads; an editor assigns, logs calls and moves the request on.
+    assert_eq!(
+        call(
+            &app,
+            "POST",
+            &format!("/projects/{p}/requests/{a_id}/calls"),
+            Some(json!({ "outcome": "reached" })),
+            &vera,
+        )
+        .await
+        .status,
+        StatusCode::FORBIDDEN
+    );
+    let assigned = call(
+        &app,
+        "PUT",
+        &format!("/projects/{p}/requests/{b_id}/assignee"),
+        Some(json!({ "assigneeId": eddie_id })),
+        &eddie,
+    )
+    .await;
+    assert_eq!(assigned.status, StatusCode::OK, "{}", assigned.body);
+    assert_eq!(assigned.body["assigneeId"], eddie_id.as_str());
+
+    let called = call(
+        &app,
+        "POST",
+        &format!("/projects/{p}/requests/{a_id}/calls"),
+        Some(json!({ "outcome": "no_answer", "nextAppointment": "2026-09-29T10:00:00Z" })),
+        &eddie,
+    )
+    .await;
+    assert_eq!(called.status, StatusCode::CREATED, "{}", called.body);
+    let past = call(
+        &app,
+        "POST",
+        &format!("/projects/{p}/requests/{a_id}/calls"),
+        Some(json!({ "outcome": "reached", "nextAppointment": "2026-01-01T10:00:00Z" })),
+        &eddie,
+    )
+    .await;
+    assert_eq!(past.status, StatusCode::BAD_REQUEST);
+    let contacted = call(
+        &app,
+        "GET",
+        &format!("/projects/{p}/requests?status=contacted"),
+        None,
+        &vera,
+    )
+    .await;
+    assert_eq!(contacted.body["total"], 1);
+    assert_eq!(contacted.body["items"][0]["calls"], 1);
+    assert_eq!(
+        contacted.body["items"][0]["nextAppointment"],
+        "2026-09-29T10:00:00Z"
+    );
+    let calls = call(
+        &app,
+        "GET",
+        &format!("/projects/{p}/requests/{a_id}/calls"),
+        None,
+        &vera,
+    )
+    .await;
+    assert_eq!(calls.body[0]["outcome"], "no_answer");
+    let follow_up = call(
+        &app,
+        "GET",
+        &format!("/projects/{p}/requests/{a_id}/follow-up"),
+        None,
+        &vera,
+    )
+    .await;
+    assert_eq!(follow_up.body["status"], "contacted");
+    assert_eq!(follow_up.body["calls"], 1);
+
+    // Each status the bank uses; verifying documents opens a file, which keeps the number.
+    for status in [
+        "in_verification",
+        "sent_on",
+        "abandoned",
+        "not_eligible",
+        "contacted",
+    ] {
+        let moved = call(
+            &app,
+            "PUT",
+            &format!("/projects/{p}/requests/{a_id}/status"),
+            Some(json!({ "status": status })),
+            &eddie,
+        )
+        .await;
+        assert_eq!(moved.status, StatusCode::OK, "{status}: {}", moved.body);
+        assert_eq!(moved.body["status"], status);
+    }
+    let opened: Option<chrono::DateTime<chrono::Utc>> =
+        sqlx::query_scalar("SELECT file_opened_at FROM intake_requests WHERE reference = 'FK-A'")
+            .fetch_one(&db)
+            .await
+            .unwrap();
+    assert!(opened.is_some());
+
+    for action in [
+        "intake_rule.created",
+        "intake_request.assigned",
+        "intake_call.logged",
+        "intake_request.status_changed",
+    ] {
+        let audit = audit_of(&app, &admin, &p, action).await;
+        assert!(audit["total"].as_i64().unwrap() >= 1, "{action}: {audit}");
+    }
+    let removed = call(
+        &app,
+        "DELETE",
+        &format!(
+            "/projects/{p}/assignment-rules/{}",
+            rule.body["id"].as_str().unwrap()
+        ),
+        None,
+        &admin,
+    )
+    .await;
+    assert_eq!(removed.status, StatusCode::NO_CONTENT);
+}
+
+#[sqlx::test(migrator = "donka_db::MIGRATOR")]
+async fn requests_not_called_within_the_target_are_flagged_and_their_owner_emailed_once(
+    db: PgPool,
+) {
+    let app = with_database(db.clone());
+    let (admin, p, rid) = released(&app).await;
+    let token = staging_token(&app, &admin).await;
+    let (eddie, eddie_id) = member(&app, &admin, &p, EDITOR, "editor").await;
+    for (reference, branch) in [
+        ("FK-OWNED", "Kaloum"),
+        ("FK-NOBODY", "Matoto"),
+        ("FK-CALLED", "Kaloum"),
+    ] {
+        intake(
+            &app,
+            Some(&token),
+            &queued(&rid, reference, "favourable", branch),
+        )
+        .await;
+    }
+    let listed = call(
+        &app,
+        "GET",
+        &format!("/projects/{p}/requests"),
+        None,
+        &admin,
+    )
+    .await;
+    let id_of = |reference: &str| {
+        listed.body["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|i| i["reference"] == reference)
+            .unwrap()["id"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
+    call(
+        &app,
+        "PUT",
+        &format!("/projects/{p}/requests/{}/assignee", id_of("FK-OWNED")),
+        Some(json!({ "assigneeId": eddie_id })),
+        &admin,
+    )
+    .await;
+    call(
+        &app,
+        "POST",
+        &format!("/projects/{p}/requests/{}/calls", id_of("FK-CALLED")),
+        Some(json!({ "outcome": "reached" })),
+        &eddie,
+    )
+    .await;
+
+    // Not yet past the 24 hours.
+    let flagged = donka_app::intake_worker::notify(
+        &app.decision_log,
+        &app.projects,
+        &app.identity,
+        "https://studio.bank.example",
+    )
+    .await
+    .unwrap();
+    assert_eq!(flagged, 0);
+
+    // A day and an hour later (moved in the data: sessions would expire with the clock).
+    sqlx::query("UPDATE intake_requests SET received_at = received_at - interval '25 hours'")
+        .execute(&db)
+        .await
+        .unwrap();
+    let overdue = call(
+        &app,
+        "GET",
+        &format!("/projects/{p}/requests?overdue=true"),
+        None,
+        &admin,
+    )
+    .await;
+    assert_eq!(overdue.body["total"], 2, "{}", overdue.body);
+    let flagged = donka_app::intake_worker::notify(
+        &app.decision_log,
+        &app.projects,
+        &app.identity,
+        "https://studio.bank.example",
+    )
+    .await
+    .unwrap();
+    assert_eq!(flagged, 2);
+    app.decision_log
+        .deliver_overdue_emails(app.mailer.as_ref(), None)
+        .await
+        .unwrap();
+    let sent = app.mailer.sent();
+    let owned: Vec<_> = sent
+        .iter()
+        .filter(|e| e.subject.contains("FK-OWNED"))
+        .collect();
+    assert_eq!(owned.len(), 1);
+    assert_eq!(owned[0].to, EDITOR);
+    assert!(owned[0]
+        .text
+        .contains("https://studio.bank.example/en/projects/request/?p=credit-pme&r="));
+    let nobody: Vec<_> = sent
+        .iter()
+        .filter(|e| e.subject.contains("FK-NOBODY"))
+        .collect();
+    assert_eq!(nobody.len(), 1);
+    assert_eq!(nobody[0].to, ADMIN_EMAIL);
+    assert!(!sent.iter().any(|e| e.subject.contains("FK-CALLED")));
+
+    // Once only.
+    let again = donka_app::intake_worker::notify(
+        &app.decision_log,
+        &app.projects,
+        &app.identity,
+        "https://studio.bank.example",
+    )
+    .await
+    .unwrap();
+    assert_eq!(again, 0);
+}

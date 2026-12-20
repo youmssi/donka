@@ -13,6 +13,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Link } from '@/i18n/navigation';
+import { FollowUp } from '@/modules/intake';
 import { ProjectFrame, projectHref, recordHref, type Project } from '@/modules/project';
 
 import { EnvironmentBadge } from './decision-log-page';
@@ -41,7 +42,7 @@ function RequestView({ project, id }: { project: Project; id: string }) {
       <div className="grid gap-4">
         <ErrorAlert error={{ code: 'REQUEST_NOT_FOUND' }} title={t('requestNotFoundTitle')} />
         <Button asChild variant="outline" className="w-fit">
-          <Link href={projectHref('decision-log', project.key)}>{t('backToLog')}</Link>
+          <Link href={projectHref('intake', project.key)}>{t('backToQueue')}</Link>
         </Button>
       </div>
     );
@@ -80,7 +81,10 @@ function RequestView({ project, id }: { project: Project; id: string }) {
         <AlertDescription>{t('requestAudited')}</AlertDescription>
       </Alert>
       <div className="grid items-start gap-6 lg:grid-cols-3">
-        <RequestSummary request={request} />
+        <div className="grid min-w-0 gap-6">
+          <RequestSummary request={request} />
+          <FollowUp project={project} id={request.id} />
+        </div>
         <div className="grid min-w-0 gap-6 lg:col-span-2">
           <JsonCard title={t('answers')} description={t('answersDescription')} value={request.answers} />
           <JsonCard title={t('output')} description={t('outputDescription')} value={request.result} />

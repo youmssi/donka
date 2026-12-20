@@ -12,6 +12,7 @@ export type ProjectSection =
   | 'stability'
   | 'decision-record'
   | 'request'
+  | 'intake'
   | 'people-requests'
   | 'members'
   | 'settings'

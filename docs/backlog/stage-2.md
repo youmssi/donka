@@ -651,13 +651,17 @@ slice of the Phase 3 Case Tracker, limited to intake.
 
 #### Decisions
 Recorded 2026-10-27 from the pilot requirements (CA-01 to CA-05, CA-10, NO-01). Phase 2.
-Analysis, committee, minutes and disbursement stay in the bank's existing process.
+Analysis, committee, minutes and disbursement stay in the bank's existing process. Built
+2026-12-21: "real time" is a list that refreshes every 15 seconds; calls log an outcome and the
+next appointment with no free text, so no personal data is stored in clear; the target delay is
+`DONKA_INTAKE_CONTACT_HOURS` (24 by default). Studio takes the result and branch with each
+request; Fieldkit sends them in its own change.
 
 #### Acceptance criteria
-- [ ] Staff see pre-qualified requests in real time, filtered by product, branch, result, status and age
-- [ ] A request is assigned manually or by a configurable rule (branch, product), and each call is logged with date, outcome and next appointment
-- [ ] Statuses are pre-qualified, contacted, in verification, complete and sent on, abandoned, not eligible
-- [ ] Requests not contacted within the target delay are flagged and the owner is emailed
+- [x] Staff see pre-qualified requests in real time, filtered by product, branch, result, status and age
+- [x] A request is assigned manually or by a configurable rule (branch, product), and each call is logged with date, outcome and next appointment
+- [x] Statuses are pre-qualified, contacted, in verification, complete and sent on, abandoned, not eligible
+- [x] Requests not contacted within the target delay are flagged and the owner is emailed
 
 ---
 
