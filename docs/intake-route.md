@@ -49,6 +49,38 @@ Content-Type: application/json
 | `422` | `RELEASE_NOT_PUBLISHED` | the release was never published to the token's environment with this decision. |
 | `5xx`, no answer | | keeps the answers, says Studio will receive them, and sends them again with the same reference. |
 
+## Call-back number
+
+After the result, an applicant may leave a phone number for a call back (DNK-80). Fieldkit sends
+it with the same token, only after the applicant ticked the portal's call-back consent:
+
+```
+POST /api/v1/intake/callbacks
+Authorization: Bearer dnk_log_…
+Content-Type: application/json
+
+{ "reference": "FK-7Q2M", "phone": "+224 620 12 34 56",
+  "consent": { "at": "2026-12-10T09:05:00Z", "text": { "en": …, "fr": … } } }
+```
+
+- `phone` holds 6 to 15 digits, an optional leading `+`, and spaces, dots, dashes or brackets.
+- `consent` says when the applicant agreed (RFC 3339) and what they read; without it the number
+  is refused.
+- One number per request, within 24 hours of the result, from the request's environment.
+
+| Status | Code | Meaning |
+|---|---|---|
+| `204` | | The number is kept with the request. |
+| `400` | `INVALID_REQUEST` | Not a phone number, or no consent with its time and text. |
+| `401` | `INVALID_TOKEN` | Missing, unknown or revoked token. |
+| `404` | `REQUEST_NOT_FOUND` | No request with this reference in the token's environment in the last 24 hours. |
+| `409` | `CALLBACK_TAKEN` | The request already has a number. |
+
+The number and its consent are sealed in the request's payload, with the answers. Unless branch
+staff open a file on the request (DNK-81), the number is erased after `DONKA_INTAKE_CALLBACK_DAYS`
+(default 30); the request keeps when it was erased, and the erasure is audited
+(`intake_callbacks.erased`, with how many went per project).
+
 ## In Studio
 
 - The request's project is the one whose release answered. `answers`, `result`, `consent` and

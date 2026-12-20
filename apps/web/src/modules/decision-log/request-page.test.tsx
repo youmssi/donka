@@ -83,6 +83,43 @@ it('says an applicant filled it alone, and when no consent was asked', async () 
   expect(screen.queryByRole('link', { name: 'Open the decision' })).not.toBeInTheDocument();
 });
 
+it('shows the call-back number, the consent given for it and when it is erased', async () => {
+  getMock.mockResolvedValue({
+    ok: true,
+    data: {
+      ...request,
+      callback: {
+        phone: '+224 620 12 34 56',
+        consent: { at: '2026-12-10T09:05:00Z', text: { en: 'Call me back on this number', fr: 'x' } },
+      },
+      callbackAt: '2026-12-10T09:05:01Z',
+      callbackEraseAt: '2027-01-09T09:05:01Z',
+      callbackErasedAt: null,
+    },
+  });
+  renderWithProviders(<RequestPage />);
+  await screen.findByRole('heading', { name: 'FK-7Q2M' });
+  expect(screen.getByRole('link', { name: '+224 620 12 34 56' })).toHaveAttribute('href', 'tel:+224620123456');
+  expect(screen.getByText('“Call me back on this number”')).toBeInTheDocument();
+  expect(screen.getByText(/Erased, unless a file is opened, on/)).toBeInTheDocument();
+});
+
+it('says when the call-back number was erased, or that none was left', async () => {
+  getMock.mockResolvedValue({
+    ok: true,
+    data: { ...request, callback: null, callbackAt: '2026-12-10T09:05:01Z', callbackErasedAt: '2027-01-09T10:00:00Z' },
+  });
+  const { unmount } = renderWithProviders(<RequestPage />);
+  await screen.findByRole('heading', { name: 'FK-7Q2M' });
+  expect(screen.getByText(/Number erased on/)).toBeInTheDocument();
+  unmount();
+
+  getMock.mockResolvedValue({ ok: true, data: request });
+  renderWithProviders(<RequestPage />);
+  await screen.findByRole('heading', { name: 'FK-7Q2M' });
+  expect(screen.getByText('No number left')).toBeInTheDocument();
+});
+
 it('says when the request does not exist', async () => {
   getMock.mockResolvedValue({ ok: false, error: { code: 'REQUEST_NOT_FOUND' } });
   renderWithProviders(<RequestPage />);

@@ -435,6 +435,28 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/intake/callbacks': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Keeps the number an applicant left for a call back (`Authorization: Bearer <decision-log
+     *     token>` of the request's environment), with the consent they gave. One number per request,
+     *     within 24 hours of the result; it is erased after `DONKA_INTAKE_CALLBACK_DAYS` unless a file
+     *     is opened on the request.
+     */
+    post: operations['callback'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/intake/requests': {
     parameters: {
       query?: never;
@@ -1968,6 +1990,7 @@ export interface components {
       | 'decision_records.aggregated'
       | 'decision_record.replayed'
       | 'intake_request.viewed'
+      | 'intake_callbacks.erased'
       | 'decision_log.purged'
       | 'decision_log.resealed'
       | 'decision_log.settings_updated'
@@ -2484,6 +2507,15 @@ export interface components {
       /** @description The organisation the installation serves; absent until an administrator names it. */
       organisation?: string | null;
     };
+    /** @description A phone number the applicant left for a call back, after reading the result. */
+    IntakeCallback: {
+      /** @description The consent the applicant gave: `{ "at": <RFC 3339>, "text": { "en": …, "fr": … } }`. */
+      consent: unknown;
+      /** @description 6 to 15 digits, an optional leading `+`, and spaces, dots, dashes or brackets. */
+      phone: string;
+      /** @description The code Fieldkit gave the applicant with the result. */
+      reference: string;
+    };
     /**
      * @description Who filled the form.
      * @enum {string}
@@ -2498,6 +2530,23 @@ export interface components {
     IntakeRequestResponse: {
       agent?: unknown;
       answers: unknown;
+      /** @description The number the applicant left for a call back, with their consent; absent once erased. */
+      callback?: unknown;
+      /**
+       * Format: date-time
+       * @description When the applicant left a call-back number.
+       */
+      callbackAt?: string | null;
+      /**
+       * Format: date-time
+       * @description When it is erased, unless a file is opened first.
+       */
+      callbackEraseAt?: string | null;
+      /**
+       * Format: date-time
+       * @description When it was erased.
+       */
+      callbackErasedAt?: string | null;
       consent?: unknown;
       /**
        * Format: uuid
@@ -4469,6 +4518,64 @@ export interface operations {
         };
       };
       /** @description The first-run assistant is not finished (NOT_SET_UP) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  callback: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['IntakeCallback'];
+      };
+    };
+    responses: {
+      /** @description The number is kept with the request */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not a phone number, or no consent with its time and text (INVALID_REQUEST) */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description Missing, unknown or revoked token (INVALID_TOKEN) */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description No request with this reference in the token's environment in the last 24 hours (REQUEST_NOT_FOUND) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description The request already has a number (CALLBACK_TAKEN) */
       409: {
         headers: {
           [name: string]: unknown;

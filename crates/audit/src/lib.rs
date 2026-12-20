@@ -162,6 +162,11 @@ pub enum Action {
     #[serde(rename = "intake_request.viewed")]
     #[sqlx(rename = "intake_request.viewed")]
     IntakeRequestViewed,
+    /// Call-back numbers left on intake requests were erased after their delay (DNK-80); no
+    /// actor.
+    #[serde(rename = "intake_callbacks.erased")]
+    #[sqlx(rename = "intake_callbacks.erased")]
+    IntakeCallbacksErased,
     /// Records older than the retention period were deleted; no actor.
     #[serde(rename = "decision_log.purged")]
     #[sqlx(rename = "decision_log.purged")]
@@ -314,6 +319,7 @@ impl Action {
             Self::DecisionRecordsAggregated => "decision_records.aggregated",
             Self::DecisionRecordReplayed => "decision_record.replayed",
             Self::IntakeRequestViewed => "intake_request.viewed",
+            Self::IntakeCallbacksErased => "intake_callbacks.erased",
             Self::DecisionLogPurged => "decision_log.purged",
             Self::DecisionLogResealed => "decision_log.resealed",
             Self::DecisionLogSettingsUpdated => "decision_log.settings_updated",

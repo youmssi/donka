@@ -124,6 +124,8 @@ pub enum ApiError {
     ReferenceTaken,
     #[error("intake request not found")]
     RequestNotFound,
+    #[error("call-back number already given")]
+    CallbackTaken,
     /// A documented retention rule keeps the records whole (the rule in details).
     #[error("a retention rule runs")]
     RetentionRuleRuns(Value),
@@ -384,6 +386,11 @@ impl From<DecisionLogError> for ApiError {
             DecisionLogError::UnknownRelease => Self::ReleaseNotPublished,
             DecisionLogError::ReferenceTaken => Self::ReferenceTaken,
             DecisionLogError::RequestNotFound => Self::RequestNotFound,
+            DecisionLogError::InvalidCallback => Self::InvalidField {
+                field: "callback",
+                message: err.to_string(),
+            },
+            DecisionLogError::CallbackTaken => Self::CallbackTaken,
             DecisionLogError::InvalidIdentifier => Self::InvalidField {
                 field: "identifier",
                 message: err.to_string(),
@@ -797,6 +804,13 @@ impl IntoResponse for ApiError {
                 StatusCode::NOT_FOUND,
                 "REQUEST_NOT_FOUND",
                 "This intake request does not exist in this project.".to_owned(),
+                None,
+                None,
+            ),
+            Self::CallbackTaken => (
+                StatusCode::CONFLICT,
+                "CALLBACK_TAKEN",
+                "This request already has a call-back number.".to_owned(),
                 None,
                 None,
             ),
