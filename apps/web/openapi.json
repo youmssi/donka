@@ -1980,7 +1980,8 @@
         "enum": [
           "explain",
           "connectors",
-          "analysis"
+          "analysis",
+          "authoring"
         ],
         "type": "string"
       },

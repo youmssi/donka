@@ -2633,7 +2633,7 @@ export interface components {
      * @description An optional part of Studio a licence includes or not.
      * @enum {string}
      */
-    LicensedModule: 'explain' | 'connectors' | 'analysis';
+    LicensedModule: 'explain' | 'connectors' | 'analysis' | 'authoring';
     /**
      * @description The language of the link back, as the form was filled.
      * @enum {string}

@@ -68,7 +68,7 @@ const USAGE: &str = "usage:
       Restart Studio and the Runtime (docker compose up -d), republish, then the previous
       key file (secrets/artifact_signing_key_previous) can be deleted.
   donka-admin modules [enable|disable <module>...] [--dir <dir>]
-      Lists the optional modules (explain, connectors, analysis) and whether they are on, or
+      Lists the optional modules (explain, connectors, analysis, authoring) and whether they are on, or
       turns them on or off in donka.yaml, within what the licence includes. Their data is kept.
       It takes effect when Studio restarts (docker compose up -d app), which audits the change.
   donka-admin support-bundle [--since <hours>]
@@ -216,7 +216,7 @@ fn modules(args: &[String]) -> Result<(), String> {
             "--dir" => dir = PathBuf::from(rest.next().ok_or("--dir needs a folder")?),
             "enable" | "disable" if action.is_none() => action = Some(arg.as_str() == "enable"),
             name if action.is_some() => names.push(Module::parse(name).ok_or_else(|| {
-                format!("`{name}` is not a module: explain, connectors or analysis")
+                format!("`{name}` is not a module: explain, connectors, analysis or authoring")
             })?),
             other => return Err(format!("unexpected `{other}`\n\n{USAGE}")),
         }
@@ -237,7 +237,7 @@ fn modules(args: &[String]) -> Result<(), String> {
         return Ok(());
     };
     if names.is_empty() {
-        return Err("name the modules: explain, connectors or analysis".to_owned());
+        return Err("name the modules: explain, connectors, analysis or authoring".to_owned());
     }
     for module in &names {
         if enable {

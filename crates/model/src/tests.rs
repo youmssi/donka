@@ -1,0 +1,253 @@
+#![allow(clippy::unwrap_used)] // tests fail loudly on purpose
+
+use super::*;
+use axum::extract::State;
+use axum::http::StatusCode;
+use axum::routing::post;
+use axum::{Json, Router};
+use std::sync::{Arc, Mutex};
+
+/// A fake endpoint that answers the recorded bodies in turn, the last one again once spent.
+#[derive(Clone)]
+struct Endpoint {
+    seen: Arc<Mutex<Vec<Value>>>,
+    answers: Arc<Vec<(StatusCode, Value)>>,
+}
+
+async fn handle(
+    State(endpoint): State<Endpoint>,
+    Json(body): Json<Value>,
+) -> (StatusCode, Json<Value>) {
+    let index = {
+        let mut seen = endpoint.seen.lock().unwrap();
+        seen.push(body);
+        seen.len() - 1
+    };
+    let (status, answer) = endpoint
+        .answers
+        .get(index)
+        .or_else(|| endpoint.answers.last())
+        .cloned()
+        .unwrap();
+    (status, Json(answer))
+}
+
+async fn serve(answers: Vec<(StatusCode, Value)>) -> (String, Arc<Mutex<Vec<Value>>>) {
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let app = Router::new()
+        .route("/v1/endpoint", post(handle))
+        .with_state(Endpoint {
+            seen: seen.clone(),
+            answers: Arc::new(answers),
+        });
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    (format!("http://{address}/v1/endpoint"), seen)
+}
+
+fn client(url: &str, protocol: Protocol) -> Client {
+    Client::new(Settings {
+        url: url.into(),
+        api_key: "the-key".into(),
+        protocol,
+        model: "the-model".into(),
+        timeout: Duration::from_secs(5),
+        fallbacks: false,
+    })
+    .unwrap()
+}
+
+/// An answer as Anthropic's Messages API records it.
+fn anthropic(text: &str) -> (StatusCode, Value) {
+    (
+        StatusCode::OK,
+        json!({
+            "id": "msg_01", "type": "message", "role": "assistant", "model": "claude-test",
+            "content": [{ "type": "text", "text": text }],
+            "stop_reason": "end_turn", "usage": { "input_tokens": 120, "output_tokens": 40 }
+        }),
+    )
+}
+
+/// An answer as Ollama's OpenAI-compatible endpoint (`/v1/chat/completions`) records it.
+fn ollama(text: &str) -> (StatusCode, Value) {
+    (
+        StatusCode::OK,
+        json!({
+            "id": "chatcmpl-204", "object": "chat.completion", "created": 1_766_246_400,
+            "model": "qwen3:8b", "system_fingerprint": "fp_ollama",
+            "choices": [{ "index": 0, "message": { "role": "assistant", "content": text },
+                          "finish_reason": "stop" }],
+            "usage": { "prompt_tokens": 150, "completion_tokens": 30, "total_tokens": 180 }
+        }),
+    )
+}
+
+fn schema() -> Value {
+    json!({
+        "type": "object",
+        "required": ["threshold", "reason"],
+        "properties": {
+            "threshold": { "type": "number", "minimum": 0 },
+            "reason": { "type": "string", "minLength": 1 }
+        },
+        "additionalProperties": false
+    })
+}
+
+fn request(schema: &Value) -> JsonRequest<'_> {
+    JsonRequest {
+        system: "You read lending policies.",
+        prompt: "What is the minimum monthly income?",
+        schema,
+        name: "income_rule",
+        attempts: 3,
+    }
+}
+
+#[tokio::test]
+async fn a_structured_answer_from_ollama_is_asked_with_the_schema_and_checked() {
+    let (url, seen) = serve(vec![ollama(
+        "{\"threshold\": 1500000, \"reason\": \"Section 3.2 sets 1,500,000 GNF.\"}",
+    )])
+    .await;
+    let schema = schema();
+    let answer = client(&url, Protocol::OpenAi)
+        .ask_json(&request(&schema))
+        .await
+        .unwrap();
+    assert_eq!(answer.value["threshold"], 1_500_000);
+    assert_eq!(answer.model, "qwen3:8b");
+    assert_eq!(answer.attempts, 1);
+    let body = seen.lock().unwrap().pop().unwrap();
+    assert_eq!(body["response_format"]["type"], "json_schema");
+    assert_eq!(
+        body["response_format"]["json_schema"]["name"],
+        "income_rule"
+    );
+    assert_eq!(body["response_format"]["json_schema"]["schema"], schema);
+    let system = body["messages"][0]["content"].as_str().unwrap();
+    assert!(system.starts_with("You read lending policies."));
+    assert!(system.contains("one JSON value only"));
+}
+
+#[tokio::test]
+async fn a_wrong_answer_goes_back_to_the_model_with_what_is_wrong() {
+    let (url, seen) = serve(vec![
+        anthropic("Sure! The threshold is 1.5 million."),
+        anthropic("```json\n{\"threshold\": -1, \"reason\": \"\"}\n```"),
+        anthropic("Here it is: {\"threshold\": 1500000, \"reason\": \"Section 3.2\"} as asked."),
+    ])
+    .await;
+    let schema = schema();
+    let answer = client(&url, Protocol::Anthropic)
+        .ask_json(&request(&schema))
+        .await
+        .unwrap();
+    assert_eq!(answer.attempts, 3);
+    assert_eq!(answer.value["reason"], "Section 3.2");
+    let seen = seen.lock().unwrap();
+    // The Messages API has no schema field: the instruction and the check hold it.
+    assert!(seen[0].get("response_format").is_none());
+    let second = seen[1]["messages"].as_array().unwrap();
+    assert_eq!(second.len(), 3);
+    assert_eq!(second[1]["role"], "assistant");
+    assert!(second[2]["content"]
+        .as_str()
+        .unwrap()
+        .contains("the answer is not JSON"));
+    let third = seen[2]["messages"].as_array().unwrap();
+    assert!(third[4]["content"]
+        .as_str()
+        .unwrap()
+        .contains("does not match the schema"));
+}
+
+#[tokio::test]
+async fn an_answer_that_never_matches_is_a_typed_error_after_the_last_attempt() {
+    let (url, seen) = serve(vec![ollama("{\"threshold\": \"high\"}")]).await;
+    let schema = schema();
+    let failed = client(&url, Protocol::OpenAi)
+        .ask_json(&JsonRequest {
+            attempts: 2,
+            ..request(&schema)
+        })
+        .await;
+    match failed {
+        Err(ModelError::Unstructured { attempts, last }) => {
+            assert_eq!(attempts, 2);
+            assert!(!last.is_empty());
+        }
+        other => panic!("expected Unstructured, got {other:?}"),
+    }
+    assert_eq!(seen.lock().unwrap().len(), 2);
+
+    let invalid = client(&url, Protocol::OpenAi)
+        .ask_json(&request(&json!({ "type": 12 })))
+        .await;
+    assert!(matches!(invalid, Err(ModelError::InvalidSchema(_))));
+}
+
+#[tokio::test]
+async fn refusals_and_failures_are_not_retried() {
+    let (url, seen) = serve(vec![(
+        StatusCode::OK,
+        json!({ "stop_reason": "refusal", "content": [] }),
+    )])
+    .await;
+    let schema = schema();
+    let declined = client(&url, Protocol::Anthropic)
+        .ask_json(&request(&schema))
+        .await;
+    assert!(matches!(declined, Err(ModelError::Declined)));
+    assert_eq!(seen.lock().unwrap().len(), 1);
+
+    let (url, _) = serve(vec![(
+        StatusCode::UNAUTHORIZED,
+        json!({ "error": "bad key" }),
+    )])
+    .await;
+    let refused = client(&url, Protocol::OpenAi).ask("s", "p", None).await;
+    assert!(matches!(refused, Err(ModelError::Status(401))));
+}
+
+#[tokio::test]
+async fn another_model_on_the_same_endpoint() {
+    let (url, seen) = serve(vec![ollama("OK")]).await;
+    let explain = client(&url, Protocol::OpenAi);
+    let authoring = explain.with_model(" qwen3:4b ");
+    assert_eq!(explain.settings().model, "the-model");
+    assert_eq!(authoring.settings().model, "qwen3:4b");
+    authoring.ask("s", "p", Some(8)).await.unwrap();
+    let body = seen.lock().unwrap().pop().unwrap();
+    assert_eq!(body["model"], "qwen3:4b");
+    assert_eq!(body["max_tokens"], 8);
+}
+
+#[test]
+fn json_is_found_in_what_small_models_answer() {
+    assert_eq!(parse_json("{\"a\":1}"), Some(json!({ "a": 1 })));
+    assert_eq!(parse_json("```json\n[1,2]\n```"), Some(json!([1, 2])));
+    assert_eq!(
+        parse_json("The rule: {\"a\": {\"b\": 2}}. Done."),
+        Some(json!({ "a": { "b": 2 } }))
+    );
+    assert_eq!(parse_json("no json here"), None);
+}
+
+#[test]
+fn settings_are_checked_and_the_key_never_printed() {
+    let settings = |url: &str, model: &str| Settings {
+        url: url.into(),
+        api_key: "the-key".into(),
+        protocol: Protocol::OpenAi,
+        model: model.into(),
+        timeout: Duration::from_secs(1),
+        fallbacks: false,
+    };
+    assert!(Client::new(settings("ftp://llm.bank.example", "m")).is_err());
+    assert!(Client::new(settings("https://llm.bank.example", " ")).is_err());
+    let client = Client::new(settings("https://llm.bank.example", "m")).unwrap();
+    assert!(!format!("{client:?}").contains("the-key"));
+}

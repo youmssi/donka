@@ -1573,6 +1573,10 @@
         "name": "Analysis",
         "description": "Analysis of recorded decisions."
       },
+      "authoring": {
+        "name": "Authoring assistant",
+        "description": "Drafts and revises rules from your documents with your language model; you accept every change."
+      },
       "state": {
         "on": "On",
         "off": "Turned off",

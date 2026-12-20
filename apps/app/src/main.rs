@@ -254,7 +254,7 @@ async fn main() -> anyhow::Result<()> {
     }
     let licensing = donka_app::licence::Licensing::new(
         config.licence_file.clone(),
-        config.modules.clone(),
+        donka_app::config::modules_with_a_model(config.modules.clone(), config.explain.is_some()),
         licence_key,
         clock.clone(),
     );
@@ -336,6 +336,14 @@ async fn main() -> anyhow::Result<()> {
                 minimum_bin: config.stability_minimum_bin,
                 alerts: config.stability_alerts,
             },
+            authoring: explainer.as_ref().map(|explainer| {
+                let client = explainer.client();
+                config
+                    .authoring_model
+                    .as_deref()
+                    .map_or_else(|| client.clone(), |model| client.with_model(model))
+            }),
+            authoring_attempts: config.authoring_attempts,
             explainer,
             audit,
             packs,

@@ -194,6 +194,11 @@ pub struct AppState {
     pub stability: StabilitySettings,
     /// Explains logged decisions; `None` when the installation does not (DNK-19).
     pub explainer: Option<donka_explain::Explainer>,
+    /// The model authoring asks (DNK-109): the explanations' endpoint, with
+    /// `DONKA_AUTHORING_MODEL` when set; `None` without a configured model.
+    pub authoring: Option<donka_model::Client>,
+    /// How many times authoring asks for a proposal that passes the checks (ADR-013).
+    pub authoring_attempts: u32,
     pub audit: AuditLog,
     pub packs: Packs,
     /// The packs this installation offers (DNK-43).

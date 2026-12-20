@@ -99,6 +99,12 @@ pub struct Config {
     /// The customer's LLM endpoint that explains logged decisions; `None`
     /// (the default) turns explanations off. Holds a key: never log it.
     pub explain: Option<donka_explain::Settings>,
+    /// Another model on the explanations' endpoint for authoring (`DONKA_AUTHORING_MODEL`,
+    /// DNK-109); the explanations' model when `None`.
+    pub authoring_model: Option<String>,
+    /// How many times authoring asks the model for a proposal that passes the checks
+    /// (`DONKA_AUTHORING_ATTEMPTS`, ADR-013).
+    pub authoring_attempts: u32,
     /// Folder of the packs offered when a project is created (DNK-43), one folder per
     /// pack; none are offered when unset. Projects can still be made from a pack file.
     pub packs_dir: Option<PathBuf>,
@@ -343,6 +349,15 @@ impl Config {
         };
 
         let explain = explain_settings(&get)?;
+        let authoring_model = get("DONKA_AUTHORING_MODEL")
+            .map(|model| model.trim().to_owned())
+            .filter(|model| !model.is_empty());
+        if authoring_model.is_some() && explain.is_none() {
+            return Err(invalid(
+                "DONKA_AUTHORING_MODEL",
+                "names a model on the explanations' endpoint: set DONKA_EXPLAIN_URL first",
+            ));
+        }
         let oidc = oidc_settings(&get)?;
         let demo = boolean(&get, "DONKA_DEMO", false)?;
         let demo_visitors = boolean(&get, "DONKA_DEMO_VISITORS", false)?;
@@ -417,6 +432,8 @@ impl Config {
             stability_minimum_bin: positive(&get, "DONKA_STABILITY_MINIMUM_BIN")?.unwrap_or(5),
             stability_alerts: boolean(&get, "DONKA_STABILITY_ALERTS", false)?,
             explain,
+            authoring_model,
+            authoring_attempts: positive(&get, "DONKA_AUTHORING_ATTEMPTS")?.unwrap_or(3),
             packs_dir: get("DONKA_PACKS_DIR")
                 .filter(|v| !v.trim().is_empty())
                 .map(PathBuf::from),
@@ -754,12 +771,28 @@ fn modules(get: &impl Fn(&str) -> Option<String>) -> Result<Option<BTreeSet<Modu
             Module::parse(name).ok_or_else(|| {
                 invalid(
                     "DONKA_MODULES",
-                    &format!("`{name}` is not a module: explain, connectors or analysis"),
+                    &format!(
+                        "`{name}` is not a module: explain, connectors, analysis or authoring"
+                    ),
                 )
             })
         })
         .collect::<Result<_, _>>()
         .map(Some)
+}
+
+/// The modules turned on, less authoring when no language model is configured: it has nothing
+/// to ask then (DNK-109). `None` turns every module on.
+pub fn modules_with_a_model(
+    enabled: Option<BTreeSet<Module>>,
+    has_model: bool,
+) -> Option<BTreeSet<Module>> {
+    if has_model {
+        return enabled;
+    }
+    let mut on = enabled.unwrap_or_else(|| Module::ALL.into_iter().collect());
+    on.remove(&Module::Authoring);
+    Some(on)
 }
 
 /// The Runtime's connector destinations as Studio reads them (DNK-84).
@@ -1148,6 +1181,52 @@ mod tests {
         .is_ok());
         assert!(load(&[("DONKA_STABILITY_MINIMUM_BIN", "0")]).is_err());
         assert!(load(&[("DONKA_STABILITY_STABLE_BELOW", "-1")]).is_err());
+    }
+
+    #[test]
+    fn authoring_needs_a_language_model_and_may_name_its_own() {
+        let explain = [
+            (
+                "DONKA_EXPLAIN_URL",
+                "http://ollama:11434/v1/chat/completions",
+            ),
+            ("DONKA_EXPLAIN_API_KEY", "ollama"),
+            ("DONKA_EXPLAIN_API", "openai"),
+            ("DONKA_EXPLAIN_MODEL", "qwen3:8b"),
+        ];
+        let config = load(&explain).unwrap();
+        assert_eq!(config.authoring_model, None);
+        assert_eq!(config.authoring_attempts, 3);
+        let mut other = explain.to_vec();
+        other.push(("DONKA_AUTHORING_MODEL", " qwen3:14b "));
+        other.push(("DONKA_AUTHORING_ATTEMPTS", "5"));
+        let config = load(&other).unwrap();
+        assert_eq!(config.authoring_model.as_deref(), Some("qwen3:14b"));
+        assert_eq!(config.authoring_attempts, 5);
+        assert_eq!(
+            load(&[("DONKA_AUTHORING_MODEL", "qwen3:14b")])
+                .unwrap_err()
+                .var,
+            "DONKA_AUTHORING_MODEL"
+        );
+        assert_eq!(
+            load(&[("DONKA_AUTHORING_ATTEMPTS", "0")]).unwrap_err().var,
+            "DONKA_AUTHORING_ATTEMPTS"
+        );
+    }
+
+    #[test]
+    fn authoring_is_off_without_a_language_model() {
+        let all = modules_with_a_model(None, false).unwrap();
+        assert!(!all.contains(&Module::Authoring));
+        assert_eq!(all.len(), Module::ALL.len() - 1);
+        assert_eq!(modules_with_a_model(None, true), None);
+        let some = BTreeSet::from([Module::Authoring, Module::Explain]);
+        assert_eq!(
+            modules_with_a_model(Some(some.clone()), false),
+            Some(BTreeSet::from([Module::Explain]))
+        );
+        assert_eq!(modules_with_a_model(Some(some.clone()), true), Some(some));
     }
 
     #[test]
