@@ -61,14 +61,20 @@ studio_token="$(token fieldkit-studio-token)"
 
 # The Runtime accepts Fieldkit's token once the release carrying it is published, and the
 # credit-application decision declares the form's contract.
+# Studio names each decision by its key in the artifact, so the path is /evaluate/<key>.
 contract=
+rules=
 for _ in $(seq 1 60); do
-  contract=$(curl -sf -H "X-Access-Token: $runtime_token" "$RUNTIME_URL/api/rules/retail-credit" \
-    | jq -c '.paths["/evaluate/credit-application.json"].post["x-gorules"].hasInputSchema' || true)
+  rules=$(curl -s -w '\n%{http_code}' -H "X-Access-Token: $runtime_token" "$RUNTIME_URL/api/rules/retail-credit")
+  contract=$(sed '$d' <<<"$rules" \
+    | jq -c '.paths["/evaluate/credit-application"].post["x-gorules"].hasInputSchema' 2>/dev/null || true)
   [ "$contract" = true ] && break
   sleep 1
 done
-[ "$contract" = true ] || fail "the Runtime does not serve credit-application's contract to Fieldkit"
+if [ "$contract" != true ]; then
+  paths=$(sed '$d' <<<"$rules" | jq -c '.paths | keys' 2>/dev/null || true)
+  fail "the Runtime does not serve credit-application's contract to Fieldkit (HTTP $(tail -n1 <<<"$rules"), paths ${paths:-none})"
+fi
 
 answers='{"loan.amount": 2500000, "loan.termMonths": 36, "applicant.nationalId": "CM-100",
   "applicant.age": 38, "applicant.employment": "public", "applicant.monthsInJob": 96,

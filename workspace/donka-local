@@ -228,7 +228,7 @@ YAML
       echo "    environment:"
       if [ "$MODE" = demo ]; then
         cat <<'YAML'
-      FIELDKIT_FORMS: '[{"key":"pret-personnel","project":"retail-credit","decision":"credit-application.json"}]'
+      FIELDKIT_FORMS: '[{"key":"pret-personnel","project":"retail-credit","decision":"credit-application"}]'
       FIELDKIT_RUNTIME_URL: http://runtime:8080
       FIELDKIT_RUNTIME_TOKEN_FILE: /var/lib/donka/wiring/fieldkit/fieldkit-runtime-token
       FIELDKIT_STUDIO_URL: http://app:8080
