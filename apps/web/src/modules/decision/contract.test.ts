@@ -6,10 +6,14 @@ import {
   parseValues,
   readCatalogue,
   readInputSchema,
+  readPresentation,
+  renameInSteps,
   schemaToFields,
   writeCatalogue,
   writeInputSchema,
+  writePresentation,
   type InputField,
+  type Presentation,
 } from './contract';
 
 const age: InputField = {
@@ -173,6 +177,89 @@ describe('the portal catalogue entry', () => {
     expect(writeCatalogue(created, null)).toEqual({ $schema: created?.$schema, type: 'object', properties: {} });
     expect(writeCatalogue(null, null)).toBeNull();
     expect(readCatalogue(fieldsToSchema([age]))).toBeNull();
+  });
+});
+
+describe("the form's presentation (DNK-93)", () => {
+  const fields = [age, employment, amount];
+  const presentation: Presentation = {
+    steps: [
+      { title: { en: 'You', fr: 'Vous' }, fields: ['applicant.age', 'applicant.employment'] },
+      { title: { en: 'Loan', fr: 'Prêt' }, fields: ['loan.amount'] },
+    ],
+    options: { 'applicant.employment': { public: { en: 'Public sector', fr: 'Secteur public' } } },
+    result: {
+      field: 'decision.outcome',
+      values: [
+        {
+          value: 'approve',
+          outcome: 'favourable',
+          text: { en: 'Eligible', fr: 'Éligible' },
+          documents: [{ en: 'Payslip', fr: 'Bulletin de paie' }],
+        },
+        { value: 'decline', outcome: 'unfavourable', text: { en: '', fr: '' }, documents: [] },
+      ],
+    },
+  };
+
+  it('is written where Fieldkit reads it and read back, keeping the fields and other hints', () => {
+    const schema = writeCatalogue(fieldsToSchema(fields), {
+      section: { en: 'Individuals', fr: 'Particuliers' },
+      order: 1,
+      summary: { en: '', fr: '' },
+    });
+    const written = writePresentation(schema, presentation);
+    expect(written?.['x-donka']).toMatchObject({
+      form: {
+        catalogue: { order: 1 },
+        steps: [
+          { title: { en: 'You', fr: 'Vous' }, fields: ['applicant.age', 'applicant.employment'] },
+          { title: { en: 'Loan', fr: 'Prêt' }, fields: ['loan.amount'] },
+        ],
+        result: {
+          field: 'decision.outcome',
+          values: {
+            approve: {
+              outcome: 'favourable',
+              text: { en: 'Eligible', fr: 'Éligible' },
+              documents: [{ en: 'Payslip', fr: 'Bulletin de paie' }],
+            },
+            decline: { outcome: 'unfavourable' },
+          },
+        },
+      },
+    });
+    const node = (written?.properties as Record<string, { properties: Record<string, unknown> }>).applicant;
+    expect(node?.properties.employment).toMatchObject({
+      'x-donka': { options: { public: { en: 'Public sector', fr: 'Secteur public' } } },
+    });
+    expect(readPresentation(written, fields)).toEqual(presentation);
+    expect(schemaToFields(written)).toEqual(schemaToFields(schema));
+    // The schema it started from is left as it was.
+    expect(readPresentation(schema, fields)).toEqual({ steps: [], options: {}, result: null });
+  });
+
+  it('is removed part by part, and a decision without fields gets no contract for nothing', () => {
+    const written = writePresentation(fieldsToSchema(fields), presentation);
+    const cleared = writePresentation(written, { steps: [], options: {}, result: null });
+    expect(cleared).toEqual(fieldsToSchema(fields));
+    expect(writePresentation(null, { steps: [], options: {}, result: null })).toBeNull();
+  });
+
+  it('follows the field table: a removed field leaves its step, a dropped value its label, a rename stays placed', () => {
+    const written = writePresentation(fieldsToSchema(fields), presentation);
+    const withoutAmount = fieldsToSchema([age, { ...employment, values: ['private'] }], written);
+    expect(readPresentation(withoutAmount, fields)).toEqual({
+      ...presentation,
+      steps: [presentation.steps[0]],
+      options: {},
+    });
+    const renamed = { ...amount, path: 'loan.principal' };
+    const afterRename = fieldsToSchema(
+      [age, employment, renamed],
+      renameInSteps(written, 'loan.amount', 'loan.principal'),
+    );
+    expect(readPresentation(afterRename, [age, employment, renamed]).steps[1]?.fields).toEqual(['loan.principal']);
   });
 });
 
