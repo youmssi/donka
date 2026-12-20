@@ -183,6 +183,18 @@ pub enum Action {
     #[serde(rename = "intake_rule.removed")]
     #[sqlx(rename = "intake_rule.removed")]
     IntakeRuleRemoved,
+    /// A document was added to the project's library, or a new version of it (DNK-110).
+    #[serde(rename = "authoring_document.uploaded")]
+    #[sqlx(rename = "authoring_document.uploaded")]
+    DocumentUploaded,
+    /// Someone read a document of the library (they can be confidential, DNK-110).
+    #[serde(rename = "authoring_document.read")]
+    #[sqlx(rename = "authoring_document.read")]
+    DocumentRead,
+    /// An owner removed a document and its versions (DNK-110).
+    #[serde(rename = "authoring_document.deleted")]
+    #[sqlx(rename = "authoring_document.deleted")]
+    DocumentDeleted,
     /// Records older than the retention period were deleted; no actor.
     #[serde(rename = "decision_log.purged")]
     #[sqlx(rename = "decision_log.purged")]
@@ -341,6 +353,9 @@ impl Action {
             Self::IntakeCallLogged => "intake_call.logged",
             Self::IntakeRuleCreated => "intake_rule.created",
             Self::IntakeRuleRemoved => "intake_rule.removed",
+            Self::DocumentUploaded => "authoring_document.uploaded",
+            Self::DocumentRead => "authoring_document.read",
+            Self::DocumentDeleted => "authoring_document.deleted",
             Self::DecisionLogPurged => "decision_log.purged",
             Self::DecisionLogResealed => "decision_log.resealed",
             Self::DecisionLogSettingsUpdated => "decision_log.settings_updated",

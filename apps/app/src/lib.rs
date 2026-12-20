@@ -200,6 +200,8 @@ pub struct AppState {
     pub authoring: Option<donka_model::Client>,
     /// How many times authoring asks for a proposal that passes the checks (ADR-013).
     pub authoring_attempts: u32,
+    /// The project's documents authoring drafts from (DNK-110).
+    pub library: donka_authoring::Library,
     pub audit: AuditLog,
     pub packs: Packs,
     /// The packs this installation offers (DNK-43).
@@ -366,6 +368,9 @@ pub fn router(state: AppState, api_base_path: &str, web_dir: Option<&Path>) -> R
         .routes(routes!(routes::queue::log_call, routes::queue::calls))
         .routes(routes!(routes::queue::rules, routes::queue::add_rule))
         .routes(routes!(routes::queue::remove_rule))
+        .routes(routes!(routes::documents::list, routes::documents::upload))
+        .routes(routes!(routes::documents::read, routes::documents::delete))
+        .routes(routes!(routes::documents::versions))
         .routes(routes!(
             routes::analysis::start,
             routes::analysis::latest_for_approval

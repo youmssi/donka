@@ -107,7 +107,11 @@
     "NOT_SET_UP": "Terminez d'abord la configuration de l'installation.",
     "MODULE_OFF": "Ce module est désactivé sur cette installation. Un opérateur peut le réactiver ; ses données sont conservées.",
     "ANALYSIS_DISABLED": "L’analyse des décisions est désactivée sur cette installation.",
-    "ANALYSIS_OUTCOME_UNCONFIGURED": "Choisissez un champ de résultat dans les paramètres du journal des décisions avant de lancer une analyse."
+    "ANALYSIS_OUTCOME_UNCONFIGURED": "Choisissez un champ de résultat dans les paramètres du journal des décisions avant de lancer une analyse.",
+    "DOCUMENT_NOT_FOUND": "Ce projet n’a pas ce document.",
+    "DOCUMENT_VERSION_NOT_FOUND": "Ce document n’a pas cette version.",
+    "DOCUMENT_TOO_LARGE": "Ce fichier est trop lourd pour la bibliothèque.",
+    "DOCUMENT_UNREADABLE": "Ce fichier n’a pas pu être lu. Utilisez un PDF avec du texte, un Word (DOCX), un Markdown ou un fichier texte."
   },
   "validation": {
     "email": "Saisissez une adresse e-mail valide.",
@@ -313,7 +317,8 @@
     "decision-record": "Décision enregistrée",
     "people-requests": "Demandes des personnes",
     "stability": "Stabilité",
-    "intake": "Demandes à suivre"
+    "intake": "Demandes à suivre",
+    "documents": "Documents"
   },
   "members": {
     "title": "Membres",
@@ -538,6 +543,11 @@
     "intake_rule": {
       "created": "Règle d’attribution ajoutée",
       "removed": "Règle d’attribution retirée"
+    },
+    "authoring_document": {
+      "uploaded": "Document ajouté",
+      "read": "Document lu",
+      "deleted": "Document supprimé"
     }
   },
   "auditSentences": {
@@ -599,7 +609,10 @@
     "intakeRequestStatusChanged": "A passé la demande {reference} à {to}",
     "intakeCallLogged": "A noté un appel sur la demande {reference}",
     "intakeRuleCreated": "A ajouté une règle d’attribution",
-    "intakeRuleRemoved": "A retiré une règle d’attribution"
+    "intakeRuleRemoved": "A retiré une règle d’attribution",
+    "documentUploaded": "A ajouté « {name} » (version {version})",
+    "documentRead": "A lu « {name} » (version {version})",
+    "documentDeleted": "A supprimé « {name} » et ses versions"
   },
   "ui": {
     "close": "Fermer",
@@ -1746,6 +1759,39 @@
       "no_answer": "Pas de réponse",
       "wrong_number": "Mauvais numéro",
       "call_back_later": "Rappeler plus tard"
+    }
+  },
+  "documents": {
+    "title": "Bibliothèque de documents",
+    "description": "Les politiques et procédures d’où viennent vos règles. L’assistant de rédaction en tire des règles, en citant la section sur laquelle chacune repose.",
+    "upload": "Ajouter un document",
+    "uploading": "Lecture du document…",
+    "chooseFile": "Document à ajouter",
+    "formats": "PDF avec du texte, Word (DOCX), Markdown ou texte.",
+    "newVersion": "Un fichier du même nom qu’un document déjà présent en devient la nouvelle version ; les versions précédentes restent lisibles.",
+    "readOnly": "Les lecteurs lisent les documents ; les éditeurs et les propriétaires les ajoutent.",
+    "uploaded": "« {name} » version {version} ajouté, en {sections, plural, one {# section} other {# sections}}.",
+    "off": "La bibliothèque fait partie de la rédaction des règles, qui est désactivée : il faut un modèle de langue (Ollama en local ou une API payante) et une licence qui inclut la rédaction. Demandez à un administrateur.",
+    "emptyTitle": "Aucun document",
+    "emptyDescription": "Ajoutez la politique de crédit ou la procédure que suivent vos règles.",
+    "listLabel": "Documents",
+    "summary": "Version {version} · {sections, plural, one {# section} other {# sections}} · {size} Ko · {date}",
+    "auditedNote": "Chaque lecture est inscrite au journal d’audit : ces documents peuvent être confidentiels.",
+    "versions": "Versions",
+    "versionLabel": "v{version} · {date}",
+    "sections": "Sections",
+    "sectionHeading": "§{index} {heading}",
+    "untitled": "(sans titre)",
+    "page": "page {page}",
+    "delete": "Supprimer le document",
+    "deleteTitle": "Supprimer « {name} » ?",
+    "deleteConfirm": "Toutes ses versions sont supprimées définitivement. Le journal d’audit garde la trace de la suppression.",
+    "deleted": "« {name} » supprimé.",
+    "unreadable": {
+      "unknown_format": "Ce type de fichier n’est pas lu. Utilisez un PDF avec du texte, un Word (DOCX), un Markdown ou un fichier texte.",
+      "no_text": "Ce PDF ne contient pas de texte : il ressemble à un scan. Exportez-le depuis le document d’origine, ou passez-le d’abord en reconnaissance de texte.",
+      "too_long": "Ce document contient trop de texte. Découpez-le en plusieurs documents.",
+      "unreadable": "Ce fichier n’a pas pu être lu. Vérifiez qu’il s’ouvre, puis réessayez."
     }
   }
 }

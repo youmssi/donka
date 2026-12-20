@@ -107,7 +107,11 @@
     "NOT_SET_UP": "Finish setting up the installation first.",
     "MODULE_OFF": "This module is turned off on this installation. An operator can turn it on again; its data is kept.",
     "ANALYSIS_DISABLED": "Decision analysis is disabled on this installation.",
-    "ANALYSIS_OUTCOME_UNCONFIGURED": "Choose an outcome field in decision-log settings before running an analysis."
+    "ANALYSIS_OUTCOME_UNCONFIGURED": "Choose an outcome field in decision-log settings before running an analysis.",
+    "DOCUMENT_NOT_FOUND": "This project has no such document.",
+    "DOCUMENT_VERSION_NOT_FOUND": "This document has no such version.",
+    "DOCUMENT_TOO_LARGE": "This file is too large for the library.",
+    "DOCUMENT_UNREADABLE": "This file could not be read. Use a PDF with text, a Word (DOCX), Markdown or text file."
   },
   "validation": {
     "email": "Enter a valid email address.",
@@ -313,7 +317,8 @@
     "decision-record": "Decision record",
     "people-requests": "People's requests",
     "stability": "Stability",
-    "intake": "Requests to follow up"
+    "intake": "Requests to follow up",
+    "documents": "Documents"
   },
   "members": {
     "title": "Members",
@@ -538,6 +543,11 @@
     "intake_rule": {
       "created": "Assignment rule added",
       "removed": "Assignment rule removed"
+    },
+    "authoring_document": {
+      "uploaded": "Document uploaded",
+      "read": "Document read",
+      "deleted": "Document deleted"
     }
   },
   "auditSentences": {
@@ -599,7 +609,10 @@
     "intakeRequestStatusChanged": "Moved the request {reference} to {to}",
     "intakeCallLogged": "Logged a call on the request {reference}",
     "intakeRuleCreated": "Added an assignment rule",
-    "intakeRuleRemoved": "Removed an assignment rule"
+    "intakeRuleRemoved": "Removed an assignment rule",
+    "documentUploaded": "Uploaded “{name}” (version {version})",
+    "documentRead": "Read “{name}” (version {version})",
+    "documentDeleted": "Deleted “{name}” and its versions"
   },
   "ui": {
     "close": "Close",
@@ -1746,6 +1759,39 @@
       "no_answer": "No answer",
       "wrong_number": "Wrong number",
       "call_back_later": "Call back later"
+    }
+  },
+  "documents": {
+    "title": "Document library",
+    "description": "The policies and procedures your rules come from. The authoring assistant drafts rules from them, citing the section each rule rests on.",
+    "upload": "Upload a document",
+    "uploading": "Reading the document…",
+    "chooseFile": "Document to upload",
+    "formats": "PDF with text, Word (DOCX), Markdown or text.",
+    "newVersion": "A file with the same name as a document already here becomes its new version; earlier versions stay readable.",
+    "readOnly": "Viewers read the documents; editors and owners upload them.",
+    "uploaded": "“{name}” version {version} added, in {sections, plural, one {# section} other {# sections}}.",
+    "off": "The document library is part of rule authoring, which is off: it needs a language model (local Ollama or a paid API) and a licence that includes authoring. Ask an administrator.",
+    "emptyTitle": "No documents yet",
+    "emptyDescription": "Upload the credit policy or the procedure your rules follow.",
+    "listLabel": "Documents",
+    "summary": "Version {version} · {sections, plural, one {# section} other {# sections}} · {size} KB · {date}",
+    "auditedNote": "Each reading is recorded in the audit log: these documents can be confidential.",
+    "versions": "Versions",
+    "versionLabel": "v{version} · {date}",
+    "sections": "Sections",
+    "sectionHeading": "§{index} {heading}",
+    "untitled": "(no heading)",
+    "page": "page {page}",
+    "delete": "Delete the document",
+    "deleteTitle": "Delete “{name}”?",
+    "deleteConfirm": "All its versions are deleted for good. The audit log keeps that you deleted it.",
+    "deleted": "“{name}” deleted.",
+    "unreadable": {
+      "unknown_format": "This kind of file is not read. Use a PDF with text, a Word (DOCX), Markdown or text file.",
+      "no_text": "This PDF holds no text: it looks like a scan. Export it from the original document, or run it through text recognition first.",
+      "too_long": "This document holds too much text. Split it into several documents.",
+      "unreadable": "This file could not be read. Check that it opens, then try again."
     }
   }
 }

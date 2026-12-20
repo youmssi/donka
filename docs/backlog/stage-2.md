@@ -849,11 +849,21 @@ times. Authoring is off when no model is configured.
 The assistant must work from the lender's own procedures and policies, and every proposed rule
 must point to the paragraph it comes from.
 
+#### Decisions
+Built 2026-12-20 in the `donka-authoring` crate. A version keeps the file and its sections
+together, sealed with the decision log's key; only the name, format, size, SHA-256 and counts
+stay readable. PDF text comes from `pdf-extract`, by page; a PDF with fewer than 40 letters is a
+scan and is refused. DOCX is read from its XML: heading styles (Heading, Titre, Title) start a
+section and page breaks count pages. Markdown splits on headings; text on lines that read as
+headings (numbered, "Article", capitals). `DONKA_DOCUMENT_MAX_BYTES` bounds a file: 10 MB unless
+set, 15 MB at most. Members read, editors upload, owners delete. The library is part of the
+authoring module, so it is off without a language model.
+
 #### Acceptance criteria
-- [ ] Editors upload PDF, Word (DOCX), Markdown and text documents to a project; each upload of the same name is a new version, older ones kept and readable
-- [ ] Each version is split into sections with its page and heading, shown with the document; a scanned PDF without text is refused with a message, not read wrong
-- [ ] Access follows project permissions; documents are encrypted at rest, audited when uploaded, read or deleted, and bounded in size by configuration
-- [ ] Strings in English and French; the library reads at 390 px; tests cover each criterion above
+- [x] Editors upload PDF, Word (DOCX), Markdown and text documents to a project; each upload of the same name is a new version, older ones kept and readable
+- [x] Each version is split into sections with its page and heading, shown with the document; a scanned PDF without text is refused with a message, not read wrong
+- [x] Access follows project permissions; documents are encrypted at rest, audited when uploaded, read or deleted, and bounded in size by configuration
+- [x] Strings in English and French; the library reads at 390 px; tests cover each criterion above
 
 ### DNK-111 — The assistant drafts rules from the documents, checked by the engine
 

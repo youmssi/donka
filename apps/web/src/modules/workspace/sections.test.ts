@@ -32,6 +32,7 @@ it("offers people's requests and the audit log to owners only", () => {
     'approvals',
     'decision-log',
     'intake',
+    'documents',
     'members',
     'settings',
     'stability',
@@ -46,6 +47,7 @@ it("offers people's requests and the audit log to owners only", () => {
     'approvals',
     'decision-log',
     'intake',
+    'documents',
     'members',
     'settings',
   ]);

@@ -3,6 +3,7 @@
   "modules": [
     "crates/analysis/src",
     "crates/audit/src",
+    "crates/authoring/src",
     "crates/decision-log/src",
     "crates/decision/src",
     "crates/engine/src",

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/shared", "crates/engine", "crates/db", "crates/audit", "crates/identity", "crates/mail", "crates/project", "crates/decision", "crates/storage", "crates/release", "crates/decision-log", "crates/analysis", "crates/model", "crates/explain", "crates/pack", "crates/licence", "crates/installation", "apps/app", "tools/licence-issuer"]
+members = ["crates/shared", "crates/engine", "crates/db", "crates/audit", "crates/identity", "crates/mail", "crates/project", "crates/decision", "crates/storage", "crates/release", "crates/decision-log", "crates/analysis", "crates/model", "crates/authoring", "crates/explain", "crates/pack", "crates/licence", "crates/installation", "apps/app", "tools/licence-issuer"]
 
 [workspace.package]
 version = "0.3.0"
@@ -68,6 +68,7 @@ donka-release = { path = "crates/release" }
 donka-decision-log = { path = "crates/decision-log" }
 donka-analysis = { path = "crates/analysis" }
 donka-model = { path = "crates/model" }
+donka-authoring = { path = "crates/authoring" }
 donka-explain = { path = "crates/explain" }
 donka-pack = { path = "crates/pack" }
 donka-licence = { path = "crates/licence" }

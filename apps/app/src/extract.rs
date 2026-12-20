@@ -235,3 +235,18 @@ async fn path_id(parts: &mut Parts, state: &AppState, name: &str) -> Option<Uuid
         .ok()?;
     params.get(name).and_then(|id| Uuid::parse_str(id).ok())
 }
+
+/// The library document in the `{document_id}` path segment; a malformed id is
+/// `404 DOCUMENT_NOT_FOUND`.
+pub struct DocumentId(pub Uuid);
+
+impl FromRequestParts<AppState> for DocumentId {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, ApiError> {
+        path_id(parts, state, "document_id")
+            .await
+            .map(Self)
+            .ok_or(ApiError::DocumentNotFound)
+    }
+}

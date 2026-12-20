@@ -111,6 +111,9 @@ pub struct Config {
     /// How many times authoring asks the model for a proposal that passes the checks
     /// (`DONKA_AUTHORING_ATTEMPTS`, ADR-013).
     pub authoring_attempts: u32,
+    /// The largest document the library takes (`DONKA_DOCUMENT_MAX_BYTES`, DNK-110): 10 MB
+    /// unless set, at most 15 MB (requests are capped at 16 MB).
+    pub document_max_bytes: usize,
     /// Folder of the packs offered when a project is created (DNK-43), one folder per
     /// pack; none are offered when unset. Projects can still be made from a pack file.
     pub packs_dir: Option<PathBuf>,
@@ -455,6 +458,7 @@ impl Config {
             explain,
             authoring_model,
             authoring_attempts: positive(&get, "DONKA_AUTHORING_ATTEMPTS")?.unwrap_or(3),
+            document_max_bytes: document_max_bytes(&get)?,
             packs_dir: get("DONKA_PACKS_DIR")
                 .filter(|v| !v.trim().is_empty())
                 .map(PathBuf::from),
@@ -702,6 +706,21 @@ where
             _ => Err(invalid(var, "must be a positive number")),
         })
         .transpose()
+}
+
+/// The largest document the library takes: under the 16 MB cap on a request body.
+pub const MAX_DOCUMENT_BYTES: usize = 15 * 1024 * 1024;
+
+fn document_max_bytes(get: &impl Fn(&str) -> Option<String>) -> Result<usize, ConfigError> {
+    let bytes: usize = positive(get, "DONKA_DOCUMENT_MAX_BYTES")?
+        .unwrap_or(donka_authoring::documents::DEFAULT_MAX_BYTES);
+    if bytes > MAX_DOCUMENT_BYTES {
+        return Err(invalid(
+            "DONKA_DOCUMENT_MAX_BYTES",
+            "must be at most 15728640 (15 MB)",
+        ));
+    }
+    Ok(bytes)
 }
 
 /// `DONKA_PUBLISH_ADDRESS`: where Compose publishes Studio's and the Runtime's
@@ -1235,6 +1254,25 @@ mod tests {
             load(&[("DONKA_AUTHORING_ATTEMPTS", "0")]).unwrap_err().var,
             "DONKA_AUTHORING_ATTEMPTS"
         );
+    }
+
+    #[test]
+    fn the_library_takes_documents_up_to_a_bound() {
+        assert_eq!(load(&[]).unwrap().document_max_bytes, 10 * 1024 * 1024);
+        assert_eq!(
+            load(&[("DONKA_DOCUMENT_MAX_BYTES", "2000000")])
+                .unwrap()
+                .document_max_bytes,
+            2_000_000
+        );
+        for value in ["0", "16000000", "ten"] {
+            assert_eq!(
+                load(&[("DONKA_DOCUMENT_MAX_BYTES", value)])
+                    .unwrap_err()
+                    .var,
+                "DONKA_DOCUMENT_MAX_BYTES"
+            );
+        }
     }
 
     #[test]

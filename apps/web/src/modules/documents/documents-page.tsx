@@ -1,0 +1,335 @@
+'use client';
+
+import { FileText, Trash2, Upload } from 'lucide-react';
+import { useFormatter, useTranslations } from 'next-intl';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
+
+import type { ActionError } from '@/components/shared/api';
+import { ErrorAlert } from '@/components/shared/error-alert';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
+import { Spinner } from '@/components/ui/spinner';
+import { useModule } from '@/modules/licence';
+import { ProjectFrame, type Project } from '@/modules/project';
+
+import { deleteDocument, listDocuments, listVersions, readDocument, uploadDocument } from './documents.service';
+import type { DocumentContent, DocumentVersion, LibraryDocument } from './schema';
+
+/** The files the library reads; the server checks again. */
+const ACCEPT = '.pdf,.docx,.md,.markdown,.txt,application/pdf,text/markdown,text/plain';
+
+export function DocumentsPage() {
+  return <ProjectFrame section="documents">{(project) => <Documents project={project} />}</ProjectFrame>;
+}
+
+/** Why the server could not read a file, from the error's details. */
+function unreadableReason(error: ActionError): string | undefined {
+  const details = error.details;
+  if (details && typeof details === 'object' && 'reason' in details && typeof details.reason === 'string') {
+    return details.reason;
+  }
+  return undefined;
+}
+
+function Documents({ project }: { project: Project }) {
+  const t = useTranslations('documents');
+  const licensed = useModule('authoring');
+  const canUpload = project.role !== 'viewer' && project.archivedAt === null;
+  const [documents, setDocuments] = useState<LibraryDocument[] | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
+  const [error, setError] = useState<ActionError | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+
+  const refresh = useCallback(async () => {
+    const result = await listDocuments(project.id);
+    if (result.ok) setDocuments(result.data);
+    else setError(result.error);
+  }, [project.id]);
+
+  useEffect(() => {
+    if (!licensed) return;
+    let cancelled = false;
+    void listDocuments(project.id).then((result) => {
+      if (cancelled) return;
+      if (result.ok) setDocuments(result.data);
+      else setError(result.error);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [licensed, project.id]);
+
+  async function upload(file: File) {
+    setUploading(true);
+    setError(null);
+    const result = await uploadDocument(project.id, file);
+    setUploading(false);
+    if (input.current) input.current.value = '';
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    toast.success(
+      t('uploaded', {
+        name: result.data.name,
+        version: result.data.version.number,
+        sections: result.data.sections.length,
+      }),
+    );
+    setOpen(result.data.documentId);
+    await refresh();
+  }
+
+  if (!licensed) {
+    return (
+      <Alert>
+        <AlertDescription>{t('off')}</AlertDescription>
+      </Alert>
+    );
+  }
+
+  const unreadable = error?.code === 'DOCUMENT_UNREADABLE' ? unreadableReason(error) : undefined;
+
+  return (
+    <div className="grid min-w-0 gap-4">
+      <Card>
+        <CardHeader>
+          <CardTitle>{t('title')}</CardTitle>
+          <CardDescription>{t('description')}</CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-3">
+          {canUpload ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                ref={input}
+                type="file"
+                accept={ACCEPT}
+                className="sr-only"
+                aria-label={t('chooseFile')}
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  if (file) void upload(file);
+                }}
+              />
+              <Button onClick={() => input.current?.click()} disabled={uploading}>
+                {uploading ? <Spinner /> : <Upload aria-hidden />}
+                {uploading ? t('uploading') : t('upload')}
+              </Button>
+              <p className="text-sm text-muted-foreground">{t('formats')}</p>
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">{t('readOnly')}</p>
+          )}
+          <p className="text-sm text-muted-foreground">{t('newVersion')}</p>
+          {error ? (
+            unreadable ? (
+              <Alert variant="destructive">
+                <AlertDescription>{t(`unreadable.${unreadable}` as 'unreadable.unreadable')}</AlertDescription>
+              </Alert>
+            ) : (
+              <ErrorAlert error={error} />
+            )
+          ) : null}
+        </CardContent>
+      </Card>
+
+      {documents === null ? (
+        <Spinner />
+      ) : documents.length === 0 ? (
+        <Empty>
+          <EmptyHeader>
+            <EmptyTitle>{t('emptyTitle')}</EmptyTitle>
+            <EmptyDescription>{t('emptyDescription')}</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      ) : (
+        <ul className="grid gap-2" aria-label={t('listLabel')}>
+          {documents.map((document) => (
+            <li key={document.id}>
+              <DocumentRow
+                document={document}
+                open={open === document.id}
+                onToggle={() => setOpen(open === document.id ? null : document.id)}
+              />
+              {open === document.id ? (
+                <DocumentViewer
+                  project={project}
+                  document={document}
+                  onDeleted={async () => {
+                    setOpen(null);
+                    await refresh();
+                  }}
+                />
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function DocumentRow({ document, open, onToggle }: { document: LibraryDocument; open: boolean; onToggle: () => void }) {
+  const t = useTranslations('documents');
+  const format = useFormatter();
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={open}
+      className="flex w-full min-w-0 items-start gap-3 rounded-lg border p-3 text-left hover:bg-muted/50"
+    >
+      <FileText aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+      <span className="grid min-w-0 flex-1 gap-1">
+        <span className="truncate font-medium">{document.name}</span>
+        <span className="text-sm text-muted-foreground">
+          {t('summary', {
+            version: document.latest,
+            sections: document.sections,
+            size: format.number(document.sizeBytes / 1024, { maximumFractionDigits: 0 }),
+            date: format.dateTime(new Date(document.updatedAt), { dateStyle: 'medium' }),
+          })}
+        </span>
+      </span>
+      <Badge variant="secondary" className="shrink-0 uppercase">
+        {document.format}
+      </Badge>
+    </button>
+  );
+}
+
+function DocumentViewer({
+  project,
+  document,
+  onDeleted,
+}: {
+  project: Project;
+  document: LibraryDocument;
+  onDeleted: () => Promise<void>;
+}) {
+  const t = useTranslations('documents');
+  const common = useTranslations('common');
+  const format = useFormatter();
+  const [version, setVersion] = useState<number | undefined>(undefined);
+  const [content, setContent] = useState<DocumentContent | null>(null);
+  const [versions, setVersions] = useState<DocumentVersion[]>([]);
+  const [error, setError] = useState<ActionError | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    void readDocument(project.id, document.id, version).then((result) => {
+      if (cancelled) return;
+      if (result.ok) setContent(result.data);
+      else setError(result.error);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [document.id, project.id, version, document.latest]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void listVersions(project.id, document.id).then((result) => {
+      if (!cancelled && result.ok) setVersions(result.data.versions);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [document.id, project.id, document.latest]);
+
+  async function remove() {
+    setDeleting(true);
+    const result = await deleteDocument(project.id, document.id);
+    setDeleting(false);
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    toast.success(t('deleted', { name: document.name }));
+    await onDeleted();
+  }
+
+  return (
+    <div className="mt-2 grid min-w-0 gap-3 rounded-lg border bg-muted/20 p-3">
+      <p className="text-sm text-muted-foreground">{t('auditedNote')}</p>
+      {versions.length > 1 ? (
+        <div className="flex flex-wrap gap-2" role="group" aria-label={t('versions')}>
+          {versions.map((v) => {
+            const current = (version ?? document.latest) === v.number;
+            return (
+              <Button
+                key={v.id}
+                size="sm"
+                variant={current ? 'default' : 'outline'}
+                aria-pressed={current}
+                onClick={() => setVersion(v.number === document.latest ? undefined : v.number)}
+              >
+                {t('versionLabel', {
+                  version: v.number,
+                  date: format.dateTime(new Date(v.uploadedAt), { dateStyle: 'short' }),
+                })}
+              </Button>
+            );
+          })}
+        </div>
+      ) : null}
+      {error ? <ErrorAlert error={error} /> : null}
+      {content === null && !error ? <Spinner /> : null}
+      {content ? (
+        <ol className="grid gap-3" aria-label={t('sections')}>
+          {content.sections.map((section) => (
+            <li key={section.index} className="grid min-w-0 gap-1">
+              <p className="text-sm font-medium">
+                {t('sectionHeading', {
+                  index: section.index,
+                  heading: section.heading ?? t('untitled'),
+                })}
+                {section.page ? (
+                  <span className="font-normal text-muted-foreground"> · {t('page', { page: section.page })}</span>
+                ) : null}
+              </p>
+              <p className="text-sm break-words whitespace-pre-wrap text-muted-foreground">{section.text}</p>
+            </li>
+          ))}
+        </ol>
+      ) : null}
+      {project.role === 'owner' ? (
+        <AlertDialog>
+          <AlertDialogTrigger asChild>
+            <Button variant="outline" className="w-fit" disabled={deleting}>
+              {deleting ? <Spinner /> : <Trash2 aria-hidden />}
+              {t('delete')}
+            </Button>
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{t('deleteTitle', { name: document.name })}</AlertDialogTitle>
+              <AlertDialogDescription>{t('deleteConfirm')}</AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>{common('cancel')}</AlertDialogCancel>
+              <AlertDialogAction onClick={() => void remove()}>{t('delete')}</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      ) : null}
+    </div>
+  );
+}

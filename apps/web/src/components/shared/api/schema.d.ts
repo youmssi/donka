@@ -1267,6 +1267,66 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/projects/{project_id}/documents': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The project's documents, by name. */
+    get: operations['list'];
+    put?: never;
+    /**
+     * Adds a document to the library, or a new version of one (editors and owners). The body is
+     *     the file: PDF with text, Word (DOCX), Markdown or plain text. It is split into sections
+     *     and kept sealed.
+     */
+    post: operations['upload'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/projects/{project_id}/documents/{document_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Reads a version's sections, the latest unless `version` is given. Audited: documents
+     *     can be confidential.
+     */
+    get: operations['read'];
+    put?: never;
+    post?: never;
+    /** Removes a document and all its versions (owners). Audited. */
+    delete: operations['delete'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/projects/{project_id}/documents/{document_id}/versions': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** A document's versions, newest first. */
+    get: operations['versions'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/projects/{project_id}/duplicate': {
     parameters: {
       query?: never;
@@ -2132,6 +2192,9 @@ export interface components {
       | 'intake_call.logged'
       | 'intake_rule.created'
       | 'intake_rule.removed'
+      | 'authoring_document.uploaded'
+      | 'authoring_document.read'
+      | 'authoring_document.deleted'
       | 'decision_log.purged'
       | 'decision_log.resealed'
       | 'decision_log.settings_updated'
@@ -2584,6 +2647,87 @@ export interface components {
     };
     /** @enum {string} */
     DeploymentStatusResponse: 'pending' | 'retrying' | 'failed' | 'published' | 'superseded';
+    /** @description A version's sections, in order. */
+    DocumentContentResponse: {
+      /** Format: uuid */
+      documentId: string;
+      name: string;
+      sections: components['schemas']['DocumentSectionResponse'][];
+      version: components['schemas']['DocumentVersionResponse'];
+    };
+    /**
+     * @description A file's kind, as the library read it.
+     * @enum {string}
+     */
+    DocumentFormat: 'pdf' | 'docx' | 'markdown' | 'text';
+    /** @description A document, as its latest version stands. */
+    DocumentResponse: {
+      /** Format: date-time */
+      createdAt: string;
+      format: components['schemas']['DocumentFormat'];
+      /** Format: uuid */
+      id: string;
+      /**
+       * Format: int32
+       * @description The latest version's number.
+       */
+      latest: number;
+      name: string;
+      /**
+       * Format: int32
+       * @description How many sections the latest version was split into.
+       */
+      sections: number;
+      /** Format: int32 */
+      sizeBytes: number;
+      /** Format: date-time */
+      updatedAt: string;
+      /** Format: uuid */
+      updatedBy: string;
+      /**
+       * Format: int64
+       * @description How many versions were uploaded.
+       */
+      versions: number;
+    };
+    /** @description A passage of a document: a heading and the text under it. */
+    DocumentSectionResponse: {
+      heading?: string | null;
+      /**
+       * Format: int32
+       * @description Its place in the document, from 1: a proposal cites it.
+       */
+      index: number;
+      /**
+       * Format: int32
+       * @description The page it starts on, where the format has pages.
+       */
+      page?: number | null;
+      text: string;
+    };
+    /** @description One version of a document, without its text. */
+    DocumentVersionResponse: {
+      format: components['schemas']['DocumentFormat'];
+      /** Format: uuid */
+      id: string;
+      /** Format: int32 */
+      number: number;
+      /** Format: int32 */
+      sections: number;
+      /** @description The file's SHA-256, in hexadecimal: the same file uploaded twice has the same. */
+      sha256: string;
+      /** Format: int32 */
+      sizeBytes: number;
+      /** Format: date-time */
+      uploadedAt: string;
+      /** Format: uuid */
+      uploadedBy: string;
+    };
+    /** @description A document's versions, newest first. */
+    DocumentVersionsResponse: {
+      name: string;
+      versions: components['schemas']['DocumentVersionResponse'][];
+    };
     DuplicateProjectRequest: {
       key: string;
       name: string;
@@ -7303,6 +7447,217 @@ export interface operations {
         };
       };
       /** @description PROJECT_NOT_FOUND, DECISION_NOT_FOUND or VERSION_NOT_FOUND */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  list: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DocumentResponse'][];
+        };
+      };
+      /** @description The licence leaves authoring out, or no language model is configured (MODULE_NOT_LICENSED, MODULE_OFF) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description Not a member (PROJECT_NOT_FOUND) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  upload: {
+    parameters: {
+      query: {
+        /**
+         * @description The document's name, with its extension (e.g. `credit-policy.pdf`). A name already in
+         *     the library makes a new version of that document.
+         */
+        name: string;
+      };
+      header?: never;
+      path: {
+        project_id: string;
+      };
+      cookie?: never;
+    };
+    /** @description The file, 10 MB at most unless the installation sets another bound */
+    requestBody?: {
+      content: {
+        'application/octet-stream': unknown;
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DocumentContentResponse'];
+        };
+      };
+      /** @description Invalid name (INVALID_REQUEST) */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description A viewer (FORBIDDEN); authoring is off (MODULE_NOT_LICENSED, MODULE_OFF) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description Too large (DOCUMENT_TOO_LARGE); details.maxBytes */
+      413: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description Not read; details.reason is unknown_format, no_text, unreadable or too_long (DOCUMENT_UNREADABLE) */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  read: {
+    parameters: {
+      query?: {
+        /** @description The version to read; the latest when left out. */
+        version?: number | null;
+      };
+      header?: never;
+      path: {
+        project_id: string;
+        document_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DocumentContentResponse'];
+        };
+      };
+      /** @description No such document or version (DOCUMENT_NOT_FOUND, DOCUMENT_VERSION_NOT_FOUND) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+        document_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Removed */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not an owner (FORBIDDEN) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description No such document (DOCUMENT_NOT_FOUND) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  versions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+        document_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DocumentVersionsResponse'];
+        };
+      };
+      /** @description No such document (DOCUMENT_NOT_FOUND) */
       404: {
         headers: {
           [name: string]: unknown;

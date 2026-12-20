@@ -1,5 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import {
+  FileText,
   FlaskConical,
   FolderKanban,
   PhoneCall,
@@ -34,7 +35,7 @@ export function placeOf(pathname: string): Place {
   if (pathname.startsWith('/runtimes')) return { kind: 'runtimes' };
   if (pathname.startsWith('/settings')) return { kind: 'settings' };
   const match =
-    /^\/projects\/(decisions|decision|scenarios|releases|environments|approvals|approval|decision-log|decision-record|request|intake|stability|people-requests|settings|members|audit)\/?$/.exec(
+    /^\/projects\/(decisions|decision|scenarios|releases|environments|approvals|approval|decision-log|decision-record|documents|request|intake|stability|people-requests|settings|members|audit)\/?$/.exec(
       pathname,
     );
   if (match) return { kind: 'project', section: match[1] as ProjectSection };
@@ -68,6 +69,8 @@ export function projectSections(project: Project): { section: ProjectSection; ic
     { section: 'approvals', icon: ShieldCheck },
     { section: 'decision-log', icon: ScrollText },
     { section: 'intake', icon: PhoneCall },
+    // The policies rules are drafted from (DNK-110); members read them.
+    { section: 'documents', icon: FileText },
     { section: 'members', icon: Users },
     { section: 'settings', icon: Settings },
     ...(project.role === 'owner'

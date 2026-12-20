@@ -10,6 +10,7 @@ export type ProjectSection =
   | 'approval'
   | 'decision-log'
   | 'stability'
+  | 'documents'
   | 'decision-record'
   | 'request'
   | 'intake'

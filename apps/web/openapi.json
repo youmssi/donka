@@ -145,6 +145,9 @@
           "intake_call.logged",
           "intake_rule.created",
           "intake_rule.removed",
+          "authoring_document.uploaded",
+          "authoring_document.read",
+          "authoring_document.deleted",
           "decision_log.purged",
           "decision_log.resealed",
           "decision_log.settings_updated",
@@ -1384,6 +1387,203 @@
           "superseded"
         ],
         "type": "string"
+      },
+      "DocumentContentResponse": {
+        "description": "A version's sections, in order.",
+        "properties": {
+          "documentId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentSectionResponse"
+            },
+            "type": "array"
+          },
+          "version": {
+            "$ref": "#/components/schemas/DocumentVersionResponse"
+          }
+        },
+        "required": [
+          "documentId",
+          "name",
+          "version",
+          "sections"
+        ],
+        "type": "object"
+      },
+      "DocumentFormat": {
+        "description": "A file's kind, as the library read it.",
+        "enum": [
+          "pdf",
+          "docx",
+          "markdown",
+          "text"
+        ],
+        "type": "string"
+      },
+      "DocumentResponse": {
+        "description": "A document, as its latest version stands.",
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "format": {
+            "$ref": "#/components/schemas/DocumentFormat"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "latest": {
+            "description": "The latest version's number.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "sections": {
+            "description": "How many sections the latest version was split into.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "sizeBytes": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedBy": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "versions": {
+            "description": "How many versions were uploaded.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "createdAt",
+          "versions",
+          "latest",
+          "format",
+          "sizeBytes",
+          "sections",
+          "updatedAt",
+          "updatedBy"
+        ],
+        "type": "object"
+      },
+      "DocumentSectionResponse": {
+        "description": "A passage of a document: a heading and the text under it.",
+        "properties": {
+          "heading": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "index": {
+            "description": "Its place in the document, from 1: a proposal cites it.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "page": {
+            "description": "The page it starts on, where the format has pages.",
+            "format": "int32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "index",
+          "text"
+        ],
+        "type": "object"
+      },
+      "DocumentVersionResponse": {
+        "description": "One version of a document, without its text.",
+        "properties": {
+          "format": {
+            "$ref": "#/components/schemas/DocumentFormat"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "number": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "sections": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "sha256": {
+            "description": "The file's SHA-256, in hexadecimal: the same file uploaded twice has the same.",
+            "type": "string"
+          },
+          "sizeBytes": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "uploadedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "uploadedBy": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "format",
+          "sizeBytes",
+          "sha256",
+          "sections",
+          "uploadedBy",
+          "uploadedAt"
+        ],
+        "type": "object"
+      },
+      "DocumentVersionsResponse": {
+        "description": "A document's versions, newest first.",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentVersionResponse"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "versions"
+        ],
+        "type": "object"
       },
       "DuplicateProjectRequest": {
         "properties": {
@@ -9809,6 +10009,313 @@
         "summary": "How every scenario of the project went when this version was saved (any member).",
         "tags": [
           "scenarios"
+        ]
+      }
+    },
+    "/projects/{project_id}/documents": {
+      "get": {
+        "operationId": "list",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DocumentResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The licence leaves authoring out, or no language model is configured (MODULE_NOT_LICENSED, MODULE_OFF)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not a member (PROJECT_NOT_FOUND)"
+          }
+        },
+        "summary": "The project's documents, by name.",
+        "tags": [
+          "documents"
+        ]
+      },
+      "post": {
+        "operationId": "upload",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The document's name, with its extension (e.g. `credit-policy.pdf`). A name already in\nthe library makes a new version of that document.",
+            "in": "query",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {}
+          },
+          "description": "The file, 10 MB at most unless the installation sets another bound"
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentContentResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Invalid name (INVALID_REQUEST)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A viewer (FORBIDDEN); authoring is off (MODULE_NOT_LICENSED, MODULE_OFF)"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Too large (DOCUMENT_TOO_LARGE); details.maxBytes"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not read; details.reason is unknown_format, no_text, unreadable or too_long (DOCUMENT_UNREADABLE)"
+          }
+        },
+        "summary": "Adds a document to the library, or a new version of one (editors and owners). The body is\nthe file: PDF with text, Word (DOCX), Markdown or plain text. It is split into sections\nand kept sealed.",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/projects/{project_id}/documents/{document_id}": {
+      "delete": {
+        "operationId": "delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not an owner (FORBIDDEN)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No such document (DOCUMENT_NOT_FOUND)"
+          }
+        },
+        "summary": "Removes a document and all its versions (owners). Audited.",
+        "tags": [
+          "documents"
+        ]
+      },
+      "get": {
+        "operationId": "read",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The version to read; the latest when left out.",
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentContentResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No such document or version (DOCUMENT_NOT_FOUND, DOCUMENT_VERSION_NOT_FOUND)"
+          }
+        },
+        "summary": "Reads a version's sections, the latest unless `version` is given. Audited: documents\ncan be confidential.",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/projects/{project_id}/documents/{document_id}/versions": {
+      "get": {
+        "operationId": "versions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentVersionsResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No such document (DOCUMENT_NOT_FOUND)"
+          }
+        },
+        "summary": "A document's versions, newest first.",
+        "tags": [
+          "documents"
         ]
       }
     },
