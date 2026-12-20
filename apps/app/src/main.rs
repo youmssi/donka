@@ -40,7 +40,7 @@ async fn main() -> anyhow::Result<()> {
         Ok(config) => config,
         Err(err) => exit_with(&format!("invalid configuration: {err}")),
     };
-    let telemetry = donka_app::telemetry::init(config.otel_enabled)
+    let telemetry = donka_app::telemetry::init(config.otel_enabled, config.readable_logs)
         .unwrap_or_else(|err| exit_with(&format!("DONKA_OTEL_ENABLED: {err}")));
     if config.otel_enabled {
         tracing::info!("traces and request metrics are exported over OTLP");

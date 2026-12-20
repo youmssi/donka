@@ -27,6 +27,12 @@ pub struct Config {
     pub publish_address: Option<std::net::IpAddr>,
     /// Export traces and request metrics over OTLP (`DONKA_OTEL_ENABLED`); off by default.
     pub otel_enabled: bool,
+    /// Readable log lines instead of one JSON object per line (`DONKA_LOG_FORMAT=text`,
+    /// DNK-116); JSON unless set.
+    pub readable_logs: bool,
+    /// The installation's other services `donka-admin doctor` checks (DNK-116), by their Compose
+    /// names unless `DONKA_DOCTOR_SERVICES` lists them (`runtime=http://…,fieldkit=http://…`).
+    pub doctor_services: Vec<(&'static str, String)>,
     pub session_idle_minutes: u32,
     pub sign_in_max_failures: u32,
     pub sign_in_lock_minutes: u32,
@@ -414,6 +420,8 @@ impl Config {
             cookie_secure: boolean(&get, "DONKA_COOKIE_SECURE", true)?,
             publish_address: publish_address(&get)?,
             otel_enabled: boolean(&get, "DONKA_OTEL_ENABLED", false)?,
+            readable_logs: readable_logs(&get)?,
+            doctor_services: doctor_services(&get)?,
             session_idle_minutes: positive(&get, "DONKA_SESSION_IDLE_MINUTES")?.unwrap_or(480),
             sign_in_max_failures: positive(&get, "DONKA_SIGN_IN_MAX_FAILURES")?.unwrap_or(5),
             sign_in_lock_minutes: positive(&get, "DONKA_SIGN_IN_LOCK_MINUTES")?.unwrap_or(15),
@@ -795,6 +803,51 @@ fn trusted_proxies(
                 })
         })
         .collect()
+}
+
+/// The services `donka-admin doctor` checks beside Studio: the Runtime and Fieldkit, at their
+/// Compose addresses unless `DONKA_DOCTOR_SERVICES` gives others.
+fn doctor_services(
+    get: &impl Fn(&str) -> Option<String>,
+) -> Result<Vec<(&'static str, String)>, ConfigError> {
+    const VAR: &str = "DONKA_DOCTOR_SERVICES";
+    let mut services = vec![
+        ("runtime", "http://runtime:8080".to_owned()),
+        ("fieldkit", "http://fieldkit:8070".to_owned()),
+    ];
+    let Some(value) = get(VAR).filter(|v| !v.trim().is_empty()) else {
+        return Ok(services);
+    };
+    services.clear();
+    for entry in value.split(',').map(str::trim).filter(|e| !e.is_empty()) {
+        let (name, url) = entry.split_once('=').ok_or_else(|| {
+            invalid(
+                VAR,
+                "must list name=url pairs, e.g. runtime=http://runtime:8080",
+            )
+        })?;
+        let name = match name.trim() {
+            "runtime" => "runtime",
+            "fieldkit" => "fieldkit",
+            _ => return Err(invalid(VAR, "names are runtime and fieldkit")),
+        };
+        let url = url.trim();
+        if !(url.starts_with("http://") || url.starts_with("https://")) {
+            return Err(invalid(VAR, "each address starts with http:// or https://"));
+        }
+        services.push((name, url.to_owned()));
+    }
+    Ok(services)
+}
+
+/// `DONKA_LOG_FORMAT`: `json` (the default) or `text`.
+fn readable_logs(get: &impl Fn(&str) -> Option<String>) -> Result<bool, ConfigError> {
+    match get("DONKA_LOG_FORMAT").map(|v| v.trim().to_ascii_lowercase()) {
+        None => Ok(false),
+        Some(v) if v.is_empty() || v == "json" => Ok(false),
+        Some(v) if v == "text" => Ok(true),
+        Some(_) => Err(invalid("DONKA_LOG_FORMAT", "must be json or text")),
+    }
 }
 
 fn boolean(
@@ -1250,6 +1303,44 @@ mod tests {
         .is_ok());
         assert!(load(&[("DONKA_STABILITY_MINIMUM_BIN", "0")]).is_err());
         assert!(load(&[("DONKA_STABILITY_STABLE_BELOW", "-1")]).is_err());
+    }
+
+    #[test]
+    fn the_doctor_checks_the_runtime_and_fieldkit_where_compose_runs_them() {
+        assert_eq!(
+            load(&[]).unwrap().doctor_services,
+            [
+                ("runtime", "http://runtime:8080".to_owned()),
+                ("fieldkit", "http://fieldkit:8070".to_owned())
+            ]
+        );
+        assert_eq!(
+            load(&[("DONKA_DOCTOR_SERVICES", "runtime=https://rt.bank.example")])
+                .unwrap()
+                .doctor_services,
+            [("runtime", "https://rt.bank.example".to_owned())]
+        );
+        for value in ["runtime", "other=http://x", "runtime=ftp://x"] {
+            assert_eq!(
+                load(&[("DONKA_DOCTOR_SERVICES", value)]).unwrap_err().var,
+                "DONKA_DOCTOR_SERVICES"
+            );
+        }
+    }
+
+    #[test]
+    fn logs_are_json_unless_text_is_asked_for() {
+        assert!(!load(&[]).unwrap().readable_logs);
+        assert!(!load(&[("DONKA_LOG_FORMAT", "json")]).unwrap().readable_logs);
+        assert!(
+            load(&[("DONKA_LOG_FORMAT", " Text ")])
+                .unwrap()
+                .readable_logs
+        );
+        assert_eq!(
+            load(&[("DONKA_LOG_FORMAT", "xml")]).unwrap_err().var,
+            "DONKA_LOG_FORMAT"
+        );
     }
 
     #[test]
