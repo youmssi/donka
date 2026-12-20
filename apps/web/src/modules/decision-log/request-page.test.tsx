@@ -14,6 +14,26 @@ vi.mock('./decision-log.service', async (original) => ({
 }));
 const getMock = vi.mocked(getRequest);
 
+vi.mock('@/modules/intake/intake.service', async (original) => ({
+  ...(await original<typeof import('@/modules/intake/intake.service')>()),
+  getFollowUp: vi.fn(() =>
+    Promise.resolve({
+      ok: true,
+      data: {
+        id: 'q-1',
+        reference: 'FK-7Q2M',
+        decisionKey: 'credit-pme',
+        status: 'pre_qualified',
+        receivedAt: '2026-12-10T09:00:01Z',
+        callback: false,
+        calls: 0,
+        overdue: false,
+      },
+    }),
+  ),
+  listCalls: vi.fn(() => Promise.resolve({ ok: true, data: [] })),
+}));
+
 vi.mock('@/modules/project/project.service', () => ({
   getProject: vi.fn(),
   getProjectByKey: vi.fn(),
@@ -124,8 +144,8 @@ it('says when the request does not exist', async () => {
   getMock.mockResolvedValue({ ok: false, error: { code: 'REQUEST_NOT_FOUND' } });
   renderWithProviders(<RequestPage />);
   expect(await screen.findByText('Request not found')).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Back to the decision log' })).toHaveAttribute(
+  expect(screen.getByRole('link', { name: 'Back to the requests' })).toHaveAttribute(
     'href',
-    '/projects/decision-log?p=retail',
+    '/projects/intake?p=retail',
   );
 });

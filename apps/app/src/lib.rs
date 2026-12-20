@@ -355,6 +355,7 @@ pub fn router(state: AppState, api_base_path: &str, web_dir: Option<&Path>) -> R
         .routes(routes!(routes::decision_log::explain))
         .routes(routes!(routes::intake::get))
         .routes(routes!(routes::queue::list))
+        .routes(routes!(routes::queue::follow_up))
         .routes(routes!(routes::queue::assign))
         .routes(routes!(routes::queue::status))
         .routes(routes!(routes::queue::log_call, routes::queue::calls))

@@ -247,6 +247,26 @@ async fn require_member(state: &AppState, access: &Access, user: Uuid) -> Result
     }
 }
 
+/// How one request is followed up: status, owner, calls (any member). Holds no answer.
+#[utoipa::path(
+    get,
+    path = "/projects/{project_id}/requests/{request_id}/follow-up",
+    tag = "intake",
+    params(("project_id" = Uuid, Path), ("request_id" = Uuid, Path)),
+    responses(
+        (status = 200, body = QueueItemResponse),
+        (status = 404, description = "No such request (REQUEST_NOT_FOUND)", body = ErrorBody),
+    )
+)]
+pub async fn follow_up(
+    State(state): State<AppState>,
+    ProjectAccess(access): ProjectAccess,
+    RequestId(id): RequestId,
+) -> Result<Json<QueueItemResponse>, ApiError> {
+    let found = state.decision_log.queue_item(&access, id).await?;
+    Ok(Json(item(&state, found)))
+}
+
 #[derive(Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct AssignRequest {

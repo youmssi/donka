@@ -11727,6 +11727,57 @@
         ]
       }
     },
+    "/projects/{project_id}/requests/{request_id}/follow-up": {
+      "get": {
+        "operationId": "follow_up",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueItemResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No such request (REQUEST_NOT_FOUND)"
+          }
+        },
+        "summary": "How one request is followed up: status, owner, calls (any member). Holds no answer.",
+        "tags": [
+          "intake"
+        ]
+      }
+    },
     "/projects/{project_id}/requests/{request_id}/status": {
       "put": {
         "operationId": "status",

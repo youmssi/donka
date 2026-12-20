@@ -2749,6 +2749,16 @@ async fn staff_see_requests_filtered_and_follow_them_up(db: PgPool) {
     )
     .await;
     assert_eq!(calls.body[0]["outcome"], "no_answer");
+    let follow_up = call(
+        &app,
+        "GET",
+        &format!("/projects/{p}/requests/{a_id}/follow-up"),
+        None,
+        &vera,
+    )
+    .await;
+    assert_eq!(follow_up.body["status"], "contacted");
+    assert_eq!(follow_up.body["calls"], 1);
 
     // Each status the bank uses; verifying documents opens a file, which keeps the number.
     for status in [

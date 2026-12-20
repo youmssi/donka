@@ -312,7 +312,8 @@
     "request": "Request",
     "decision-record": "Decision record",
     "people-requests": "People's requests",
-    "stability": "Stability"
+    "stability": "Stability",
+    "intake": "Requests to follow up"
   },
   "members": {
     "title": "Members",
@@ -486,7 +487,9 @@
       "explained": "Decision record explained"
     },
     "intake_request": {
-      "viewed": "Intake request opened"
+      "viewed": "Intake request opened",
+      "assigned": "Request assigned",
+      "status_changed": "Request moved on"
     },
     "intake_callbacks": {
       "erased": "Call-back numbers erased"
@@ -528,6 +531,13 @@
     },
     "stability": {
       "snapshot_taken": "Stability snapshot taken"
+    },
+    "intake_call": {
+      "logged": "Call logged"
+    },
+    "intake_rule": {
+      "created": "Assignment rule added",
+      "removed": "Assignment rule removed"
     }
   },
   "auditSentences": {
@@ -584,7 +594,12 @@
     "retentionRuleEnded": "Ended the retention rule “{description}”",
     "decisionContestOpened": "Recorded a contest of a decision",
     "decisionContestUpheld": "Reviewed a contest: the decision is maintained",
-    "decisionContestRevised": "Reviewed a contest: the decision is revised to {outcome}"
+    "decisionContestRevised": "Reviewed a contest: the decision is revised to {outcome}",
+    "intakeRequestAssigned": "Assigned the request {reference}",
+    "intakeRequestStatusChanged": "Moved the request {reference} to {to}",
+    "intakeCallLogged": "Logged a call on the request {reference}",
+    "intakeRuleCreated": "Added an assignment rule",
+    "intakeRuleRemoved": "Removed an assignment rule"
   },
   "ui": {
     "close": "Close",
@@ -1109,7 +1124,8 @@
     "redactedFieldsHintOff": "One field per line, e.g. customer.id. Explanations are off in this installation; the list applies once they are on. At most {max}.",
     "viewAuditedExplain": "This record may contain personal data. Opening, replaying and explaining it are recorded in the project's audit log.",
     "anonymisedTitle": "Personal details removed",
-    "anonymised": "At the person's request, their personal details were removed from this record on"
+    "anonymised": "At the person's request, their personal details were removed from this record on",
+    "backToQueue": "Back to the requests"
   },
   "runtimes": {
     "title": "Runtimes",
@@ -1674,6 +1690,58 @@
     "unmeasurable": {
       "tooFewRecords": "Too few records",
       "noComparableValues": "No comparable values"
+    }
+  },
+  "intake": {
+    "title": "Requests to follow up",
+    "description": "Requests sent from Fieldkit, newest first. The list refreshes on its own; a request not called within {hours} hours is flagged and its owner emailed.",
+    "request": "Request",
+    "outcome": "Result",
+    "status": "Status",
+    "owner": "Owner",
+    "nobody": "Nobody",
+    "received": "Received",
+    "nextAppointment": "Next appointment",
+    "product": "Product",
+    "branch": "Branch",
+    "apply": "Apply",
+    "allOutcomes": "All results",
+    "allStatuses": "All statuses",
+    "overdueOnly": "Waiting too long",
+    "mineOnly": "Mine",
+    "clearFilters": "Clear filters",
+    "overdueBadge": "Waiting too long",
+    "emptyTitle": "No requests yet",
+    "empty": "Requests appear here as applicants send them from Fieldkit.",
+    "emptyFilteredTitle": "No request matches",
+    "emptyFiltered": "Change or clear the filters.",
+    "followUp": "Follow-up",
+    "followUpDescription": "Who calls the applicant back, and where the request stands.",
+    "logCall": "Log a call",
+    "callOutcome": "How the call went",
+    "saveCall": "Log the call",
+    "calls": "Calls",
+    "noCalls": "No call yet.",
+    "saved": "Saved.",
+    "notSaved": "Not saved.",
+    "outcomes": {
+      "favourable": "Likely eligible",
+      "review": "To review",
+      "unfavourable": "Not eligible"
+    },
+    "statuses": {
+      "pre_qualified": "Pre-qualified",
+      "contacted": "Contacted",
+      "in_verification": "In verification",
+      "sent_on": "Complete and sent on",
+      "abandoned": "Abandoned",
+      "not_eligible": "Not eligible"
+    },
+    "callOutcomes": {
+      "reached": "Reached",
+      "no_answer": "No answer",
+      "wrong_number": "Wrong number",
+      "call_back_later": "Call back later"
     }
   }
 }
