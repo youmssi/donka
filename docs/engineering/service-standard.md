@@ -93,14 +93,17 @@ answered before stays, so no probe or monitor breaks.
 - A request may carry `X-Request-Id`. A service keeps it when it is safe (letters, digits, `-`
   and `_`, 64 characters at most) and makes one otherwise.
 - The service sends it back in the `X-Request-Id` response header, writes it in its log lines
-  and in its error bodies, and passes it on when it calls another service: Fieldkit to the
-  Runtime and to Studio, the Runtime to Studio's decision log.
+  and in its error bodies, and passes it on when it calls another service for that request:
+  Fieldkit to the Runtime and to Studio.
+- The Runtime sends decision records to Studio in batches, after the answer, so no request is
+  open then. The decision id links them instead: the Runtime writes it beside the request
+  reference in its log line, and Studio stores it with the record.
 - So one reference follows an applicant's request from the form to the decision record.
 
 | | Reads and returns it | In errors | Passes it on |
 | --- | --- | --- | --- |
-| Studio | yes | yes (`requestId`) | not applicable: calls no other Donka service |
-| Runtime | **no** | **no** | **no** |
+| Studio | yes | yes (`requestId`) | not applicable: calls no other Donka service during a request |
+| Runtime | **no** | **no** | not applicable: decision records go in batches, by decision id |
 | Fieldkit | **no** | **no** | **no** |
 
 - Runtime and Fieldkit: **fixed** in DNK-116 (Runtime) and DNK-116 (Fieldkit).
@@ -221,7 +224,7 @@ The same findings, by service: what DNK-116 changes in each repository.
 | 1. Settings | meets it; unprefixed names kept |
 | 2. Health, readiness, version | to fix: `/health`, `/ready`, `/version` |
 | 3. Logs | to fix: one line per request, with `requestId` |
-| 4. Request references | to fix: read, return, log and pass on `X-Request-Id` |
+| 4. Request references | to fix: read, return and log `X-Request-Id`, beside the decision id |
 | 5. Error bodies | to fix: `message` and `requestId` on every error; codes kept |
 | 6. Versions | meets it (`/version` with rule 2) |
 | 7. Images | meets it |
