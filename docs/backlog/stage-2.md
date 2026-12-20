@@ -384,7 +384,7 @@ desktop build; MIT. The `fieldkit` repository follows the playbook from its firs
 
 #### Acceptance criteria
 - [x] Choosing a product shows its questionnaire drawn from the published release's contract: labels and help in English and French, allowed values, required fields and validation identical to the Runtime's; no form is configured outside Studio
-- [ ] Studio defines, next to the contract and published with the release, the order of questions in steps, a label per allowed value in English and French and the wording of each result; a rule change publishes a new form (the bank's name and colours are set in Fieldkit, DNK-100)
+- [x] Studio defines, next to the contract and published with the release, the order of questions in steps, a label per allowed value in English and French and the wording of each result; a rule change publishes a new form (the bank's name and colours are set in Fieldkit, DNK-100)
 - [x] The self-service mode needs no account, accepts no file, identity or account number, shows one step at a time with progress, keeps answers across a lost connection, and reads well at 390 px
 - [x] The assisted mode requires a signed-in agent with a second sign-in step; the agent fills the same form with the client and opens the request in Studio
 - [x] `fieldkit-server` holds the Runtime token, limits requests, rejects automated submissions, issues the reference code and records consent; the browser never reaches the Runtime or Studio, and only its two calls cross into the internal zone

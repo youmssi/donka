@@ -4,7 +4,7 @@ import { useState } from 'react';
 
 import { renderWithProviders } from '@/test/render';
 
-import { readCatalogue, readInputSchema } from './contract';
+import { readCatalogue, readInputSchema, readPresentation, schemaToFields } from './contract';
 import { InputFieldsSheet } from './input-fields';
 
 const graph = {
@@ -171,6 +171,76 @@ it("lists the decision in the organisation's portal, published with the contract
   await user.click(within(sheet).getByLabelText('Show in the portal'));
   await user.click(within(sheet).getByRole('button', { name: 'Save portal entry' }));
   expect(readInputSchema(onChange.mock.lastCall?.[0])).toBeNull();
+});
+
+it('groups the questions into steps, labels the answers and words the results, published with the contract', async () => {
+  const user = userEvent.setup();
+  const onChange = vi.fn();
+  const contract = {
+    type: 'object',
+    required: ['employer', 'amount'],
+    properties: { employer: { type: 'string', enum: ['public', 'private'] }, amount: { type: 'number' } },
+  };
+  const withFields = {
+    ...graph,
+    nodes: [{ ...graph.nodes[0], content: { schema: JSON.stringify(contract) } }, graph.nodes[1]],
+  };
+  renderWithProviders(<Harness initial={withFields} onChange={onChange} />);
+  const sheet = await screen.findByRole('dialog', { name: 'Input fields' });
+  await user.click(within(sheet).getByRole('tab', { name: 'Form' }));
+
+  await user.click(within(sheet).getByRole('button', { name: 'Add step' }));
+  await user.click(within(sheet).getByRole('button', { name: 'Save form' }));
+  expect(await within(sheet).findAllByText('This field is required.')).toHaveLength(2);
+  await user.type(within(sheet).getByLabelText('Step 1 title (English)'), 'Employer');
+  await user.type(within(sheet).getByLabelText('Step 1 title (French)'), 'Employeur');
+  await user.click(within(sheet).getByRole('button', { name: 'Save form' }));
+  expect(await within(sheet).findByText('Place at least one question on this step.')).toBeInTheDocument();
+  expect(onChange).not.toHaveBeenCalled();
+
+  await user.click(within(sheet).getByRole('combobox', { name: 'employer' }));
+  await user.click(await screen.findByRole('option', { name: 'Employer' }));
+  await user.type(within(sheet).getByLabelText('employer = public (French)'), 'Secteur public');
+
+  await user.click(within(sheet).getByRole('button', { name: 'Add result' }));
+  await user.type(within(sheet).getByLabelText('When it is'), 'approve');
+  await user.click(within(sheet).getByRole('button', { name: 'Save form' }));
+  expect(await within(sheet).findByText(/Use field names joined by dots/)).toBeInTheDocument();
+  await user.type(within(sheet).getByLabelText('Output field'), 'decision.outcome');
+  await user.type(within(sheet).getByLabelText('Documents to bring (English)'), 'Payslip{Enter}ID card');
+  await user.type(within(sheet).getByLabelText('Documents to bring (French)'), 'Bulletin de paie');
+  await user.click(within(sheet).getByRole('button', { name: 'Save form' }));
+  expect(await within(sheet).findByText(/List as many documents as in English/)).toBeInTheDocument();
+  await user.type(within(sheet).getByLabelText('Documents to bring (French)'), '{Enter}Pièce d’identité');
+  await user.click(within(sheet).getByRole('button', { name: 'Save form' }));
+
+  const schema = readInputSchema(onChange.mock.lastCall?.[0]);
+  const fields = schemaToFields(schema ?? null) ?? [];
+  expect(readPresentation(schema, fields)).toEqual({
+    steps: [{ title: { en: 'Employer', fr: 'Employeur' }, fields: ['employer'] }],
+    options: { employer: { public: { en: '', fr: 'Secteur public' } } },
+    result: {
+      field: 'decision.outcome',
+      values: [
+        {
+          value: 'approve',
+          outcome: 'favourable',
+          text: { en: '', fr: '' },
+          documents: [
+            { en: 'Payslip', fr: 'Bulletin de paie' },
+            { en: 'ID card', fr: 'Pièce d’identité' },
+          ],
+        },
+      ],
+    },
+  });
+
+  // Removing the step leaves the question unplaced; the labels and results stay.
+  await user.click(within(sheet).getByRole('button', { name: 'Remove step 1' }));
+  await user.click(within(sheet).getByRole('button', { name: 'Save form' }));
+  const after = readInputSchema(onChange.mock.lastCall?.[0]);
+  expect(readPresentation(after, fields).steps).toEqual([]);
+  expect(readPresentation(after, fields).result?.values).toHaveLength(1);
 });
 
 it('asks a question only for some answers to an earlier one, and keeps that one while it is used', async () => {

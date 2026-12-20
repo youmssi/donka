@@ -35,14 +35,18 @@ import {
   parseValues,
   readCatalogue,
   readInputSchema,
+  readPresentation,
+  renameInSteps,
   schemaText,
   schemaToFields,
   STRING_FORMATS,
   writeCatalogue,
   writeInputSchema,
+  writePresentation,
   type Catalogue,
   type InputField,
 } from './contract';
+import { PresentationForm } from './form-presentation';
 import { parseObject } from './schema';
 
 interface InputFieldsProps {
@@ -65,8 +69,8 @@ export function InputFieldsSheet({ graph, onChange, editable, open, onOpenChange
   const canEdit = editable && hasInputNode(graph);
   const [editing, setEditing] = useState<{ index: number | null; field: InputField } | null>(null);
 
-  function writeFields(next: InputField[]) {
-    onChange(writeInputSchema(graph, contractText(fieldsToSchema(next, schema ?? null))));
+  function writeFields(next: InputField[], previous = schema ?? null) {
+    onChange(writeInputSchema(graph, contractText(fieldsToSchema(next, previous))));
   }
 
   return (
@@ -86,6 +90,7 @@ export function InputFieldsSheet({ graph, onChange, editable, open, onOpenChange
         <Tabs defaultValue="fields" className="min-h-0 flex-1 gap-3 overflow-y-auto px-4 pb-4">
           <TabsList>
             <TabsTrigger value="fields">{t('fieldsTab')}</TabsTrigger>
+            <TabsTrigger value="form">{t('formTab')}</TabsTrigger>
             <TabsTrigger value="portal">{t('portalTab')}</TabsTrigger>
             <TabsTrigger value="json">{t('jsonTab')}</TabsTrigger>
           </TabsList>
@@ -117,6 +122,25 @@ export function InputFieldsSheet({ graph, onChange, editable, open, onOpenChange
                 </Button>
               </div>
             ) : null}
+          </TabsContent>
+          <TabsContent value="form">
+            {fields === null ? (
+              <Alert>
+                <ShieldAlert aria-hidden />
+                <AlertDescription>{schema === undefined ? t('unreadable') : t('jsonOnly')}</AlertDescription>
+              </Alert>
+            ) : (
+              <PresentationForm
+                // A new form when the fields or the presentation change elsewhere.
+                key={JSON.stringify([fields, readPresentation(schema, fields)])}
+                fields={fields}
+                initial={readPresentation(schema, fields)}
+                editable={canEdit}
+                onSave={(presentation) =>
+                  onChange(writeInputSchema(graph, contractText(writePresentation(schema ?? null, presentation))))
+                }
+              />
+            )}
           </TabsContent>
           <TabsContent value="portal">
             <CatalogueForm
@@ -155,7 +179,8 @@ export function InputFieldsSheet({ graph, onChange, editable, open, onOpenChange
                 editing.index === null
                   ? [...fields, field]
                   : fields.map((f, i) => (i === editing.index ? field : renamed(f)));
-              writeFields(next);
+              // A renamed question stays on its step.
+              writeFields(next, renameInSteps(schema ?? null, editing.field.path, field.path));
               setEditing(null);
             }}
           />
