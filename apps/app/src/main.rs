@@ -114,18 +114,25 @@ async fn main() -> anyhow::Result<()> {
         .unwrap_or_else(|err| exit_with(&format!("DONKA_DECISION_LOG_KEY {err}")))
         .with_previous(config.decision_log_previous_keys.iter().map(String::as_str))
         .unwrap_or_else(|err| exit_with(&format!("DONKA_DECISION_LOG_PREVIOUS_KEYS {err}")));
+    let cipher = Arc::new(cipher);
     let person_key = PersonKey::from_base64(&config.person_index_key)
         .unwrap_or_else(|err| exit_with(&format!("DONKA_PERSON_INDEX_KEY {err}")));
     let decision_log = DecisionLog::new(
         db.clone(),
         clock.clone(),
-        Arc::new(cipher),
+        cipher.clone(),
         Arc::new(person_key),
         releases.clone(),
         runtime.clone(),
         Duration::days(config.decision_log_retention_days.into()),
     )
     .with_callback_delay(Duration::days(config.intake_callback_days.into()));
+    let library = donka_authoring::Library::new(
+        db.clone(),
+        clock.clone(),
+        cipher.clone(),
+        config.document_max_bytes,
+    );
     let analysis = donka_analysis::Analysis::new(
         db.clone(),
         decision_log.clone(),
@@ -367,6 +374,7 @@ async fn main() -> anyhow::Result<()> {
                     .map_or_else(|| client.clone(), |model| client.with_model(model))
             }),
             authoring_attempts: config.authoring_attempts,
+            library,
             explainer,
             audit,
             packs,

@@ -394,6 +394,12 @@ function useSentence(event: AuditEvent): string {
       return t('intakeRequestViewed', { key: detail(event, 'decisionKey'), reference: detail(event, 'reference') });
     case 'intake_callbacks.erased':
       return t('intakeCallbacksErased', { requests: detail(event, 'requests'), days: detail(event, 'delayDays') });
+    case 'authoring_document.uploaded':
+      return t('documentUploaded', { name: detail(event, 'name'), version: detail(event, 'version') });
+    case 'authoring_document.read':
+      return t('documentRead', { name: detail(event, 'name'), version: detail(event, 'version') });
+    case 'authoring_document.deleted':
+      return t('documentDeleted', { name: detail(event, 'name') });
     case 'ci_token.issued':
       return t('ciTokenIssued', { name: detail(event, 'name') });
     case 'ci_token.revoked':

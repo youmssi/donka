@@ -219,6 +219,16 @@ pub enum ApiError {
     PackTooLarge,
     #[error("pack not found")]
     PackNotFound,
+    #[error("document not found")]
+    DocumentNotFound,
+    #[error("document version not found")]
+    DocumentVersionNotFound,
+    /// The library refuses files over this many bytes (DNK-110).
+    #[error("document too large")]
+    DocumentTooLarge(usize),
+    /// The document cannot be read: `unknown_format`, `no_text`, `unreadable` or `too_long`.
+    #[error("unreadable document: {0}")]
+    UnreadableDocument(&'static str),
     /// Too many requests from one client address; retry after the duration.
     #[error("rate limited")]
     RateLimited(std::time::Duration),
@@ -510,6 +520,35 @@ impl From<PackError> for ApiError {
             PackError::DecisionLog(err) => err.into(),
             PackError::Release(err) => err.into(),
             PackError::Database(err) => Self::Internal(err.to_string()),
+        }
+    }
+}
+
+impl From<donka_authoring::LibraryError> for ApiError {
+    fn from(err: donka_authoring::LibraryError) -> Self {
+        use donka_authoring::split::SplitError;
+        use donka_authoring::LibraryError;
+        match err {
+            LibraryError::Project(err) => err.into(),
+            LibraryError::InvalidName => Self::InvalidField {
+                field: "name",
+                message: format!(
+                    "A document name is 1 to {} characters.",
+                    donka_authoring::documents::MAX_NAME_CHARS
+                ),
+            },
+            LibraryError::UnknownFormat => Self::UnreadableDocument("unknown_format"),
+            LibraryError::TooLarge(bytes) => Self::DocumentTooLarge(bytes),
+            LibraryError::Split(SplitError::NoText) => Self::UnreadableDocument("no_text"),
+            LibraryError::Split(SplitError::TooLong) => Self::UnreadableDocument("too_long"),
+            LibraryError::Split(SplitError::Unreadable(why)) => {
+                tracing::info!(%why, "document refused");
+                Self::UnreadableDocument("unreadable")
+            }
+            LibraryError::NotFound => Self::DocumentNotFound,
+            LibraryError::VersionNotFound => Self::DocumentVersionNotFound,
+            LibraryError::Cipher(err) => Self::Internal(err.to_string()),
+            LibraryError::Database(err) => Self::Internal(err.to_string()),
         }
     }
 }
@@ -1131,6 +1170,40 @@ impl IntoResponse for ApiError {
                 "This installation offers no pack with this key.".to_owned(),
                 None,
                 None,
+            ),
+            Self::DocumentNotFound => (
+                StatusCode::NOT_FOUND,
+                "DOCUMENT_NOT_FOUND",
+                "This project has no such document.".to_owned(),
+                None,
+                None,
+            ),
+            Self::DocumentVersionNotFound => (
+                StatusCode::NOT_FOUND,
+                "DOCUMENT_VERSION_NOT_FOUND",
+                "This document has no such version.".to_owned(),
+                None,
+                None,
+            ),
+            Self::DocumentTooLarge(bytes) => (
+                StatusCode::PAYLOAD_TOO_LARGE,
+                "DOCUMENT_TOO_LARGE",
+                format!("A document is at most {} MB.", bytes / 1024 / 1024),
+                None,
+                Some(serde_json::json!({ "maxBytes": bytes })),
+            ),
+            Self::UnreadableDocument(reason) => (
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "DOCUMENT_UNREADABLE",
+                match reason {
+                    "unknown_format" => "Only PDF, Word (DOCX), Markdown and text files are read.",
+                    "no_text" => "This PDF holds no text: it looks like a scan, which is not read.",
+                    "too_long" => "This document holds too much text to be read.",
+                    _ => "This document could not be read.",
+                }
+                .to_owned(),
+                None,
+                Some(serde_json::json!({ "reason": reason })),
             ),
             Self::RateLimited(wait) => {
                 let seconds = retry_after_seconds(wait);

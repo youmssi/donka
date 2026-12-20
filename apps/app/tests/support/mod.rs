@@ -41,6 +41,8 @@ pub const PERSON_INDEX_KEY: &str = "QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl8=
 pub const SECOND_STEP_KEY: &str = "ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8=";
 /// How long decision records are kept, in tests.
 pub const RETENTION_DAYS: i64 = 30;
+/// The largest document the test library takes (DNK-110): small, to test the bound.
+pub const LIBRARY_MAX_BYTES: usize = 200_000;
 
 pub struct TestApp {
     pub router: Router,
@@ -357,6 +359,7 @@ fn assemble_full(
     connector_destinations: Option<donka_engine::Destinations>,
     demo: bool,
 ) -> TestApp {
+    let cipher = Arc::new(cipher);
     let clock = Arc::new(ManualClock::new(
         Utc.with_ymd_and_hms(2026, 9, 28, 9, 0, 0).unwrap(),
     ));
@@ -405,12 +408,14 @@ fn assemble_full(
     let decision_log = DecisionLog::new(
         db.clone(),
         clock.clone(),
-        Arc::new(cipher),
+        cipher.clone(),
         Arc::new(donka_decision_log::PersonKey::from_base64(PERSON_INDEX_KEY).unwrap()),
         releases.clone(),
         runtime.clone(),
         chrono::Duration::days(RETENTION_DAYS),
     );
+    let library =
+        donka_authoring::Library::new(db.clone(), clock.clone(), cipher.clone(), LIBRARY_MAX_BYTES);
     let analysis = donka_analysis::Analysis::new(
         db.clone(),
         decision_log.clone(),
@@ -454,6 +459,7 @@ fn assemble_full(
                 .as_ref()
                 .map(|explainer| explainer.client().clone()),
             authoring_attempts: 3,
+            library,
             explainer,
             audit,
             packs: packs.clone(),

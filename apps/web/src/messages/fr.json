@@ -93,6 +93,10 @@
     "INVALID_PACK": "Ce pack n'est pas utilisable.",
     "PACK_TOO_LARGE": "Un fichier pack fait 5 Mo au plus.",
     "PACK_NOT_FOUND": "Cette installation ne propose plus ce pack.",
+    "DOCUMENT_NOT_FOUND": "Ce projet n’a pas ce document.",
+    "DOCUMENT_VERSION_NOT_FOUND": "Ce document n’a pas cette version.",
+    "DOCUMENT_TOO_LARGE": "Ce fichier est trop lourd pour la bibliothèque.",
+    "DOCUMENT_UNREADABLE": "Ce fichier n’a pas pu être lu. Utilisez un PDF avec du texte, un Word (DOCX), un Markdown ou un fichier texte.",
     "SIGN_IN_EXPIRED": "Cette connexion a expiré. Saisissez à nouveau votre e-mail et votre mot de passe.",
     "INVALID_CODE": "Ce code n'est pas valide. Utilisez le code actuel de votre application d'authentification.",
     "SECOND_STEP_ALREADY_ON": "La connexion en deux étapes est déjà activée sur ce compte.",
@@ -312,7 +316,8 @@
     "request": "Demande",
     "decision-record": "Décision enregistrée",
     "people-requests": "Demandes des personnes",
-    "stability": "Stabilité"
+    "stability": "Stabilité",
+    "documents": "Documents"
   },
   "members": {
     "title": "Membres",
@@ -491,6 +496,11 @@
     "intake_callbacks": {
       "erased": "Numéros de rappel effacés"
     },
+    "authoring_document": {
+      "uploaded": "Document ajouté",
+      "read": "Document lu",
+      "deleted": "Document supprimé"
+    },
     "decision_log": {
       "purged": "Décisions enregistrées purgées",
       "resealed": "Décisions enregistrées rechiffrées",
@@ -559,6 +569,9 @@
     "decisionRecordViewed": "A ouvert la décision {key} {reference}",
     "intakeRequestViewed": "A ouvert la demande {key} {reference}",
     "intakeCallbacksErased": "A effacé {requests} numéros de rappel après {days} jours sans dossier ouvert",
+    "documentUploaded": "A ajouté « {name} » (version {version})",
+    "documentRead": "A lu « {name} » (version {version})",
+    "documentDeleted": "A supprimé « {name} » et ses versions",
     "decisionRecordReplayed": "A rejoué la décision {key} {reference}",
     "decisionLogPurged": "A purgé {records} décisions enregistrées de plus de {days} jours",
     "decisionLogResealed": "A rechiffré {records} décisions enregistrées avec la clé actuelle",
@@ -1678,6 +1691,39 @@
     "unmeasurable": {
       "tooFewRecords": "Trop peu d'enregistrements",
       "noComparableValues": "Aucune valeur comparable"
+    }
+  },
+  "documents": {
+    "title": "Bibliothèque de documents",
+    "description": "Les politiques et procédures d’où viennent vos règles. L’assistant de rédaction en tire des règles, en citant la section sur laquelle chacune repose.",
+    "upload": "Ajouter un document",
+    "uploading": "Lecture du document…",
+    "chooseFile": "Document à ajouter",
+    "formats": "PDF avec du texte, Word (DOCX), Markdown ou texte.",
+    "newVersion": "Un fichier du même nom qu’un document déjà présent en devient la nouvelle version ; les versions précédentes restent lisibles.",
+    "readOnly": "Les lecteurs lisent les documents ; les éditeurs et les propriétaires les ajoutent.",
+    "uploaded": "« {name} » version {version} ajouté, en {sections, plural, one {# section} other {# sections}}.",
+    "off": "La bibliothèque fait partie de la rédaction des règles, qui est désactivée : il faut un modèle de langue (Ollama en local ou une API payante) et une licence qui inclut la rédaction. Demandez à un administrateur.",
+    "emptyTitle": "Aucun document",
+    "emptyDescription": "Ajoutez la politique de crédit ou la procédure que suivent vos règles.",
+    "listLabel": "Documents",
+    "summary": "Version {version} · {sections, plural, one {# section} other {# sections}} · {size} Ko · {date}",
+    "auditedNote": "Chaque lecture est inscrite au journal d’audit : ces documents peuvent être confidentiels.",
+    "versions": "Versions",
+    "versionLabel": "v{version} · {date}",
+    "sections": "Sections",
+    "sectionHeading": "§{index} {heading}",
+    "untitled": "(sans titre)",
+    "page": "page {page}",
+    "delete": "Supprimer le document",
+    "deleteTitle": "Supprimer « {name} » ?",
+    "deleteConfirm": "Toutes ses versions sont supprimées définitivement. Le journal d’audit garde la trace de la suppression.",
+    "deleted": "« {name} » supprimé.",
+    "unreadable": {
+      "unknown_format": "Ce type de fichier n’est pas lu. Utilisez un PDF avec du texte, un Word (DOCX), un Markdown ou un fichier texte.",
+      "no_text": "Ce PDF ne contient pas de texte : il ressemble à un scan. Exportez-le depuis le document d’origine, ou passez-le d’abord en reconnaissance de texte.",
+      "too_long": "Ce document contient trop de texte. Découpez-le en plusieurs documents.",
+      "unreadable": "Ce fichier n’a pas pu être lu. Vérifiez qu’il s’ouvre, puis réessayez."
     }
   }
 }
