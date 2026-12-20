@@ -66,9 +66,10 @@ answered before stays, so no probe or monitor breaks.
 ## 3. Logs
 
 - One JSON object per line on standard output. Nothing is written to files.
-- Every line has `timestamp` (RFC 3339, UTC), `level` (`DEBUG`, `INFO`, `WARN`, `ERROR`),
-  `message` and `service`. A line written while answering a request has `requestId`
-  (section 4); a line about one decision has `decisionId`.
+- Every line has `timestamp` (RFC 3339, UTC), `level` (`DEBUG`, `INFO`, `WARN`, `ERROR`) and
+  `message`. A line written while answering a request has `requestId` (section 4); a line about
+  one decision has `decisionId`. The service is named by where the line comes from: Compose,
+  Kubernetes and log shippers label each container's lines, so no field repeats it.
 - Each request writes one line when it ends: method, route, status and duration in
   milliseconds.
 - Logs never hold a secret, a token, a password, an answer to a form or a person's identifier.
@@ -80,13 +81,12 @@ answered before stays, so no probe or monitor breaks.
 | --- | --- | --- | --- |
 | Studio | **no**: readable text | yes (tower-http trace) | yes, in spans |
 | Runtime | yes | **no** | **no** |
-| Fieldkit | **no logs** apart from errors thrown | **no** | **no** |
+| Fieldkit | yes | **no** | **no** |
 
 - Studio: **fixed** in DNK-116 (Studio): JSON by default, `DONKA_LOG_FORMAT=text` for the old
   output.
 - Runtime request line and `requestId`: **fixed** with section 4, in DNK-116 (Runtime).
-- Fieldkit: **fixed** in DNK-116 (Fieldkit): a JSON logger, one line per request, start and
-  stop lines, errors with their request.
+- Fieldkit: **fixed** in DNK-116 (Fieldkit): one line per request, with its reference.
 
 ## 4. Request references
 
@@ -236,7 +236,7 @@ The same findings, by service: what DNK-116 changes in each repository.
 | --- | --- |
 | 1. Settings | meets it |
 | 2. Health, readiness, version | to fix: `/health`, `/ready`, `/version` |
-| 3. Logs | to fix: JSON logger, request lines |
+| 3. Logs | to fix: one line per request, with its reference |
 | 4. Request references | to fix: read, return, log and pass on `X-Request-Id` |
 | 5. Error bodies | to fix: `code`, `message`, `requestId` beside `error` |
 | 6. Versions | to fix with rule 2 |
