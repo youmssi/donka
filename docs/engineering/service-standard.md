@@ -197,59 +197,60 @@ Each repository's CI checks what can be checked:
 - `X-Request-Id` is returned and an error body has `code`, `message` and `requestId`;
 - every secret setting accepts `X_FILE`.
 
-Each service's DNK-116 change adds these tests next to its code.
+Each service's DNK-116 change added these tests next to its code; the tables below name them.
 
 ## Each service
 
-The same findings, by service: what DNK-116 changes in each repository.
+The same findings, by service, as they stand once DNK-116 is done (2026-12-21). Each line names
+the test that checks it in that repository's CI.
 
 ### Studio
 
-| Rule | Status |
-| --- | --- |
-| 1. Settings | meets it |
-| 2. Health, readiness, version | to fix: routes also at the root, `service` in `/version` |
-| 3. Logs | to fix: JSON by default |
-| 4. Request references | meets it |
-| 5. Error bodies | meets it |
-| 6. Versions | meets it |
-| 7. Images | meets it |
-| 8. Languages | meets it |
-| 9. One view | to fix: `doctor` and `donka-local status` read every service |
+| Rule | Status | Checked by |
+| --- | --- | --- |
+| 1. Settings | meets it | `config.rs` tests (`X_FILE` for each secret) |
+| 2. Health, readiness, version | fixed: also at the root, `service` in `/version` | `tests/api.rs` |
+| 3. Logs | fixed: JSON by default, one line per request in the standard's fields | `tests/log_format.rs` |
+| 4. Request references | meets it | `tests/telemetry.rs`, `tests/log_format.rs` |
+| 5. Error bodies | meets it | `tests/api.rs` |
+| 6. Versions | meets it | `tests/api.rs` |
+| 7. Images | meets it | image job |
+| 8. Languages | meets it | catalogue check in the web tests |
+| 9. One view | fixed: `doctor` and `donka-local status` read every service | `doctor` tests |
 
 ### Runtime
 
-| Rule | Status |
-| --- | --- |
-| 1. Settings | meets it; unprefixed names kept |
-| 2. Health, readiness, version | to fix: `/health`, `/ready`, `/version` |
-| 3. Logs | to fix: one line per request, with `requestId` |
-| 4. Request references | to fix: read, return and log `X-Request-Id`, beside the decision id |
-| 5. Error bodies | to fix: `message` and `requestId` on every error; codes kept |
-| 6. Versions | meets it (`/version` with rule 2) |
-| 7. Images | meets it |
-| 8. Languages | not applicable |
+| Rule | Status | Checked by |
+| --- | --- | --- |
+| 1. Settings | meets it; unprefixed names kept | `secret_files` tests |
+| 2. Health, readiness, version | fixed | `tests/it/standard.rs` |
+| 3. Logs | fixed: one line per request, with `requestId` and `decisionId` | `tests/log_format.rs` |
+| 4. Request references | fixed | `tests/it/standard.rs` |
+| 5. Error bodies | fixed: `message` and `requestId` on every error; codes kept | `tests/it/standard.rs` |
+| 6. Versions | fixed with rule 2 | `tests/it/standard.rs` |
+| 7. Images | meets it | image job |
+| 8. Languages | not applicable | |
 
 ### Fieldkit
 
-| Rule | Status |
-| --- | --- |
-| 1. Settings | meets it |
-| 2. Health, readiness, version | to fix: `/health`, `/ready`, `/version` |
-| 3. Logs | to fix: one line per request, with its reference |
-| 4. Request references | to fix: read, return, log and pass on `X-Request-Id` |
-| 5. Error bodies | to fix: `code`, `message`, `requestId` beside `error` |
-| 6. Versions | to fix with rule 2 |
-| 7. Images | meets it |
-| 8. Languages | meets it |
+| Rule | Status | Checked by |
+| --- | --- | --- |
+| 1. Settings | meets it | `server.test.ts` (`_FILE` settings) |
+| 2. Health, readiness, version | fixed | `server.test.ts`, the service standard |
+| 3. Logs | fixed: one line per request, with its route template and reference | `server.test.ts` |
+| 4. Request references | fixed, passed to the Runtime and Studio | `server.test.ts` |
+| 5. Error bodies | fixed: `code`, `message`, `requestId` beside `error` | `server.test.ts` |
+| 6. Versions | fixed with rule 2 | `server.test.ts` |
+| 7. Images | meets it | image job |
+| 8. Languages | meets it | catalogue check |
 
 ### CLI
 
-| Rule | Status |
-| --- | --- |
-| 1. Settings | to fix: `DONKA_TOKEN_FILE` |
-| 6. Versions | meets it |
-| 8. Languages | English only, kept |
+| Rule | Status | Checked by |
+| --- | --- | --- |
+| 1. Settings | fixed: `DONKA_TOKEN_FILE` | `pull.test.ts` |
+| 6. Versions | meets it | |
+| 8. Languages | English only, kept | |
 
 ## Order of the work
 
