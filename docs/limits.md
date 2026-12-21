@@ -7,7 +7,8 @@ figure comes from [`scripts/measure-limits.sh`](../scripts/measure-limits.sh), w
 demo installation made from the images, right after the performance check
 ([performance.md](performance.md)), on GitHub's `ubuntu-latest` runner (4 vCPU, 16 GB). The job
 prints the results in its log and keeps them as `limits.json` in its `performance` artifact. The
-figures below come from the CI run of 21 December 2026 on an AMD EPYC 7763. Fieldkit's limits are
+figures below come from the CI runs of 21 December 2026 on an AMD EPYC 7763 and an Intel Xeon
+6975P-C; where the two differ, both are given. Fieldkit's limits are
 in [its own repository](https://github.com/youmssi/fieldkit/blob/develop/docs/limits.md), and the
 authoring assistant's accuracy per model in [authoring-accuracy.md](authoring-accuracy.md).
 
@@ -24,13 +25,13 @@ scripts/measure-limits.sh <dir>
 | Limit | Studio | Runtime |
 | --- | --- | --- |
 | Image, as `docker image ls` shows it | 242 MB | 189 MB |
-| Start, from `docker compose start` to `/ready` | 1.1 s | 1.0 s |
+| Start, from `docker compose start` to `/ready` | 0.9 to 1.1 s | 0.9 to 1.0 s |
 | Memory at rest, after a start | 21 MiB | 356 MiB, with every staging release loaded |
-| Memory at 100 decisions a second | 113 MiB | 169 MiB |
-| Memory after the performance check's maximum load | 173 MiB | 3,393 MiB, kept until restarted |
+| Memory at 100 decisions a second | 113 MiB | 159 MiB |
+| Memory after the performance check's maximum load | 173 to 174 MiB | 2,475 to 3,393 MiB, kept until restarted |
 | Latency and throughput | [performance.md](performance.md) | [performance.md](performance.md): p95 under 10 ms at 100/s, 2,000 to 6,000 a second at most |
 
-PostgreSQL used 247 MiB at rest and 279 MiB at 100 decisions a second.
+PostgreSQL used 247 to 295 MiB at rest and 328 MiB at 100 decisions a second.
 
 **The largest decision.** A first-hit decision table over one input, whose input matches only the
 last rule (the worst case): saved in Studio, released, deployed to staging, then called on the
@@ -55,7 +56,7 @@ No request failed at any size.
   be split by a first table that routes to smaller ones, which keeps each request's path short;
   the body limit is one constant in `apps/app/src/lib.rs` if a bank ever needs more.
 - **Memory after peak load.** After minutes at the Runtime's maximum throughput (about 3,000
-  requests a second), it keeps about 3.4 GB until restarted, against 170 MiB at the target rate.
+  requests a second), it keeps 2.5 to 3.4 GB until restarted, against 160 MiB at the target rate.
   The memory is freed by the program but not returned to the system by the default allocator. This
   can be improved: an allocator that returns memory (mimalloc or jemalloc) is the usual remedy, to
   be measured with this script; meanwhile, give the Runtime's container a memory limit with room

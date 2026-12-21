@@ -7,8 +7,8 @@ Chaque chiffre vient de [`scripts/measure-limits.sh`](../scripts/measure-limits.
 exécute sur l'installation de démonstration faite depuis les images, juste après le contrôle des
 performances ([performance.fr.md](performance.fr.md)), sur le runner `ubuntu-latest` de GitHub
 (4 vCPU, 16 Go). Le job affiche les résultats dans son journal et les garde dans `limits.json`, dans
-son artefact `performance`. Les chiffres ci-dessous viennent de l'exécution du 21 décembre 2026 sur
-un AMD EPYC 7763. Les limites de Fieldkit sont dans
+son artefact `performance`. Les chiffres ci-dessous viennent des exécutions du 21 décembre 2026 sur
+un AMD EPYC 7763 et un Intel Xeon 6975P-C ; quand les deux diffèrent, les deux sont donnés. Les limites de Fieldkit sont dans
 [son propre dépôt](https://github.com/youmssi/fieldkit/blob/develop/docs/limits.md), et la précision
 de l'assistant de rédaction par modèle dans [authoring-accuracy.fr.md](authoring-accuracy.fr.md).
 
@@ -25,13 +25,13 @@ scripts/measure-limits.sh <dossier>
 | Limite | Studio | Runtime |
 | --- | --- | --- |
 | Image, comme l'affiche `docker image ls` | 242 Mo | 189 Mo |
-| Démarrage, de `docker compose start` à `/ready` | 1,1 s | 1,0 s |
+| Démarrage, de `docker compose start` à `/ready` | 0,9 à 1,1 s | 0,9 à 1,0 s |
 | Mémoire au repos, après un démarrage | 21 Mio | 356 Mio, toutes les publications de staging chargées |
-| Mémoire à 100 décisions par seconde | 113 Mio | 169 Mio |
-| Mémoire après la charge maximale du contrôle des performances | 173 Mio | 3 393 Mio, gardés jusqu'au redémarrage |
+| Mémoire à 100 décisions par seconde | 113 Mio | 159 Mio |
+| Mémoire après la charge maximale du contrôle des performances | 173 à 174 Mio | 2 475 à 3 393 Mio, gardés jusqu'au redémarrage |
 | Latence et débit | [performance.fr.md](performance.fr.md) | [performance.fr.md](performance.fr.md) : p95 sous 10 ms à 100/s, 2 000 à 6 000 par seconde au plus |
 
-PostgreSQL utilisait 247 Mio au repos et 279 Mio à 100 décisions par seconde.
+PostgreSQL utilisait 247 à 295 Mio au repos et 328 Mio à 100 décisions par seconde.
 
 **La plus grande décision.** Une table de décision « première règle » sur une entrée, dont l'entrée
 ne correspond qu'à la dernière règle (le pire cas) : enregistrée dans Studio, publiée, déployée en
@@ -56,8 +56,8 @@ Aucune requête n'a échoué, quelle que soit la taille.
   être découpée par une première table qui oriente vers de plus petites ; la limite du corps est
   une constante de `apps/app/src/lib.rs` si une banque en a besoin.
 - **Mémoire après une charge maximale.** Après quelques minutes au débit maximal du Runtime
-  (environ 3 000 requêtes par seconde), il garde environ 3,4 Go jusqu'au redémarrage, contre
-  170 Mio au débit visé. Le programme libère cette mémoire mais l'allocateur par défaut ne la rend
+  (environ 3 000 requêtes par seconde), il garde 2,5 à 3,4 Go jusqu'au redémarrage, contre
+  160 Mio au débit visé. Le programme libère cette mémoire mais l'allocateur par défaut ne la rend
   pas au système. C'est améliorable : un allocateur qui rend la mémoire (mimalloc ou jemalloc) est
   le remède habituel, à mesurer avec ce script ; en attendant, donnez au conteneur du Runtime une
   limite de mémoire avec de la marge au-dessus de la charge visée, ou redémarrez-le après un test
