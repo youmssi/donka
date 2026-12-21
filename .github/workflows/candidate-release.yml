@@ -112,6 +112,8 @@ jobs:
     permissions:
       contents: write
       packages: write
+      # images.yml's guide-screens job asks for it; it does not run for a candidate.
+      actions: read
 
   publish:
     needs: [prepare, image]

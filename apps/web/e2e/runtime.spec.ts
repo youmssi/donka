@@ -1,5 +1,6 @@
 import type { ApiSchemas } from '../src/components/shared/api';
 import { test, expect } from './fixtures';
+import { guideShot } from './guides';
 import { openPage } from './navigation';
 import { expressionGraph, issueToken, ruleProject, snapshot, stage, version } from './release-fixtures';
 import { origin, settings } from './settings';
@@ -80,6 +81,7 @@ test('Runtime tokens isolate projects and environments, revoke live and have ind
     await page.getByRole('alertdialog').getByRole('button', { name: m.common.cancel, exact: true }).click();
     await expect(await evaluate(runtime, project.key, primary.token)).toBeOK();
     await tokenRow().getByRole('button', { name: m.tokens.revoke, exact: true }).click();
+    await guideShot(page, testInfo, 'tokens', 3);
     await page.getByRole('alertdialog').getByRole('button', { name: m.tokens.revoke, exact: true }).click();
     await expect(tokenRow().getByText(m.tokens.revokedBadge, { exact: true })).toBeVisible();
     revoked = true;
