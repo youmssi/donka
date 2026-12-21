@@ -171,7 +171,7 @@ export function ConversationPanel({ project, decisionKey, editable, onOpenPropos
             onClick={() => setPicking((open) => !open)}
           >
             <Paperclip aria-hidden />
-            {t('attach', { count: chosen.length })}
+            {chosen.length > 0 ? t('attachedCount', { count: chosen.length }) : t('attach')}
           </Button>
           <Button type="submit" size="sm" disabled={busy || question.trim() === ''}>
             {busy ? <Spinner /> : <Send aria-hidden />}
