@@ -28,7 +28,7 @@ scripts/measure-limits.sh <dir>
 | Start, from `docker compose start` to `/ready` | 0.9 to 1.1 s | 0.9 to 1.0 s |
 | Memory at rest, after a start | 21 MiB | 356 MiB, with every staging release loaded |
 | Memory at 100 decisions a second | 113 MiB | 159 MiB |
-| Memory after the performance check's maximum load | 173 to 174 MiB | 2,475 to 3,393 MiB, kept until restarted |
+| Memory after the performance check's maximum load | 173 to 174 MiB | 2,475 to 3,393 MiB, right after that load |
 | Latency and throughput | [performance.md](performance.md) | [performance.md](performance.md): p95 under 10 ms at 100/s, 2,000 to 6,000 a second at most |
 
 PostgreSQL used 247 to 295 MiB at rest and 328 MiB at 100 decisions a second.
@@ -56,11 +56,11 @@ No request failed at any size.
   be split by a first table that routes to smaller ones, which keeps each request's path short;
   the body limit is one constant in `apps/app/src/lib.rs` if a bank ever needs more.
 - **Memory after peak load.** After minutes at the Runtime's maximum throughput (about 3,000
-  requests a second), it keeps 2.5 to 3.4 GB until restarted, against 160 MiB at the target rate.
-  The memory is freed by the program but not returned to the system by the default allocator. This
-  can be improved: an allocator that returns memory (mimalloc or jemalloc) is the usual remedy, to
-  be measured with this script; meanwhile, give the Runtime's container a memory limit with room
-  above the target load, or restart it after a load test.
+  requests a second), it holds 2.5 to 3.4 GB right after the load, against 160 MiB at the target
+  rate. Its decision-log queue is bounded and it already uses mimalloc, so neither explains it; how
+  long the memory stays held, and what holds it, are not measured yet. Meanwhile, give the
+  Runtime's container a memory limit with room above the target load, or restart it after a load
+  test.
 - **Memory at rest and under the target load.** Studio needs about 120 MiB under load and the
   Runtime under 200 MiB plus its releases; there is little to gain.
 - **Start time.** About one second for each, so restarts, upgrades and scaling are not a concern.
