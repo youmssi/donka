@@ -932,10 +932,10 @@ Confirmed 2026-10-25: a mode of the editor's simulator panel (form input, propos
 side), not a separate page; one evaluation path through `DecisionRuntime`.
 
 #### Acceptance criteria
-- [ ] The simulator takes its input through the decision's form, as Fieldkit shows it
-- [ ] Connector responses can be set by hand for a run, without calling the connector
-- [ ] A proposal runs next to the current draft on the same input, with both results, traces and the cited sources
-- [ ] Strings in English and French; 390 px; tests cover each criterion above
+- [x] The simulator takes its input through the decision's form, as Fieldkit shows it
+- [x] Connector responses can be set by hand for a run, without calling the connector
+- [x] A proposal runs next to the current draft on the same input, with both results, traces and the cited sources
+- [x] Strings in English and French; 390 px; tests cover each criterion above
 
 ---
 

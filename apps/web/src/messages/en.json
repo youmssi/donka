@@ -1859,5 +1859,32 @@
     "notSaved": "Your edits could not be saved, so the proposal was not taken. Save the draft, then try again.",
     "accepted": "Accepted by {email}.",
     "discarded": "Discarded by {email}."
+  },
+  "playground": {
+    "open": "Playground",
+    "title": "Playground",
+    "description": "Try the decision with its form, set connector answers by hand and compare a proposal with the draft. Nothing is saved.",
+    "formTitle": "The form, as Fieldkit asks it",
+    "input": "Input",
+    "noContract": "The decision has no input contract yet, so the input is written as JSON.",
+    "choose": "Choose…",
+    "connectors": "Connector answers",
+    "connectorsHint": "Each connector answers its mock. Set an answer by hand to try another case; no service is called.",
+    "setByHand": "Set {name}'s answer by hand",
+    "response": "{name}'s answer",
+    "compare": "Run a proposal beside the draft",
+    "compareNone": "None: the draft only",
+    "compareOption": "Proposal by {email}, {date}",
+    "invalidJson": "{what} is not valid JSON.",
+    "run": "Run",
+    "draft": "Current draft",
+    "proposal": "Proposal",
+    "trace": "Trace ({count} nodes)",
+    "sources": "Sources cited by the proposal",
+    "outcome": {
+      "favourable": "Favourable",
+      "review": "Review",
+      "unfavourable": "Unfavourable"
+    }
   }
 }

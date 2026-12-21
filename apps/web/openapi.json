@@ -4541,6 +4541,13 @@
       },
       "SimulateDecisionRequest": {
         "properties": {
+          "connectorResponses": {
+            "description": "Responses set by hand for this run, by connector node id: the node answers with it instead\nof its mock, and no connector is called (DNK-114).",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
           "content": {
             "additionalProperties": true,
             "description": "A JDM decision graph.",

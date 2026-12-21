@@ -1859,5 +1859,32 @@
     "notSaved": "Vos modifications n’ont pas pu être enregistrées, la proposition n’a donc pas été reprise. Enregistrez le brouillon, puis réessayez.",
     "accepted": "Acceptée par {email}.",
     "discarded": "Écartée par {email}."
+  },
+  "playground": {
+    "open": "Bac à sable",
+    "title": "Bac à sable",
+    "description": "Essayez la décision avec son formulaire, fixez à la main les réponses des connecteurs et comparez une proposition au brouillon. Rien n’est enregistré.",
+    "formTitle": "Le formulaire, tel que Fieldkit le pose",
+    "input": "Entrée",
+    "noContract": "La décision n’a pas encore de contrat d’entrée : l’entrée s’écrit en JSON.",
+    "choose": "Choisir…",
+    "connectors": "Réponses des connecteurs",
+    "connectorsHint": "Chaque connecteur répond sa réponse simulée. Fixez une réponse à la main pour essayer un autre cas ; aucun service n’est appelé.",
+    "setByHand": "Fixer à la main la réponse de {name}",
+    "response": "Réponse de {name}",
+    "compare": "Exécuter une proposition à côté du brouillon",
+    "compareNone": "Aucune : le brouillon seul",
+    "compareOption": "Proposition de {email}, {date}",
+    "invalidJson": "{what} n’est pas un JSON valide.",
+    "run": "Exécuter",
+    "draft": "Brouillon actuel",
+    "proposal": "Proposition",
+    "trace": "Trace ({count} nœuds)",
+    "sources": "Sources citées par la proposition",
+    "outcome": {
+      "favourable": "Favorable",
+      "review": "À examiner",
+      "unfavourable": "Défavorable"
+    }
   }
 }
