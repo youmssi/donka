@@ -897,11 +897,23 @@ playground runs it with the project).
 
 **Type:** feature · **Repos:** S · **Dependencies:** DNK-111 · **Size:** M
 
+Built 2026-12-21: the editor's Assistant sheet opens on an Ask tab: any member asks about the decision,
+with library documents attached, and the model answers from the saved graph, those documents'
+latest sections and the last ten messages (`/projects/{id}/conversation`). Sources the model
+cites are kept only when they name a node of the graph or a section it was given, with the
+section's heading. When the model reads a change, an editor with documents attached gets a
+proposal started through DNK-111 (same checks, diff and accept), linked from the answer; a viewer,
+or a change asked without documents, is told why nothing was drafted. Messages are sealed like
+proposals, ordered as kept, audited per question (`authoring_conversation.asked`, with the
+document versions and the model) and cascade with the project. The question is kept when the
+model fails (`ASSISTANT_UNAVAILABLE`). Chat, message and attachment components live in
+`components/ui` in shadcn's style.
+
 #### Acceptance criteria
-- [ ] Beside the editor, a conversation per decision explains the rules and answers questions from the graph and the documents, with sources
-- [ ] A request to change something returns a proposal through DNK-111's checks and diff, never a direct edit
-- [ ] Conversations are kept per decision with who asked, readable by the project's members, audited, and deleted with the project
-- [ ] Built on shadcn chat, message and attachment components; strings in English and French; 390 px; tests cover each criterion above
+- [x] Beside the editor, a conversation per decision explains the rules and answers questions from the graph and the documents, with sources
+- [x] A request to change something returns a proposal through DNK-111's checks and diff, never a direct edit
+- [x] Conversations are kept per decision with who asked, readable by the project's members, audited, and deleted with the project
+- [x] Built on shadcn chat, message and attachment components; strings in English and French; 390 px; tests cover each criterion above
 
 ### DNK-113 — Measured authoring accuracy, published per model
 
@@ -977,9 +989,9 @@ reason on that page.
 
 #### Acceptance criteria
 - [x] A written standard (in docs) covers settings names and secret files (`*_FILE`), health and readiness routes, structured JSON logs with the same field names and the request or decision reference, error bodies with a stable code, version reporting, image user and ports, and the languages offered
-- [ ] Each service is checked against it, in a table per service; each gap is fixed or recorded as a story with its reason (checked and recorded; fixes follow, one pull request per repository)
+- [x] Each service is checked against it, in a table per service; each gap is fixed or recorded as a story with its reason
 - [x] `donka-admin doctor` and `donka-local status` report every service the same way
-- [ ] CI checks the parts that can be checked (health routes, log format, `*_FILE` support) in each repository
+- [x] CI checks the parts that can be checked (health routes, log format, `*_FILE` support) in each repository
 
 ### DNK-117 — Each service's limits, measured and listed
 

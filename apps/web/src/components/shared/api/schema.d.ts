@@ -967,6 +967,28 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/projects/{project_id}/conversation': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** A decision's conversation, oldest first (any member). */
+    get: operations['read'];
+    put?: never;
+    /**
+     * Asks the assistant about a decision (any member). It answers from the graph, the documents
+     *     sent and the conversation so far, with sources. A request to change something starts a
+     *     proposal for an editor, checked and shown as any proposal; nothing is edited.
+     */
+    post: operations['ask'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/projects/{project_id}/decision-log': {
     parameters: {
       query?: never;
@@ -2290,6 +2312,7 @@ export interface components {
       | 'authoring_proposal.requested'
       | 'authoring_proposal.accepted'
       | 'authoring_proposal.discarded'
+      | 'authoring_conversation.asked'
       | 'decision_log.purged'
       | 'decision_log.resealed'
       | 'decision_log.settings_updated'
@@ -2538,6 +2561,56 @@ export interface components {
       node?: string | null;
       /** @description The field, as a dotted path (`customer.age`). */
       path: string;
+    };
+    ConversationDocument: {
+      /** Format: uuid */
+      id: string;
+      name: string;
+      /** Format: int32 */
+      version: number;
+    };
+    ConversationExchange: {
+      answer: components['schemas']['ConversationMessage'];
+      /**
+       * @description The person asked for a change that was not drafted: `viewer` (only editors start
+       *     proposals) or `no_documents` (a proposal is drafted from documents).
+       */
+      changeNotStarted?: string | null;
+      question: components['schemas']['ConversationMessage'];
+    };
+    ConversationMessage: {
+      author?: null | components['schemas']['PersonRef'];
+      /** Format: date-time */
+      createdAt: string;
+      /** @description The documents a question was asked with. */
+      documents: components['schemas']['ConversationDocument'][];
+      /** Format: uuid */
+      id: string;
+      /**
+       * Format: uuid
+       * @description The proposal a change request started.
+       */
+      proposalId?: string | null;
+      role: components['schemas']['ConversationRole'];
+      sources: components['schemas']['ConversationSource'][];
+      text: string;
+    };
+    ConversationQuestion: {
+      decisionKey: string;
+      /**
+       * @description Library documents the assistant reads with the question (their latest versions), at most
+       *     10; a change asked needs at least one.
+       */
+      documents?: string[];
+      question: string;
+    };
+    /** @enum {string} */
+    ConversationRole: 'person' | 'assistant';
+    ConversationSource: {
+      /** @description The section's heading, for a document. */
+      heading?: string | null;
+      /** @description `node:<name>` for a node of the graph, `document#section` for a document's section. */
+      reference: string;
     };
     CreateDecisionRequest: {
       /** @description A JDM decision graph. */
@@ -6699,6 +6772,109 @@ export interface operations {
       };
       /** @description Already reviewed (CONTEST_REVIEWED) */
       409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  read: {
+    parameters: {
+      query: {
+        /** @description The decision the conversation is about. */
+        decisionKey: string;
+      };
+      header?: never;
+      path: {
+        project_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ConversationMessage'][];
+        };
+      };
+      /** @description Authoring is off (MODULE_NOT_LICENSED, MODULE_OFF) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description Not a member (PROJECT_NOT_FOUND) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  ask: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ConversationQuestion'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ConversationExchange'];
+        };
+      };
+      /** @description An empty or long question, an invalid key, more than 10 documents (INVALID_REQUEST) */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description Authoring is off (MODULE_NOT_LICENSED, MODULE_OFF) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description A document is not in the library (DOCUMENT_NOT_FOUND) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description The model did not answer (ASSISTANT_UNAVAILABLE); the question is kept */
+      502: {
         headers: {
           [name: string]: unknown;
         };

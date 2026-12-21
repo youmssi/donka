@@ -32,17 +32,31 @@ pub async fn middleware(req: Request, next: Next) -> Response {
         .map(str::to_owned)
         .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
 
+    let method = req.method().clone();
+    // The route template, not the path: no ids or tokens in logs or exported spans.
+    let route = crate::telemetry::route(&req);
     let span = tracing::info_span!(
         "request",
         request_id = %id,
-        method = %req.method(),
-        // The route template, not the path: no ids or tokens in logs or exported spans.
-        route = %crate::telemetry::route(&req),
+        method = %method,
+        route = %route,
     );
+    let started = std::time::Instant::now();
     let mut response = CURRENT
         .scope(id.clone(), next.run(req))
-        .instrument(span)
+        .instrument(span.clone())
         .await;
+    // One line when the request ends, with the fields every Donka service writes (DNK-116).
+    span.in_scope(|| {
+        tracing::info!(
+            method = %method,
+            route = %route,
+            status = response.status().as_u16(),
+            durationMs = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+            requestId = %id,
+            "request"
+        );
+    });
 
     if let Ok(value) = HeaderValue::from_str(&id) {
         response.headers_mut().insert(HEADER, value);

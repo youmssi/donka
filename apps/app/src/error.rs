@@ -229,6 +229,9 @@ pub enum ApiError {
     DocumentVersionNotFound,
     #[error("proposal not found")]
     ProposalNotFound,
+    /// The language model did not answer the assistant's question (DNK-112).
+    #[error("assistant unavailable: {0}")]
+    AssistantUnavailable(String),
     /// Only a ready proposal is accepted or discarded (DNK-111).
     #[error("proposal is {0}")]
     ProposalNotReady(&'static str),
@@ -590,6 +593,26 @@ impl From<donka_authoring::ProposalsError> for ApiError {
             ProposalsError::NotReady(status) => Self::ProposalNotReady(status.as_str()),
             ProposalsError::Cipher(err) => Self::Internal(err.to_string()),
             ProposalsError::Database(err) => Self::Internal(err.to_string()),
+        }
+    }
+}
+
+impl From<donka_authoring::ConversationError> for ApiError {
+    fn from(err: donka_authoring::ConversationError) -> Self {
+        use donka_authoring::ConversationError;
+        match err {
+            ConversationError::Project(err) => err.into(),
+            ConversationError::InvalidQuestion => Self::InvalidField {
+                field: "question",
+                message: format!(
+                    "A question is 1 to {} characters.",
+                    donka_authoring::conversation::MAX_QUESTION_CHARS
+                ),
+            },
+            ConversationError::Model(err) => Self::AssistantUnavailable(err.to_string()),
+            ConversationError::Unreadable(why) => Self::AssistantUnavailable(why),
+            ConversationError::Cipher(err) => Self::Internal(err.to_string()),
+            ConversationError::Database(err) => Self::Internal(err.to_string()),
         }
     }
 }
@@ -1237,6 +1260,13 @@ impl IntoResponse for ApiError {
                 StatusCode::NOT_FOUND,
                 "DOCUMENT_VERSION_NOT_FOUND",
                 "This document has no such version.".to_owned(),
+                None,
+                None,
+            ),
+            Self::AssistantUnavailable(_) => (
+                StatusCode::BAD_GATEWAY,
+                "ASSISTANT_UNAVAILABLE",
+                "The assistant's language model did not answer. Try again in a moment.".to_owned(),
                 None,
                 None,
             ),

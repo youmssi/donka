@@ -51,8 +51,7 @@ use std::path::Path;
 use std::sync::Arc;
 use tower_http::compression::CompressionLayer;
 use tower_http::set_header::SetResponseHeaderLayer;
-use tower_http::trace::{DefaultOnResponse, TraceLayer};
-use tracing::Level;
+use tower_http::trace::TraceLayer;
 use utoipa::openapi::{OpenApi as OpenApiDoc, Server};
 use utoipa::OpenApi;
 use utoipa_axum::router::OpenApiRouter;
@@ -204,6 +203,8 @@ pub struct AppState {
     pub library: donka_authoring::Library,
     /// The proposals authoring drafts from the library (DNK-111).
     pub proposals: donka_authoring::Proposals,
+    /// The conversations about each decision (DNK-112).
+    pub conversations: donka_authoring::Conversations,
     pub audit: AuditLog,
     pub packs: Packs,
     /// The packs this installation offers (DNK-43).
@@ -378,6 +379,10 @@ pub fn router(state: AppState, api_base_path: &str, web_dir: Option<&Path>) -> R
         .routes(routes!(routes::proposals::accept))
         .routes(routes!(routes::proposals::discard))
         .routes(routes!(
+            routes::conversations::read,
+            routes::conversations::ask
+        ))
+        .routes(routes!(
             routes::analysis::start,
             routes::analysis::latest_for_approval
         ))
@@ -496,7 +501,8 @@ $spec
                     request_id = %request_id::current().unwrap_or_default(),
                 )
             })
-            .on_response(DefaultOnResponse::new().level(Level::INFO)),
+            // The request line is written by `request_id::middleware`, in the standard's fields.
+            .on_response(()),
     )
     // Firefox's release browser in the current Playwright runner advertises zstd but
     // executes the compressed static export as JavaScript, producing U+FFFD syntax errors.

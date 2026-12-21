@@ -1395,7 +1395,7 @@ Confirmed 2026-10-25, before DNK-50:
   major version being announced and upgraded by hand.
 
 #### Acceptance criteria
-- [ ] From an empty server with Docker, pulling the images, preparing the installation and starting it reaches a Runtime decision recorded in Studio in five minutes or less on the documented reference machine; CI measures it
+- [x] From an empty server with Docker, pulling the images, preparing the installation and starting it reaches a Runtime decision recorded in Studio in five minutes or less on the documented reference machine; CI measures it
 - [x] The offline bundle installs the same version with no network access
 - [x] Generated secrets are random, written once, never printed except the one-time setup link, and never overwritten by a second run
 - [x] Without the demo option, nothing is imported; with it, the Get started checklist (DNK-41) shows the demo project's progress
@@ -1405,6 +1405,12 @@ Confirmed 2026-10-25, before DNK-50:
 - [x] The DNK-50 rehearsal runs on this installation and this upgrade path
 - [x] Studio publishes to a disk volume that the Runtime's `Filesystem` provider serves and hot-reloads; S3 still works; CI runs the storage tests against the latest SILO release
 - [x] The install guides (EN/FR) start with this path; building from source moves to the contributor guide
+
+Status 2026-12-21: the five minutes are measured by the `measure` job of `images.yml` on GitHub's
+`ubuntu-latest` runner (the reference machine), from the first `docker pull` of the published
+images to the Runtime's decision recorded in Studio, with `donka-admin init --demo`. Release
+0.3.0 took 31 s (2026-12-17); each push to `develop` is measured the same way (35 s on
+2026-12-21), and the job fails above 300 s.
 
 #### Out of scope
 Kubernetes charts; high availability; production hardening beyond the documented settings.

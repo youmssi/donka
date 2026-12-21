@@ -2,11 +2,13 @@
 //! procedures and policies the assistant drafts from, versioned, split into sections with their
 //! page and heading, sealed at rest and readable under project permissions.
 
+pub mod conversation;
 pub mod documents;
 pub mod eval;
 pub mod proposal;
 pub mod proposals;
 pub mod split;
 
+pub use conversation::{ConversationError, Conversations};
 pub use documents::{DocumentSummary, Library, LibraryError, VersionContent, VersionSummary};
 pub use proposals::{Proposals, ProposalsError};

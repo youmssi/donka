@@ -176,6 +176,7 @@
           "authoring_proposal.requested",
           "authoring_proposal.accepted",
           "authoring_proposal.discarded",
+          "authoring_conversation.asked",
           "decision_log.purged",
           "decision_log.resealed",
           "decision_log.settings_updated",
@@ -892,6 +893,157 @@
         "required": [
           "kind",
           "path"
+        ],
+        "type": "object"
+      },
+      "ConversationDocument": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "version"
+        ],
+        "type": "object"
+      },
+      "ConversationExchange": {
+        "properties": {
+          "answer": {
+            "$ref": "#/components/schemas/ConversationMessage"
+          },
+          "changeNotStarted": {
+            "description": "The person asked for a change that was not drafted: `viewer` (only editors start\nproposals) or `no_documents` (a proposal is drafted from documents).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "question": {
+            "$ref": "#/components/schemas/ConversationMessage"
+          }
+        },
+        "required": [
+          "question",
+          "answer"
+        ],
+        "type": "object"
+      },
+      "ConversationMessage": {
+        "properties": {
+          "author": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PersonRef",
+                "description": "Who asked; absent for the assistant."
+              }
+            ]
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "documents": {
+            "description": "The documents a question was asked with.",
+            "items": {
+              "$ref": "#/components/schemas/ConversationDocument"
+            },
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "proposalId": {
+            "description": "The proposal a change request started.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "role": {
+            "$ref": "#/components/schemas/ConversationRole"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/ConversationSource"
+            },
+            "type": "array"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "role",
+          "createdAt",
+          "text",
+          "sources",
+          "documents"
+        ],
+        "type": "object"
+      },
+      "ConversationQuestion": {
+        "properties": {
+          "decisionKey": {
+            "type": "string"
+          },
+          "documents": {
+            "description": "Library documents the assistant reads with the question (their latest versions), at most\n10; a change asked needs at least one.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "question": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "decisionKey",
+          "question"
+        ],
+        "type": "object"
+      },
+      "ConversationRole": {
+        "enum": [
+          "person",
+          "assistant"
+        ],
+        "type": "string"
+      },
+      "ConversationSource": {
+        "properties": {
+          "heading": {
+            "description": "The section's heading, for a document.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reference": {
+            "description": "`node:<name>` for a node of the graph, `document#section` for a document's section.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reference"
         ],
         "type": "object"
       },
@@ -8919,6 +9071,150 @@
         "summary": "Records the outcome of a contest's review (owners): upheld, or revised with the new\noutcome. Audited (`decision_contest.reviewed`).",
         "tags": [
           "people-rights"
+        ]
+      }
+    },
+    "/projects/{project_id}/conversation": {
+      "get": {
+        "operationId": "read",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The decision the conversation is about.",
+            "in": "query",
+            "name": "decisionKey",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ConversationMessage"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Authoring is off (MODULE_NOT_LICENSED, MODULE_OFF)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not a member (PROJECT_NOT_FOUND)"
+          }
+        },
+        "summary": "A decision's conversation, oldest first (any member).",
+        "tags": [
+          "proposals"
+        ]
+      },
+      "post": {
+        "operationId": "ask",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConversationQuestion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationExchange"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "An empty or long question, an invalid key, more than 10 documents (INVALID_REQUEST)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Authoring is off (MODULE_NOT_LICENSED, MODULE_OFF)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A document is not in the library (DOCUMENT_NOT_FOUND)"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The model did not answer (ASSISTANT_UNAVAILABLE); the question is kept"
+          }
+        },
+        "summary": "Asks the assistant about a decision (any member). It answers from the graph, the documents\nsent and the conversation so far, with sources. A request to change something starts a\nproposal for an editor, checked and shown as any proposal; nothing is edited.",
+        "tags": [
+          "proposals"
         ]
       }
     },

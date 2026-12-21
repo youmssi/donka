@@ -57,20 +57,32 @@ impl Telemetry {
 
 /// Installs logging, one JSON object per line unless `readable_logs`, and OTLP export of traces
 /// and metrics when `otel_enabled`.
-pub fn init(otel_enabled: bool, readable_logs: bool) -> Result<Telemetry, String> {
-    let filter =
-        EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new(DEFAULT_FILTER));
-    // One JSON object per line by default (DNK-116); `DONKA_LOG_FORMAT=text` for a terminal.
-    let logs = if readable_logs {
-        tracing_subscriber::fmt::layer().boxed()
+/// The log lines, written to `writer` (standard output in Studio, a buffer in tests): one JSON
+/// object per line with `timestamp`, `level`, the event's fields, and the request's span under
+/// `span` (DNK-116), or readable text when `readable`.
+pub fn log_layer<S, W>(readable: bool, writer: W) -> Box<dyn Layer<S> + Send + Sync>
+where
+    S: tracing::Subscriber + for<'a> tracing_subscriber::registry::LookupSpan<'a>,
+    W: for<'w> tracing_subscriber::fmt::MakeWriter<'w> + Send + Sync + 'static,
+{
+    if readable {
+        tracing_subscriber::fmt::layer().with_writer(writer).boxed()
     } else {
         tracing_subscriber::fmt::layer()
             .json()
             .flatten_event(true)
             .with_current_span(true)
             .with_span_list(false)
+            .with_writer(writer)
             .boxed()
-    };
+    }
+}
+
+pub fn init(otel_enabled: bool, readable_logs: bool) -> Result<Telemetry, String> {
+    let filter =
+        EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new(DEFAULT_FILTER));
+    // One JSON object per line by default (DNK-116); `DONKA_LOG_FORMAT=text` for a terminal.
+    let logs = log_layer(readable_logs, std::io::stdout);
     if !otel_enabled {
         tracing_subscriber::registry()
             .with(filter)
