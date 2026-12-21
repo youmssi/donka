@@ -158,6 +158,7 @@ is built for each release from these pages in [donka-docs](https://github.com/yo
 | [Decision-log feed](docs/decision-log-feed.md) | How Runtimes send decisions to Studio |
 | [Live demo runbook](docs/live-demo.md) | Setting up and operating the public demo on free plans, stage by stage |
 | [Performance](docs/performance.md) · [Performance (FR)](docs/performance.fr.md) | Load-test targets, results and how to reproduce them |
+| [Limits](docs/limits.md) · [Limites (FR)](docs/limits.fr.md) | Image size, start, memory and the largest decision, measured, and what can be raised |
 | [Authoring accuracy](docs/authoring-accuracy.md) · [Précision de l'aide à l'écriture (FR)](docs/authoring-accuracy.fr.md) | How well a model drafts rules from a policy, how it is measured, and the results |
 | [Threat model](docs/security/threat-model.md) · [Security policy](SECURITY.md) | Threats, mitigations and open items; how to report a vulnerability |
 | [Rules sync](docs/rules-sync.md) | How CI pipelines pull release artifacts |

@@ -124,6 +124,13 @@ project=$(studio GET "/projects/by-key/$pack" | jq -r .id)
 token=$(studio POST "/projects/$project/environments/staging/tokens" '{"name": "limits"}' | jq -r .token)
 jq --arg d "$entry" '[.[] | select(.decision == $d) | .input]' "$root/packs/$pack/scenarios.json" \
   > "$work/load.json"
+# The restarted Runtime answers this decision before the load starts.
+for _ in $(seq 1 120); do
+  curl -sf -X POST "$RUNTIME_URL/api/projects/$pack/evaluate/$entry" -H "X-Access-Token: $token" \
+    -H 'content-type: application/json' --data "$(jq -c '{context: .[0]}' "$work/load.json")" \
+    >/dev/null && break
+  sleep 1
+done
 load "$pack" "$entry" "$token" load.json "$rate" 15 > "$work/under-load.json" &
 loader=$!
 peak_app=0 peak_runtime=0 peak_postgres=0
