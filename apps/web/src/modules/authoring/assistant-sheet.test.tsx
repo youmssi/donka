@@ -6,7 +6,15 @@ import type { Project } from '@/modules/project';
 import { renderWithProviders } from '@/test/render';
 
 import { AssistantSheet } from './assistant-sheet';
-import { acceptProposal, askForProposal, discardProposal, getProposal, listProposals } from './authoring.service';
+import {
+  acceptProposal,
+  askAssistant,
+  askForProposal,
+  discardProposal,
+  getProposal,
+  listProposals,
+  readConversation,
+} from './authoring.service';
 import type { Proposal } from './schema';
 
 vi.mock('./authoring.service', () => ({
@@ -15,6 +23,8 @@ vi.mock('./authoring.service', () => ({
   getProposal: vi.fn(),
   acceptProposal: vi.fn(),
   discardProposal: vi.fn(),
+  readConversation: vi.fn(),
+  askAssistant: vi.fn(),
 }));
 const policy: LibraryDocument = {
   id: 'd-1',
@@ -113,11 +123,19 @@ beforeEach(() => {
   vi.mocked(listProposals).mockResolvedValue({ ok: true, data: [] });
   ask.mockResolvedValue({ ok: true, data: proposal({ status: 'drafting', proposal: null, passed: null }) });
   read.mockResolvedValue({ ok: true, data: proposal() });
+  vi.mocked(readConversation).mockResolvedValue({ ok: true, data: [] });
 });
 
 async function openSheet(name: RegExp) {
   await userEvent.click(screen.getByRole('button', { name }));
   return screen.findByRole('dialog');
+}
+
+/** Beside a decision the sheet opens on the conversation; this goes to the proposals. */
+async function openProposals(name: RegExp) {
+  const sheet = await openSheet(name);
+  await userEvent.click(within(sheet).getByRole('tab', { name: 'Proposals' }));
+  return sheet;
 }
 
 describe('AssistantSheet', () => {
@@ -166,7 +184,7 @@ describe('AssistantSheet', () => {
         onAccepted={vi.fn()}
       />,
     );
-    const sheet = await openSheet(/^assistant$/i);
+    const sheet = await openProposals(/^assistant$/i);
     await userEvent.click(await within(sheet).findByRole('button', { name: /ready, checks passed/i }));
     expect(await within(sheet).findByText('Adds “Answer”')).toBeInTheDocument();
     expect(within(sheet).queryByText('Adds “Eligibility”')).not.toBeInTheDocument();
@@ -189,7 +207,7 @@ describe('AssistantSheet', () => {
         onAccepted={vi.fn()}
       />,
     );
-    const sheet = await openSheet(/^assistant$/i);
+    const sheet = await openProposals(/^assistant$/i);
     await userEvent.click(await within(sheet).findByRole('button', { name: /ready, checks passed/i }));
     await userEvent.click(await within(sheet).findByRole('button', { name: /accept the selection/i }));
     expect(accept).not.toHaveBeenCalled();
@@ -250,11 +268,52 @@ describe('AssistantSheet', () => {
         onAccepted={vi.fn()}
       />,
     );
-    const sheet = await openSheet(/^assistant$/i);
+    const sheet = await openProposals(/^assistant$/i);
     expect(within(sheet).queryByRole('button', { name: /ask for a proposal/i })).not.toBeInTheDocument();
     await userEvent.click(await within(sheet).findByRole('button', { name: /ready, checks passed/i }));
     expect(await within(sheet).findByText(/approves salaried applicants/i)).toBeInTheDocument();
     expect(within(sheet).queryByRole('button', { name: /accept the selection/i })).not.toBeInTheDocument();
+  });
+
+  it('opens on the conversation beside a decision, and opens a proposal a change started', async () => {
+    vi.mocked(askAssistant).mockResolvedValue({
+      ok: true,
+      data: {
+        question: {
+          id: 'm-1',
+          role: 'person',
+          author: { id: 'u-1', email: 'eddie@bank.example' },
+          createdAt: '2026-12-21T09:00:00Z',
+          text: 'Apply the new minimum income',
+          sources: [],
+          documents: [{ id: 'd-1', name: 'policy.md', version: 3 }],
+        },
+        answer: {
+          id: 'm-2',
+          role: 'assistant',
+          createdAt: '2026-12-21T09:00:01Z',
+          text: 'I will propose the new minimum income.',
+          sources: [{ reference: 'policy.md#4', heading: 'Eligibility' }],
+          documents: [],
+          proposalId: 'pr-1',
+        },
+      },
+    });
+    renderWithProviders(
+      <AssistantSheet
+        project={project('editor')}
+        decision={{ key: 'credit/salary-loan', graph }}
+        editable
+        onAccepted={vi.fn()}
+      />,
+    );
+    const sheet = await openSheet(/^assistant$/i);
+    expect(within(sheet).getByRole('tab', { name: 'Ask' })).toHaveAttribute('aria-selected', 'true');
+    await userEvent.type(await within(sheet).findByLabelText('Your question'), 'Apply the new minimum income');
+    await userEvent.click(within(sheet).getByRole('button', { name: /^send$/i }));
+    await userEvent.click(await within(sheet).findByRole('button', { name: /open the proposal/i }));
+    expect(read).toHaveBeenCalledWith('p-1', 'pr-1');
+    expect(await within(sheet).findByText(/approves salaried applicants/i)).toBeInTheDocument();
   });
 
   it('is hidden when authoring is off', () => {

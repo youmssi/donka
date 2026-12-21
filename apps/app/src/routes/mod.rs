@@ -2,6 +2,7 @@ pub mod analysis;
 pub mod approvals;
 pub mod audit;
 pub mod auth;
+pub mod conversations;
 pub mod decision_log;
 pub mod decisions;
 pub mod documents;

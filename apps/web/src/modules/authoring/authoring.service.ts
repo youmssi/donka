@@ -1,6 +1,6 @@
 import { attempt, failure, http, success, type ActionResult } from '@/components/shared/api';
 
-import type { Proposal, ProposalSummary } from './schema';
+import type { ConversationExchange, ConversationMessage, Proposal, ProposalSummary } from './schema';
 
 const proposals = (projectId: string) => `projects/${encodeURIComponent(projectId)}/proposals`;
 const one = (projectId: string, id: string) => `${proposals(projectId)}/${encodeURIComponent(id)}`;
@@ -46,5 +46,26 @@ export function discardProposal(projectId: string, id: string): Promise<ActionRe
   return attempt(async () => {
     const response = await http.post(`${one(projectId, id)}/discard`);
     return response.ok ? success(await response.json<Proposal>()) : failure(response);
+  });
+}
+
+const conversation = (projectId: string) => `projects/${encodeURIComponent(projectId)}/conversation`;
+
+/** A decision's conversation with the assistant, oldest first. */
+export function readConversation(projectId: string, decisionKey: string): Promise<ActionResult<ConversationMessage[]>> {
+  return attempt(async () => {
+    const response = await http.get(`${conversation(projectId)}?decisionKey=${encodeURIComponent(decisionKey)}`);
+    return response.ok ? success(await response.json<ConversationMessage[]>()) : failure(response);
+  });
+}
+
+/** Asks the assistant; the answer comes with the question as it was kept. */
+export function askAssistant(
+  projectId: string,
+  body: { decisionKey: string; question: string; documents: string[] },
+): Promise<ActionResult<ConversationExchange>> {
+  return attempt(async () => {
+    const response = await http.post(conversation(projectId), { json: body });
+    return response.ok ? success(await response.json<ConversationExchange>()) : failure(response);
   });
 }
