@@ -207,6 +207,10 @@ pub enum Action {
     #[serde(rename = "authoring_proposal.discarded")]
     #[sqlx(rename = "authoring_proposal.discarded")]
     ProposalDiscarded,
+    /// A member asked the assistant about a decision; the documents went with the question (DNK-112).
+    #[serde(rename = "authoring_conversation.asked")]
+    #[sqlx(rename = "authoring_conversation.asked")]
+    ConversationAsked,
     /// Records older than the retention period were deleted; no actor.
     #[serde(rename = "decision_log.purged")]
     #[sqlx(rename = "decision_log.purged")]
@@ -371,6 +375,7 @@ impl Action {
             Self::ProposalRequested => "authoring_proposal.requested",
             Self::ProposalAccepted => "authoring_proposal.accepted",
             Self::ProposalDiscarded => "authoring_proposal.discarded",
+            Self::ConversationAsked => "authoring_conversation.asked",
             Self::DecisionLogPurged => "decision_log.purged",
             Self::DecisionLogResealed => "decision_log.resealed",
             Self::DecisionLogSettingsUpdated => "decision_log.settings_updated",

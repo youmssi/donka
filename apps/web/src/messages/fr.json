@@ -113,7 +113,8 @@
     "DOCUMENT_TOO_LARGE": "Ce fichier est trop lourd pour la bibliothèque.",
     "DOCUMENT_UNREADABLE": "Ce fichier n’a pas pu être lu. Utilisez un PDF avec du texte, un Word (DOCX), un Markdown ou un fichier texte.",
     "PROPOSAL_NOT_FOUND": "Ce projet n’a pas cette proposition.",
-    "PROPOSAL_NOT_READY": "Cette proposition n’attend plus : elle a été acceptée, écartée, ou elle a échoué."
+    "PROPOSAL_NOT_READY": "Cette proposition n’attend plus : elle a été acceptée, écartée, ou elle a échoué.",
+    "ASSISTANT_UNAVAILABLE": "L’assistant n’a pas répondu. Votre question est gardée ; réessayez dans un instant."
   },
   "validation": {
     "email": "Saisissez une adresse e-mail valide.",
@@ -555,6 +556,9 @@
       "requested": "Proposition demandée",
       "accepted": "Proposition acceptée",
       "discarded": "Proposition écartée"
+    },
+    "authoring_conversation": {
+      "asked": "Question posée"
     }
   },
   "auditSentences": {
@@ -622,7 +626,8 @@
     "documentDeleted": "A supprimé « {name} » et ses versions",
     "proposalRequested": "A demandé à l’assistant de rédiger « {key} » à partir de {documents}",
     "proposalAccepted": "A repris la proposition de l’assistant dans « {key} »",
-    "proposalDiscarded": "A écarté la proposition de l’assistant pour « {key} »"
+    "proposalDiscarded": "A écarté la proposition de l’assistant pour « {key} »",
+    "conversationAsked": "A interrogé l’assistant sur « {key} »"
   },
   "ui": {
     "close": "Fermer",
@@ -1808,7 +1813,7 @@
     "open": "Assistant",
     "openNew": "Rédiger depuis les documents",
     "title": "Assistant de rédaction",
-    "descriptionChange": "Demandez une modification à partir des documents du projet. Rien ne change dans le brouillon avant que vous acceptiez.",
+    "descriptionChange": "Posez une question sur cette décision, ou demandez un changement à partir des documents du projet. Rien ne change dans le brouillon avant que vous acceptiez.",
     "descriptionNew": "Demandez une nouvelle décision à partir des documents du projet. Rien n’est créé avant que vous acceptiez.",
     "history": "Propositions",
     "noProposals": "Aucune proposition pour l’instant.",
@@ -1858,6 +1863,32 @@
     "discard": "Écarter",
     "notSaved": "Vos modifications n’ont pas pu être enregistrées, la proposition n’a donc pas été reprise. Enregistrez le brouillon, puis réessayez.",
     "accepted": "Acceptée par {email}.",
-    "discarded": "Écartée par {email}."
+    "discarded": "Écartée par {email}.",
+    "conversation": "Demander"
+  },
+  "conversation": {
+    "messages": "Conversation",
+    "assistant": "Assistant",
+    "formerMember": "Ancien membre",
+    "emptyTitle": "Posez une question sur cette décision",
+    "emptyEditor": "Demandez ce que fait une règle, d’où vient un champ, ou demandez un changement : l’assistant répond à partir du graphe et des documents joints, et rédige un changement sous forme de proposition.",
+    "emptyViewer": "Demandez ce que fait une règle ou d’où vient un champ : l’assistant répond à partir du graphe et des documents joints.",
+    "thinking": "L’assistant lit la décision…",
+    "ask": "Interroger l’assistant",
+    "question": "Votre question",
+    "placeholder": "Par exemple : pourquoi un demandeur de 70 ans est-il refusé ?",
+    "attached": "Documents joints",
+    "remove": "Retirer {name}",
+    "documents": "Documents à lire avec la question",
+    "noDocuments": "La bibliothèque est vide : déposez d’abord la politique, dans Documents.",
+    "attach": "Joindre des documents",
+    "attachedCount": "{count, plural, one {# document} other {# documents}}",
+    "send": "Envoyer",
+    "sentToModel": "Votre question, la décision et les documents joints sont envoyés au modèle de langue de cette installation.",
+    "sources": "Sources",
+    "node": "nœud",
+    "openProposal": "Ouvrir la proposition",
+    "changeViewer": "C’est un changement : un éditeur du projet peut le demander, et l’assistant le rédigera sous forme de proposition.",
+    "changeNoDocuments": "C’est un changement : joignez les documents sur lesquels il repose et redemandez, et l’assistant le rédigera sous forme de proposition."
   }
 }

@@ -113,7 +113,8 @@
     "DOCUMENT_TOO_LARGE": "This file is too large for the library.",
     "DOCUMENT_UNREADABLE": "This file could not be read. Use a PDF with text, a Word (DOCX), Markdown or text file.",
     "PROPOSAL_NOT_FOUND": "This project has no such proposal.",
-    "PROPOSAL_NOT_READY": "This proposal is no longer waiting: it was accepted, discarded, or it failed."
+    "PROPOSAL_NOT_READY": "This proposal is no longer waiting: it was accepted, discarded, or it failed.",
+    "ASSISTANT_UNAVAILABLE": "The assistant did not answer. Your question is kept; try again in a moment."
   },
   "validation": {
     "email": "Enter a valid email address.",
@@ -555,6 +556,9 @@
       "requested": "Proposal requested",
       "accepted": "Proposal accepted",
       "discarded": "Proposal discarded"
+    },
+    "authoring_conversation": {
+      "asked": "Question asked"
     }
   },
   "auditSentences": {
@@ -622,7 +626,8 @@
     "documentDeleted": "Deleted “{name}” and its versions",
     "proposalRequested": "Asked the assistant to draft “{key}” from {documents}",
     "proposalAccepted": "Took the assistant’s proposal into “{key}”",
-    "proposalDiscarded": "Discarded the assistant’s proposal for “{key}”"
+    "proposalDiscarded": "Discarded the assistant’s proposal for “{key}”",
+    "conversationAsked": "Asked the assistant about “{key}”"
   },
   "ui": {
     "close": "Close",
@@ -1808,7 +1813,7 @@
     "open": "Assistant",
     "openNew": "Draft from documents",
     "title": "Authoring assistant",
-    "descriptionChange": "Ask for a change from the project's documents. Nothing changes in the draft until you accept.",
+    "descriptionChange": "Ask about this decision, or ask for a change from the project's documents. Nothing changes in the draft until you accept.",
     "descriptionNew": "Ask for a new decision from the project's documents. Nothing is created until you accept.",
     "history": "Proposals",
     "noProposals": "No proposal yet.",
@@ -1858,6 +1863,32 @@
     "discard": "Discard",
     "notSaved": "Your edits could not be saved, so the proposal was not taken. Save the draft, then try again.",
     "accepted": "Accepted by {email}.",
-    "discarded": "Discarded by {email}."
+    "discarded": "Discarded by {email}.",
+    "conversation": "Ask"
+  },
+  "conversation": {
+    "messages": "Conversation",
+    "assistant": "Assistant",
+    "formerMember": "Former member",
+    "emptyTitle": "Ask about this decision",
+    "emptyEditor": "Ask what a rule does, where a field comes from, or ask for a change: the assistant answers from the graph and the documents you attach, and drafts a change as a proposal.",
+    "emptyViewer": "Ask what a rule does or where a field comes from: the assistant answers from the graph and the documents you attach.",
+    "thinking": "The assistant is reading the decision…",
+    "ask": "Ask the assistant",
+    "question": "Your question",
+    "placeholder": "For example: why is an applicant of 70 refused?",
+    "attached": "Attached documents",
+    "remove": "Remove {name}",
+    "documents": "Documents to read with the question",
+    "noDocuments": "The library is empty: upload the policy first, under Documents.",
+    "attach": "Attach documents",
+    "attachedCount": "{count, plural, one {# document} other {# documents}}",
+    "send": "Send",
+    "sentToModel": "Your question, the decision and the attached documents are sent to this installation's language model.",
+    "sources": "Sources",
+    "node": "node",
+    "openProposal": "Open the proposal",
+    "changeViewer": "This is a change: an editor of the project can ask for it, and the assistant will draft it as a proposal.",
+    "changeNoDocuments": "This is a change: attach the documents it rests on and ask again, and the assistant will draft it as a proposal."
   }
 }
