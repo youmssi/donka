@@ -8,6 +8,8 @@
 
 <p align="center">
     <a href="https://github.com/youmssi/donka/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/youmssi/donka/ci.yml?branch=develop&label=CI" alt="CI"/></a>
+    <a href="https://github.com/youmssi/donka/releases/latest"><img src="https://img.shields.io/github/v/release/youmssi/donka?label=release" alt="Latest release"/></a>
+    <a href="https://scorecard.dev/viewer/?uri=github.com/youmssi/donka"><img src="https://api.securityscorecards.dev/projects/github.com/youmssi/donka/badge" alt="OpenSSF Scorecard"/></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-proprietary-555" alt="License: proprietary"/></a>
     <img src="https://img.shields.io/badge/rust-stable-b7410e?logo=rust&logoColor=white" alt="Rust stable"/>
     <img src="https://img.shields.io/badge/Next.js-static%20export-000?logo=nextdotjs&logoColor=white" alt="Next.js static export"/>
@@ -17,11 +19,13 @@
 </p>
 
 <p align="center">
+    <a href="https://github.com/youmssi/donka-docs">Documentation</a> ·
     <a href="docs/ARCHITECTURE.md">Architecture</a> ·
     <a href="docs/ROADMAP.md">Roadmap</a> ·
     <a href="docs/backlog/stage-1.md">Backlog</a> ·
     <a href="docs/adr/README.md">Decisions</a> ·
-    <a href="CONTRIBUTING.md">Contributing</a>
+    <a href="CONTRIBUTING.md">Contributing</a> ·
+    <a href="SECURITY.md">Security</a>
 </p>
 
 ## Introduction
@@ -141,6 +145,10 @@ curl -s -b jar -X POST localhost:8080/api/v1/simulate -H 'x-donka-csrf: 1' \
 
 ## Documentation
 
+The product documentation, for the teams that evaluate, integrate and run Donka (get started,
+integrate, operate, security answers, generated API and CLI references, in English and French),
+is built for each release from these pages in [donka-docs](https://github.com/youmssi/donka-docs).
+
 | Page | What it covers |
 | --- | --- |
 | [Install and operate](docs/install.md) · [Installer et exploiter](docs/install.fr.md) | Docker Compose install, smoke test, backups, upgrades, secrets |
@@ -170,6 +178,7 @@ Read [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md) first. Each s
 cargo fmt --all --check && cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked                      # integration tests need DATABASE_URL
 pnpm --dir apps/web lint && pnpm --dir apps/web typecheck && pnpm --dir apps/web test
+node scripts/check-links.mjs                         # every relative link and heading of the docs
 ```
 
 ## License

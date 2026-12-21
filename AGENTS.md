@@ -134,6 +134,9 @@ pnpm --dir apps/web build-storybook
 pnpm --dir apps/web test:storybook     # browser setup: docs/engineering/storybook.md
 pnpm --dir apps/web test:e2e           # isolated stack/env: docs/engineering/live-tests.md
 
+# Documentation: every relative link and heading anchor of the Markdown pages
+node scripts/check-links.mjs
+
 # After changing an endpoint: refresh the contract the web client is generated from
 DONKA_UPDATE_OPENAPI=1 cargo test -p donka-app --test api && pnpm --dir apps/web api:generate
 ```
