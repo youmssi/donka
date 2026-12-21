@@ -1890,5 +1890,32 @@
     "openProposal": "Open the proposal",
     "changeViewer": "This is a change: an editor of the project can ask for it, and the assistant will draft it as a proposal.",
     "changeNoDocuments": "This is a change: attach the documents it rests on and ask again, and the assistant will draft it as a proposal."
+  },
+  "playground": {
+    "open": "Playground",
+    "title": "Playground",
+    "description": "Try the decision with its form, set connector answers by hand and compare a proposal with the draft. Nothing is saved.",
+    "formTitle": "The form, as Fieldkit asks it",
+    "input": "Input",
+    "noContract": "The decision has no input contract yet, so the input is written as JSON.",
+    "choose": "Choose…",
+    "connectors": "Connector answers",
+    "connectorsHint": "Each connector answers its mock. Set an answer by hand to try another case; no service is called.",
+    "setByHand": "Set {name}'s answer by hand",
+    "response": "{name}'s answer",
+    "compare": "Run a proposal beside the draft",
+    "compareNone": "None: the draft only",
+    "compareOption": "Proposal by {email}, {date}",
+    "invalidJson": "{what} is not valid JSON.",
+    "run": "Run",
+    "draft": "Current draft",
+    "proposal": "Proposal",
+    "trace": "Trace ({count} nodes)",
+    "sources": "Sources cited by the proposal",
+    "outcome": {
+      "favourable": "Favourable",
+      "review": "Review",
+      "unfavourable": "Unfavourable"
+    }
   }
 }

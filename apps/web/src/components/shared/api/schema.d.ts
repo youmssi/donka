@@ -3912,6 +3912,11 @@ export interface components {
       password: string;
     };
     SimulateDecisionRequest: {
+      /**
+       * @description Responses set by hand for this run, by connector node id: the node answers with it instead
+       *     of its mock, and no connector is called (DNK-114).
+       */
+      connectorResponses?: Record<string, never> | null;
       /** @description A JDM decision graph. */
       content?: {
         [key: string]: unknown;

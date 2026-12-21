@@ -43,6 +43,7 @@ import { RefusedConnectors } from './refused-connectors';
 import { openFindings, TableChecksSheet } from './table-findings';
 import { useDecision, useDecisionList, useDecisionSaved } from './useDecisions';
 import { useDraft, type DraftStatus } from './useDraft';
+import { PlaygroundSheet } from './playground-sheet';
 import type { SimulatorRun } from './jdm-graph';
 import { jsonText, ScenarioDialog } from './scenario-dialog';
 import { useEditorTour } from './editor-tour';
@@ -190,6 +191,9 @@ function Editor({ project, decision, others }: { project: Project; decision: Dec
           <SaveStatus status={draft.status} onRetry={draft.retry} />
         </span>
         <div className="ml-auto flex flex-wrap items-center gap-2">
+          <span className="inline-flex">
+            <PlaygroundSheet project={project} decision={decision} graph={draft.graph} />
+          </span>
           <span className="inline-flex">
             <AssistantSheet
               project={project}

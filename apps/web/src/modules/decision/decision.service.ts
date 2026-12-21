@@ -66,9 +66,12 @@ export function simulateDecision(
   id: string,
   content: unknown,
   context: unknown,
+  connectorResponses?: Record<string, unknown>,
 ): Promise<ActionResult<SimulationResult>> {
   return attempt(async () => {
-    const response = await http.post(`${one(projectId, id)}/simulate`, { json: { content, context } });
+    const response = await http.post(`${one(projectId, id)}/simulate`, {
+      json: connectorResponses ? { content, context, connectorResponses } : { content, context },
+    });
     return response.ok ? success(await response.json<SimulationResult>()) : failure(response);
   });
 }
