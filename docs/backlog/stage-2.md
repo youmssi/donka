@@ -878,13 +878,20 @@ ADR-013: the model returns a proposal (graph changes, contract fields, scenarios
 sources); Studio checks it with the engine, the contract checker and the scenarios, sends the
 errors back at most `DONKA_AUTHORING_ATTEMPTS` times, and shows a diff. Nothing reaches the draft
 until an editor accepts it.
+Built 2026-12-21: `/projects/{id}/proposals` (ask, read, accept, discard), drafted in the
+background with the document versions sealed in the proposal and recorded in the audit log; the
+Assistant panel in the editor, and "Draft from documents" on the decisions page for a new one. Part
+of a proposal means its graph, any of its scenarios, or both; the graph is saved through the
+draft's own save, at the revision the editor saw. A proposal is checked alone: a graph that calls
+another decision of the project fails its scenarios until that call can be resolved (DNK-114's
+playground runs it with the project).
 
 #### Acceptance criteria
-- [ ] From chosen documents, an editor asks for a new decision or a change to one; the proposal covers graph, tables, expressions, the input contract (with its form hints) and scenarios
-- [ ] Each change cites its document sections; a change without a source is marked as the model's assumption; missing or conflicting requirements come back as questions
-- [ ] Every proposal is checked before it is shown: JDM schema, the engine through `DecisionRuntime`, the contract check and its scenarios in the simulator; failures are returned to the model, and what still fails is shown as failed
-- [ ] The editor accepts all or part of a proposal; the draft changes as their edit, with the proposal, sources and checks in the audit log; release and approval are unchanged
-- [ ] Works with Ollama and a paid API; strings in English and French; tests cover each criterion with recorded model answers
+- [x] From chosen documents, an editor asks for a new decision or a change to one; the proposal covers graph, tables, expressions, the input contract (with its form hints) and scenarios
+- [x] Each change cites its document sections; a change without a source is marked as the model's assumption; missing or conflicting requirements come back as questions
+- [x] Every proposal is checked before it is shown: JDM schema, the engine through `DecisionRuntime`, the contract check and its scenarios in the simulator; failures are returned to the model, and what still fails is shown as failed
+- [x] The editor accepts all or part of a proposal; the draft changes as their edit, with the proposal, sources and checks in the audit log; release and approval are unchanged
+- [x] Works with Ollama and a paid API; strings in English and French; tests cover each criterion with recorded model answers
 
 ### DNK-112 — Chat that explains and revises rules, forms and mappings
 

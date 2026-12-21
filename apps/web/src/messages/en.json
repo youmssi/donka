@@ -111,7 +111,9 @@
     "DOCUMENT_NOT_FOUND": "This project has no such document.",
     "DOCUMENT_VERSION_NOT_FOUND": "This document has no such version.",
     "DOCUMENT_TOO_LARGE": "This file is too large for the library.",
-    "DOCUMENT_UNREADABLE": "This file could not be read. Use a PDF with text, a Word (DOCX), Markdown or text file."
+    "DOCUMENT_UNREADABLE": "This file could not be read. Use a PDF with text, a Word (DOCX), Markdown or text file.",
+    "PROPOSAL_NOT_FOUND": "This project has no such proposal.",
+    "PROPOSAL_NOT_READY": "This proposal is no longer waiting: it was accepted, discarded, or it failed."
   },
   "validation": {
     "email": "Enter a valid email address.",
@@ -548,6 +550,11 @@
       "uploaded": "Document uploaded",
       "read": "Document read",
       "deleted": "Document deleted"
+    },
+    "authoring_proposal": {
+      "requested": "Proposal requested",
+      "accepted": "Proposal accepted",
+      "discarded": "Proposal discarded"
     }
   },
   "auditSentences": {
@@ -612,7 +619,10 @@
     "intakeRuleRemoved": "Removed an assignment rule",
     "documentUploaded": "Uploaded “{name}” (version {version})",
     "documentRead": "Read “{name}” (version {version})",
-    "documentDeleted": "Deleted “{name}” and its versions"
+    "documentDeleted": "Deleted “{name}” and its versions",
+    "proposalRequested": "Asked the assistant to draft “{key}” from {documents}",
+    "proposalAccepted": "Took the assistant’s proposal into “{key}”",
+    "proposalDiscarded": "Discarded the assistant’s proposal for “{key}”"
   },
   "ui": {
     "close": "Close",
@@ -1793,5 +1803,61 @@
       "too_long": "This document holds too much text. Split it into several documents.",
       "unreadable": "This file could not be read. Check that it opens, then try again."
     }
+  },
+  "assistant": {
+    "open": "Assistant",
+    "openNew": "Draft from documents",
+    "title": "Authoring assistant",
+    "descriptionChange": "Ask for a change from the project's documents. Nothing changes in the draft until you accept.",
+    "descriptionNew": "Ask for a new decision from the project's documents. Nothing is created until you accept.",
+    "history": "Proposals",
+    "noProposals": "No proposal yet.",
+    "key": "Decision key",
+    "documents": "Documents to draft from",
+    "noDocuments": "The library is empty: upload the policy first, under Documents.",
+    "request": "What should the decision do?",
+    "requestNewHint": "For example: the salary loan eligibility from the credit policy.",
+    "requestChangeHint": "For example: apply the new minimum income of article 4.",
+    "sentToModel": "The chosen documents are sent to this installation's language model.",
+    "ask": "Ask for a proposal",
+    "back": "Back to the proposals",
+    "asked": "Asked:",
+    "drafting": "The assistant is drafting and checking the proposal. This can take a few minutes with a local model.",
+    "failedTitle": "No proposal came back",
+    "readyPassed": "Ready, checks passed",
+    "readyFailed": "Ready, checks failed",
+    "status": {
+      "drafting": "Drafting",
+      "ready": "Ready",
+      "failed": "Failed",
+      "accepted": "Accepted",
+      "discarded": "Discarded"
+    },
+    "checksPassed": "The proposal passed every check",
+    "checksPassedFirst": "The graph loads, its contract is valid and its scenarios pass, on the first proposal.",
+    "checksCorrected": "The first proposal failed some checks; the assistant corrected it in {attempts} attempts.",
+    "checksFailed": "The proposal still fails after {attempts} attempts",
+    "graphRefused": "The graph is refused: {reason}",
+    "scenarioFailed": "Scenario “{name}” fails: {problems}",
+    "unknownSource": "{reference} (not a section of the chosen documents)",
+    "whatChanges": "What it changes",
+    "contractChanged": "The input contract and its form",
+    "nodeAdded": "Adds “{name}”",
+    "nodeChanged": "Changes “{name}”",
+    "nodeRemoved": "Removes “{name}”",
+    "assumption": "Assumption: no source",
+    "questions": "Questions the documents leave open",
+    "choose": "Choose what to take",
+    "proposed": "Proposed",
+    "takeGraph": "The decision graph, with its input contract",
+    "takeScenario": "Scenario “{name}”",
+    "passes": "passes",
+    "fails": "fails",
+    "meta": "{model} · {seconds} s · {tokensIn} tokens in, {tokensOut} out",
+    "accept": "Accept the selection",
+    "discard": "Discard",
+    "notSaved": "Your edits could not be saved, so the proposal was not taken. Save the draft, then try again.",
+    "accepted": "Accepted by {email}.",
+    "discarded": "Discarded by {email}."
   }
 }

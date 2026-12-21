@@ -202,6 +202,8 @@ pub struct AppState {
     pub authoring_attempts: u32,
     /// The project's documents authoring drafts from (DNK-110).
     pub library: donka_authoring::Library,
+    /// The proposals authoring drafts from the library (DNK-111).
+    pub proposals: donka_authoring::Proposals,
     pub audit: AuditLog,
     pub packs: Packs,
     /// The packs this installation offers (DNK-43).
@@ -371,6 +373,10 @@ pub fn router(state: AppState, api_base_path: &str, web_dir: Option<&Path>) -> R
         .routes(routes!(routes::documents::list, routes::documents::upload))
         .routes(routes!(routes::documents::read, routes::documents::delete))
         .routes(routes!(routes::documents::versions))
+        .routes(routes!(routes::proposals::list, routes::proposals::request))
+        .routes(routes!(routes::proposals::get))
+        .routes(routes!(routes::proposals::accept))
+        .routes(routes!(routes::proposals::discard))
         .routes(routes!(
             routes::analysis::start,
             routes::analysis::latest_for_approval

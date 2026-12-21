@@ -134,6 +134,15 @@ async fn main() -> anyhow::Result<()> {
         cipher.clone(),
         config.document_max_bytes,
     );
+    let proposals = donka_authoring::Proposals::new(db.clone(), clock.clone(), cipher.clone());
+    match proposals.interrupted().await {
+        Ok(0) => {}
+        Ok(count) => tracing::warn!(
+            count,
+            "proposals left drafting by the last stop were marked failed"
+        ),
+        Err(err) => tracing::error!(%err, "proposals left drafting could not be marked failed"),
+    }
     let analysis = donka_analysis::Analysis::new(
         db.clone(),
         decision_log.clone(),
@@ -383,6 +392,7 @@ async fn main() -> anyhow::Result<()> {
             }),
             authoring_attempts: config.authoring_attempts,
             library,
+            proposals,
             explainer,
             audit,
             packs,

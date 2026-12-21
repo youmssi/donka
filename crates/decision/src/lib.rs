@@ -444,7 +444,8 @@ pub fn check_contract(schema: &Option<Value>) -> Result<(), DecisionError> {
     }
 }
 
-fn check_key(key: &str) -> Result<String, DecisionError> {
+/// A decision key as people may write it: trimmed, then checked against [`KEY_PATTERN`].
+pub fn check_key(key: &str) -> Result<String, DecisionError> {
     let key = key.trim();
     let valid = !key.is_empty()
         && key.chars().count() <= MAX_KEY_CHARS

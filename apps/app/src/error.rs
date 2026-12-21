@@ -227,6 +227,11 @@ pub enum ApiError {
     DocumentNotFound,
     #[error("document version not found")]
     DocumentVersionNotFound,
+    #[error("proposal not found")]
+    ProposalNotFound,
+    /// Only a ready proposal is accepted or discarded (DNK-111).
+    #[error("proposal is {0}")]
+    ProposalNotReady(&'static str),
     /// The library refuses files over this many bytes (DNK-110).
     #[error("document too large")]
     DocumentTooLarge(usize),
@@ -563,6 +568,28 @@ impl From<donka_authoring::LibraryError> for ApiError {
             LibraryError::VersionNotFound => Self::DocumentVersionNotFound,
             LibraryError::Cipher(err) => Self::Internal(err.to_string()),
             LibraryError::Database(err) => Self::Internal(err.to_string()),
+        }
+    }
+}
+
+impl From<donka_authoring::ProposalsError> for ApiError {
+    fn from(err: donka_authoring::ProposalsError) -> Self {
+        use donka_authoring::proposals::{MAX_DOCUMENTS, MAX_REQUEST_CHARS};
+        use donka_authoring::ProposalsError;
+        match err {
+            ProposalsError::Project(err) => err.into(),
+            ProposalsError::InvalidRequest => Self::InvalidField {
+                field: "request",
+                message: format!("A request is 1 to {MAX_REQUEST_CHARS} characters."),
+            },
+            ProposalsError::InvalidDocuments => Self::InvalidField {
+                field: "documents",
+                message: format!("Choose 1 to {MAX_DOCUMENTS} documents."),
+            },
+            ProposalsError::NotFound => Self::ProposalNotFound,
+            ProposalsError::NotReady(status) => Self::ProposalNotReady(status.as_str()),
+            ProposalsError::Cipher(err) => Self::Internal(err.to_string()),
+            ProposalsError::Database(err) => Self::Internal(err.to_string()),
         }
     }
 }
@@ -1212,6 +1239,20 @@ impl IntoResponse for ApiError {
                 "This document has no such version.".to_owned(),
                 None,
                 None,
+            ),
+            Self::ProposalNotFound => (
+                StatusCode::NOT_FOUND,
+                "PROPOSAL_NOT_FOUND",
+                "This project has no such proposal.".to_owned(),
+                None,
+                None,
+            ),
+            Self::ProposalNotReady(status) => (
+                StatusCode::CONFLICT,
+                "PROPOSAL_NOT_READY",
+                format!("This proposal is {status}: only a ready proposal is accepted or discarded."),
+                None,
+                Some(serde_json::json!({ "status": status })),
             ),
             Self::DocumentTooLarge(bytes) => (
                 StatusCode::PAYLOAD_TOO_LARGE,

@@ -27,7 +27,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
-import { Link } from '@/i18n/navigation';
+import { Link, useRouter } from '@/i18n/navigation';
+import { AssistantSheet } from '@/modules/authoring';
 import { decisionHref, ProjectFrame, type Project } from '@/modules/project';
 
 import { CreateDecisionDialog } from './create-decision-dialog';
@@ -44,10 +45,29 @@ export function DecisionsPage() {
   return (
     <ProjectFrame
       section="decisions"
-      actions={(project) => (canEditDecisions(project) ? <CreateDecisionDialog project={project} /> : null)}
+      actions={(project) =>
+        canEditDecisions(project) ? (
+          <span className="flex flex-wrap gap-2">
+            <NewFromDocuments project={project} />
+            <CreateDecisionDialog project={project} />
+          </span>
+        ) : null
+      }
     >
       {(project) => <Decisions project={project} />}
     </ProjectFrame>
+  );
+}
+
+/** A new decision drafted by the assistant from the project's documents (DNK-111). */
+function NewFromDocuments({ project }: { project: Project }) {
+  const router = useRouter();
+  return (
+    <AssistantSheet
+      project={project}
+      editable
+      onAccepted={(proposal) => router.push(decisionHref(project.key, proposal.decisionKey))}
+    />
   );
 }
 

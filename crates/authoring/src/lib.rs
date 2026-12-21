@@ -5,6 +5,8 @@
 pub mod documents;
 pub mod eval;
 pub mod proposal;
+pub mod proposals;
 pub mod split;
 
 pub use documents::{DocumentSummary, Library, LibraryError, VersionContent, VersionSummary};
+pub use proposals::{Proposals, ProposalsError};

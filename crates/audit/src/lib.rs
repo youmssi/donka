@@ -195,6 +195,18 @@ pub enum Action {
     #[serde(rename = "authoring_document.deleted")]
     #[sqlx(rename = "authoring_document.deleted")]
     DocumentDeleted,
+    /// An editor asked the assistant to draft a proposal from documents (DNK-111).
+    #[serde(rename = "authoring_proposal.requested")]
+    #[sqlx(rename = "authoring_proposal.requested")]
+    ProposalRequested,
+    /// An editor took all or part of a proposal into a decision's draft (DNK-111).
+    #[serde(rename = "authoring_proposal.accepted")]
+    #[sqlx(rename = "authoring_proposal.accepted")]
+    ProposalAccepted,
+    /// An editor discarded a proposal (DNK-111).
+    #[serde(rename = "authoring_proposal.discarded")]
+    #[sqlx(rename = "authoring_proposal.discarded")]
+    ProposalDiscarded,
     /// Records older than the retention period were deleted; no actor.
     #[serde(rename = "decision_log.purged")]
     #[sqlx(rename = "decision_log.purged")]
@@ -356,6 +368,9 @@ impl Action {
             Self::DocumentUploaded => "authoring_document.uploaded",
             Self::DocumentRead => "authoring_document.read",
             Self::DocumentDeleted => "authoring_document.deleted",
+            Self::ProposalRequested => "authoring_proposal.requested",
+            Self::ProposalAccepted => "authoring_proposal.accepted",
+            Self::ProposalDiscarded => "authoring_proposal.discarded",
             Self::DecisionLogPurged => "decision_log.purged",
             Self::DecisionLogResealed => "decision_log.resealed",
             Self::DecisionLogSettingsUpdated => "decision_log.settings_updated",

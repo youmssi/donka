@@ -250,3 +250,18 @@ impl FromRequestParts<AppState> for DocumentId {
             .ok_or(ApiError::DocumentNotFound)
     }
 }
+
+/// The proposal in the `{proposal_id}` path segment; a malformed id is
+/// `404 PROPOSAL_NOT_FOUND`.
+pub struct ProposalId(pub Uuid);
+
+impl FromRequestParts<AppState> for ProposalId {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, ApiError> {
+        path_id(parts, state, "proposal_id")
+            .await
+            .map(Self)
+            .ok_or(ApiError::ProposalNotFound)
+    }
+}

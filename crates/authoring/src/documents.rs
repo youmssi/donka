@@ -312,6 +312,17 @@ impl Library {
         })
     }
 
+    /// A document's latest sections for the assistant (any member), without an audit event of
+    /// their own: the proposal they are sent with records which versions it read.
+    pub async fn latest_sections(
+        &self,
+        access: &Access,
+        document: Uuid,
+    ) -> Result<(String, i32, Vec<Section>), LibraryError> {
+        let (sections, version, name) = self.open(access, document, None).await?;
+        Ok((name, version.number, sections))
+    }
+
     async fn open(
         &self,
         access: &Access,
