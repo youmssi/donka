@@ -313,7 +313,7 @@ async fn full(state: &AppState, record: ProposalRecord) -> Result<ProposalRespon
 }
 
 /// Authoring is on: licensed, turned on, and a model configured.
-fn model(state: &AppState) -> Result<donka_model::Client, ApiError> {
+pub(crate) fn model(state: &AppState) -> Result<donka_model::Client, ApiError> {
     state.licensing.require(Module::Authoring)?;
     state
         .authoring
@@ -378,9 +378,34 @@ pub async fn request(
     ApiJson(req): ApiJson<ProposalRequest>,
 ) -> Result<(StatusCode, Json<ProposalResponse>), ApiError> {
     let client = model(&state)?;
-    let key = donka_decision::check_key(&req.decision_key)?;
+    let id = start(
+        &state,
+        &access,
+        &client,
+        &req.decision_key,
+        &req.request,
+        req.documents,
+    )
+    .await?;
+    let record = state.proposals.get(&access, id).await?;
+    Ok((StatusCode::ACCEPTED, Json(full(&state, record).await?)))
+}
+
+/// Records a request for a proposal and drafts it in the background (editors): the documents'
+/// latest sections go to the model with the decision's current graph when it exists. Shared by
+/// the proposals route and the conversation (DNK-112), so a change asked in either is checked the
+/// same way.
+pub(crate) async fn start(
+    state: &AppState,
+    access: &donka_project::Access,
+    client: &donka_model::Client,
+    decision_key: &str,
+    request: &str,
+    documents: Vec<Uuid>,
+) -> Result<Uuid, ApiError> {
+    let key = donka_decision::check_key(decision_key)?;
     let mut chosen: Vec<Uuid> = Vec::new();
-    for id in req.documents {
+    for id in documents {
         if !chosen.contains(&id) {
             chosen.push(id);
         }
@@ -390,19 +415,19 @@ pub async fn request(
     }
     let existing = state
         .decisions
-        .list(&access)
+        .list(access)
         .await?
         .into_iter()
         .find(|d| d.key == key);
     let current = match &existing {
-        Some(summary) => Some(state.decisions.get(&access, summary.id).await?.content),
+        Some(summary) => Some(state.decisions.get(access, summary.id).await?.content),
         None => None,
     };
     let mut documents = Vec::new();
     let mut sources = Vec::new();
     let mut headings = BTreeMap::new();
     for id in chosen {
-        let (name, version, sections) = state.library.latest_sections(&access, id).await?;
+        let (name, version, sections) = state.library.latest_sections(access, id).await?;
         for section in sections {
             let source = Source {
                 document: name.clone(),
@@ -419,22 +444,23 @@ pub async fn request(
     let id = state
         .proposals
         .request(
-            &access,
+            access,
             &key,
             existing.as_ref().map(|d| d.id),
-            &req.request,
+            request,
             &documents,
             &client.settings().model,
         )
         .await?;
     let ask = Ask {
-        request: req.request.trim().to_owned(),
+        request: request.trim().to_owned(),
         decision_key: key,
         current,
     };
     let proposals = state.proposals.clone();
     let runtime = state.runtime.clone();
     let attempts = state.authoring_attempts;
+    let client = client.clone();
     tokio::spawn(async move {
         let outcome = proposal::draft(&client, runtime.as_ref(), &ask, &sources, attempts)
             .await
@@ -446,8 +472,7 @@ pub async fn request(
             tracing::error!(proposal = %id, %err, "the proposal could not be stored");
         }
     });
-    let record = state.proposals.get(&access, id).await?;
-    Ok((StatusCode::ACCEPTED, Json(full(&state, record).await?)))
+    Ok(id)
 }
 
 /// One proposal: the request, and once drafted the proposal, its sources and its checks (any

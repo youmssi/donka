@@ -5,3 +5,6 @@ export type ProposalSummary = ApiSchemas['ProposalSummaryResponse'];
 export type ProposalBody = ApiSchemas['ProposalBodyResponse'];
 export type ProposalChange = ApiSchemas['ProposalChangeResponse'];
 export type Citation = ApiSchemas['ProposalCitation'];
+export type ConversationMessage = ApiSchemas['ConversationMessage'];
+export type ConversationExchange = ApiSchemas['ConversationExchange'];
+export type ConversationSource = ApiSchemas['ConversationSource'];

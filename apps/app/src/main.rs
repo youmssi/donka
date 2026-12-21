@@ -135,6 +135,8 @@ async fn main() -> anyhow::Result<()> {
         config.document_max_bytes,
     );
     let proposals = donka_authoring::Proposals::new(db.clone(), clock.clone(), cipher.clone());
+    let conversations =
+        donka_authoring::Conversations::new(db.clone(), clock.clone(), cipher.clone());
     match proposals.interrupted().await {
         Ok(0) => {}
         Ok(count) => tracing::warn!(
@@ -393,6 +395,7 @@ async fn main() -> anyhow::Result<()> {
             authoring_attempts: config.authoring_attempts,
             library,
             proposals,
+            conversations,
             explainer,
             audit,
             packs,
