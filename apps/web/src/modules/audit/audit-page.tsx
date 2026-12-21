@@ -416,6 +416,8 @@ function useSentence(event: AuditEvent): string {
       return t('proposalAccepted', { key: detail(event, 'decisionKey') });
     case 'authoring_proposal.discarded':
       return t('proposalDiscarded', { key: detail(event, 'decisionKey') });
+    case 'authoring_conversation.asked':
+      return t('conversationAsked', { key: detail(event, 'decisionKey') });
     case 'ci_token.issued':
       return t('ciTokenIssued', { name: detail(event, 'name') });
     case 'ci_token.revoked':

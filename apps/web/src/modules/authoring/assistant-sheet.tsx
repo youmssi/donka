@@ -15,12 +15,14 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Spinner } from '@/components/ui/spinner';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { listDocuments, type LibraryDocument } from '@/modules/documents';
 import { useModule } from '@/modules/licence';
 import type { Project } from '@/modules/project';
 
 import { acceptProposal, askForProposal, discardProposal, getProposal, listProposals } from './authoring.service';
+import { ConversationPanel } from './conversation-panel';
 import { diffGraphs } from './graph-diff';
 import type { Citation, Proposal, ProposalSummary } from './schema';
 
@@ -44,7 +46,8 @@ export interface AssistantSheetProps {
 /**
  * The authoring assistant (DNK-111): asks for a proposal from the project's documents, then shows
  * it with its sources, its checks and what it changes, for the editor to accept in whole or in
- * part. Nothing reaches the draft before they accept.
+ * part. Nothing reaches the draft before they accept. Beside a decision it opens on the
+ * conversation about it (DNK-112), where any member asks and a change asked becomes a proposal.
  */
 export function AssistantSheet(props: AssistantSheetProps) {
   const t = useTranslations('assistant');
@@ -107,7 +110,7 @@ function Assistant({ project, decision, editable, prepare, onAccepted }: Assista
       />
     );
   }
-  return (
+  const proposals = (
     <>
       {error ? <ErrorAlert error={error} /> : null}
       {editable ? (
@@ -142,6 +145,26 @@ function Assistant({ project, decision, editable, prepare, onAccepted }: Assista
         )}
       </section>
     </>
+  );
+  if (!decision) return proposals;
+  return (
+    <Tabs defaultValue="conversation" className="gap-4">
+      <TabsList className="w-full">
+        <TabsTrigger value="conversation">{t('conversation')}</TabsTrigger>
+        <TabsTrigger value="proposals">{t('history')}</TabsTrigger>
+      </TabsList>
+      <TabsContent value="conversation" className="grid">
+        <ConversationPanel
+          project={project}
+          decisionKey={decision.key}
+          editable={editable}
+          onOpenProposal={setSelected}
+        />
+      </TabsContent>
+      <TabsContent value="proposals" className="grid content-start gap-4">
+        {proposals}
+      </TabsContent>
+    </Tabs>
   );
 }
 

@@ -897,11 +897,23 @@ playground runs it with the project).
 
 **Type:** feature · **Repos:** S · **Dependencies:** DNK-111 · **Size:** M
 
+Built 2026-12-21: the editor's Assistant sheet opens on an Ask tab: any member asks about the decision,
+with library documents attached, and the model answers from the saved graph, those documents'
+latest sections and the last ten messages (`/projects/{id}/conversation`). Sources the model
+cites are kept only when they name a node of the graph or a section it was given, with the
+section's heading. When the model reads a change, an editor with documents attached gets a
+proposal started through DNK-111 (same checks, diff and accept), linked from the answer; a viewer,
+or a change asked without documents, is told why nothing was drafted. Messages are sealed like
+proposals, ordered as kept, audited per question (`authoring_conversation.asked`, with the
+document versions and the model) and cascade with the project. The question is kept when the
+model fails (`ASSISTANT_UNAVAILABLE`). Chat, message and attachment components live in
+`components/ui` in shadcn's style.
+
 #### Acceptance criteria
-- [ ] Beside the editor, a conversation per decision explains the rules and answers questions from the graph and the documents, with sources
-- [ ] A request to change something returns a proposal through DNK-111's checks and diff, never a direct edit
-- [ ] Conversations are kept per decision with who asked, readable by the project's members, audited, and deleted with the project
-- [ ] Built on shadcn chat, message and attachment components; strings in English and French; 390 px; tests cover each criterion above
+- [x] Beside the editor, a conversation per decision explains the rules and answers questions from the graph and the documents, with sources
+- [x] A request to change something returns a proposal through DNK-111's checks and diff, never a direct edit
+- [x] Conversations are kept per decision with who asked, readable by the project's members, audited, and deleted with the project
+- [x] Built on shadcn chat, message and attachment components; strings in English and French; 390 px; tests cover each criterion above
 
 ### DNK-113 — Measured authoring accuracy, published per model
 
