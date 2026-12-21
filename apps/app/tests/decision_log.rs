@@ -2452,9 +2452,11 @@ async fn a_call_back_number_is_kept_with_its_consent_once_and_only_by_its_enviro
     assert_eq!(again.status, StatusCode::CONFLICT);
     assert_eq!(again.body["code"], "CALLBACK_TAKEN");
 
-    // The number is sealed with the answers: the table holds no phone in clear.
+    // The number is sealed with the answers: the table holds no phone in clear. The whole number
+    // is looked for: three digits alone turn up by chance in the escaped ciphertext's octal codes.
     let clear: i64 = sqlx::query_scalar(
-        "SELECT count(*) FROM intake_requests WHERE position('620' in encode(payload, 'escape')) > 0",
+        "SELECT count(*) FROM intake_requests \
+         WHERE position('620 12 34 56' in encode(payload, 'escape')) > 0",
     )
     .fetch_one(&db)
     .await
