@@ -1,5 +1,6 @@
 import type { ApiSchemas } from '../src/components/shared/api';
 import { test, expect, unique, passwordLink } from './fixtures';
+import { guideShot } from './guides';
 import { openPage } from './navigation';
 import { expressionGraph, issueToken, ruleProject, snapshot, stage, version, waitLive } from './release-fixtures';
 import { origin } from './settings';
@@ -69,6 +70,7 @@ test('a separate owner rejects and approves production; an owner rolls back only
     expect((await response.json()).details.fields).toContain('calculate: Calculate (input)');
     await expect(dialog.getByText(m.environments.protectedFieldsRequired, { exact: true })).toBeVisible();
     await dialog.getByLabel(m.environments.protectedJustification, { exact: true }).fill(justification);
+    await guideShot(page, testInfo, 'approve-production', 1);
     const justified = page.waitForResponse(
       (reply) => reply.url().endsWith(`${path}/approvals`) && reply.request().method() === 'POST',
     );
@@ -90,10 +92,12 @@ test('a separate owner rejects and approves production; an owner rolls back only
     expect((await rejectOwn.json()).code).toBe('SELF_APPROVAL');
     owner = await openPage(reviewer, `/${appLocale}/projects/approval?p=${key}&a=${approval.id}`, owner);
     await expect(owner.getByText(justification, { exact: true })).toBeVisible();
+    await guideShot(owner, testInfo, 'approve-production', 2);
     return approval;
   }
   async function approve() {
     await owner.getByRole('button', { name: m.approvals.approve, exact: true }).click();
+    await guideShot(owner, testInfo, 'approve-production', 3);
     await owner.getByRole('alertdialog').getByRole('button', { name: m.approvals.approve, exact: true }).click();
     await expect(owner.getByText(m.approvals.approvedTitle.replace('{email}', email), { exact: true })).toBeVisible();
   }

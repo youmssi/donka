@@ -276,8 +276,46 @@ jobs:
 
   # A release's offline bundle, attached to its GitHub release: its signed images and the
   # latest Runtime release's, checked against each repository's cosign.pub, then signed as one.
+  # The how-to guides' screens (DNK-115) are taken by the live journeys when CI runs on the
+  # release commit; they go on the draft release, from which the documentation site takes them.
+  guide-screens:
+    if: inputs.version != '' && inputs.candidate != true
+    runs-on: ubuntu-latest
+    # CI on main runs every browser and takes up to two hours; this job waits for it.
+    timeout-minutes: 180
+    permissions:
+      actions: read
+      contents: write
+    env:
+      VERSION: ${{ inputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Wait for CI on the release commit and attach its screens
+        run: |
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/v$VERSION" --jq .sha)
+          for _ in $(seq 1 170); do
+            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$sha&event=push&per_page=1" \
+              --jq '.workflow_runs[0] | "\(.id) \(.status) \(.conclusion)"')
+            case "$run" in
+              *" completed success") break ;;
+              *" completed "*)
+                echo "::error::CI did not pass on $sha, so v$VERSION has no guide screens."
+                exit 1 ;;
+            esac
+            sleep 60
+          done
+          case "$run" in *" completed success") ;; *) echo "::error::CI on $sha did not finish in time."; exit 1 ;; esac
+          gh run download "${run%% *}" --repo "$GITHUB_REPOSITORY" -n guide-screens -D "$RUNNER_TEMP/guide-screens"
+          test -f "$RUNNER_TEMP/guide-screens/index.json"
+          tar -C "$RUNNER_TEMP" -czf "$RUNNER_TEMP/guide-screens.tar.gz" guide-screens
+          if [ "$(gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" != "true" ]; then
+            echo "::warning::v$VERSION is already published and immutable; the guide screens are not attached."
+            exit 0
+          fi
+          gh release upload "v$VERSION" "$RUNNER_TEMP/guide-screens.tar.gz" --repo "$GITHUB_REPOSITORY" --clobber
+
   bundle:
-    needs: publish
+    needs: [publish, guide-screens]
     if: inputs.version != '' && inputs.candidate != true
     runs-on: ubuntu-latest
     timeout-minutes: 30

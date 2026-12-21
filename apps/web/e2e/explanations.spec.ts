@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures';
+import { guideShot } from './guides';
 import { openPage } from './navigation';
 import { recordProject, recordViewer } from './record-fixtures';
 import { origin } from './settings';
@@ -28,6 +29,7 @@ test('explanations redact owner and contract fields, keep the viewer language an
     await form.getByRole('button', { name: m.common.save, exact: true }).click();
     await expect(form.getByText(m.validation.fieldPathLines, { exact: true })).toBeVisible();
     await field.fill('applicant.name');
+    await guideShot(page, testInfo, 'explain-decision', 1);
     await form.getByRole('button', { name: m.common.save, exact: true }).click();
     await expect
       .poll(async () => (await (await admin.get(`${path}/decision-log/settings`)).json()).redactedFields)
@@ -51,6 +53,7 @@ test('explanations redact owner and contract fields, keep the viewer language an
     const explain = async () => page.getByRole('button', { name: m.decisionLog.explain, exact: true }).click();
     await explain();
     await expect(page.getByText(expected, { exact: true })).toBeVisible();
+    await guideShot(page, testInfo, 'explain-decision', 2);
     async function captured(): Promise<CapturedCall[]> {
       const response = await services.get(endpoint);
       await expect(response).toBeOK();

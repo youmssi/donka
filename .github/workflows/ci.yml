@@ -63,6 +63,7 @@ jobs:
       - run: node --test .quality-gates/scripts/check-rust-coverage.test.mjs
       - run: node --test scripts/candidate-release.test.mjs
       - run: node --test scripts/check-demo.test.mjs
+      - run: node --test scripts/check-guide-screens.test.mjs
       - run: node --test apps/wake/wake.test.mjs
       - run: mkdir -p coverage && cargo llvm-cov --workspace --locked --json --output-path coverage/rust.json
         env:
@@ -407,6 +408,15 @@ jobs:
           DONKA_E2E_CLI_DIR: ${{ github.workspace }}/.feature-cli
           DONKA_E2E_OIDC: 'true'
           DONKA_E2E_OIDC_BASE_URL: http://localhost:8084
+          # The how-to guides' screens, in English and French (DNK-115); a release attaches them.
+          DONKA_GUIDE_SHOTS: ${{ runner.temp }}/guide-screens
+      - name: Guide screens
+        run: node scripts/check-guide-screens.mjs "$RUNNER_TEMP/guide-screens" "$GITHUB_SHA"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: guide-screens
+          path: ${{ runner.temp }}/guide-screens
+          retention-days: 30
       - name: Packaged CLI templates against real Studio
         run: node scripts/test-cli-templates.mjs
         env:

@@ -80,6 +80,8 @@ jobs:
       version: ${{ needs.release-please.outputs.version }}
     secrets: inherit
     permissions:
-      # write: the offline bundle is attached to the release.
+      # write: the offline bundle and the guide screens are attached to the release.
       contents: write
       packages: write
+      # read: the guide screens come from the release commit's CI run.
+      actions: read
