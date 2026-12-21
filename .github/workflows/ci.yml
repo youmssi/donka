@@ -222,6 +222,10 @@ jobs:
       # Measured performance (DNK-67), short version, on the demo installation just made: the
       # published targets hold and no measure regressed beyond the margin.
       - run: scripts/check-performance.sh "$DONKA_INSTALL_DIR"
+      # Each service's limits (DNK-117), on the same installation: image sizes, memory at rest and
+      # under load, start times and the largest decision table served. It measures; it fails only
+      # when it cannot measure.
+      - run: scripts/measure-limits.sh "$DONKA_INSTALL_DIR"
       # Donka on one machine (DNK-108): ./donka-local up --mode demo without questions, from the
       # images above; the installation above is removed first, it holds the same ports.
       - name: Donka on one machine
@@ -234,7 +238,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: performance
-          path: performance.json
+          path: |
+            performance.json
+            limits.json
           if-no-files-found: ignore
 
   # donka-admin upgrade (DNK-64) against a test registry: unsigned and incompatible releases
