@@ -6,9 +6,11 @@
 #   scripts/measure-limits.sh <installation folder>
 #
 # 1. Image size of Studio and the Runtime, as pulled.
-# 2. Memory of Studio, the Runtime and PostgreSQL at rest, then the most each used during 15 s at
-#    the target rate (docs/performance.json) on kyc-risk-rating's entry decision.
-# 3. Start time: from `docker compose start` to the service answering /ready, for each.
+# 2. Memory of Studio, the Runtime and PostgreSQL as the performance check left them, at rest after
+#    a restart, then the most each used during 15 s at the target rate (docs/performance.json) on
+#    kyc-risk-rating's entry decision.
+# 3. Start time: from `docker compose start` to the service answering /ready, for each (measured
+#    between the memory the performance check left and the memory at rest).
 # 4. The largest decision: a decision table of 1,000, 10,000, 50,000 and 100,000 rules whose
 #    input matches only the last rule (the worst case for a first-hit table). For each: the size
 #    of what Studio saves, Studio's simulator answering one request, the time from deploying its
@@ -87,15 +89,33 @@ load() {
 studio POST /auth/sign-in "{\"email\": \"admin@donka.local\", \"password\": \"$PASSWORD\"}" >/dev/null
 
 # 1. Images.
-size_mb() { docker image inspect -f '{{.Size}}' "$1" | awk '{ printf "%.1f\n", $1 / 1000000 }'; }
+# The size the local store reports for the image, as `docker image ls` shows it, and its id.
+image_json() {
+  local id size
+  id=$(docker image inspect -f '{{.Id}}' "$1")
+  size=$(docker image inspect -f '{{.Size}}' "$1")
+  jq -n --arg image "$1" --arg id "$id" --argjson bytes "$size" \
+    --arg listed "$(docker image ls --format '{{.Size}}' "$1" | head -1)" \
+    '{image: $image, id: $id, megabytes: (($bytes / 1000000) * 10 | round / 10), listed: $listed}'
+}
 results=$(jq -n --arg m "$(jq -r .machine "$targets")" \
-  --argjson s "$(size_mb "$studio_image")" --argjson r "$(size_mb "$runtime_image")" \
-  --arg si "$studio_image" --arg ri "$runtime_image" \
-  '{machine: $m, measured: (now | todate), images: {studio: {image: $si, megabytes: $s}, runtime: {image: $ri, megabytes: $r}}}')
+  --argjson s "$(image_json "$studio_image")" --argjson r "$(image_json "$runtime_image")" \
+  '{machine: $m, measured: (now | todate), images: {studio: $s, runtime: $r}}')
 echo "measure-limits: images $(jq -c .images <<<"$results")"
 
-# 2. Memory at rest, then under load.
-sleep 5
+# 2. Memory as the performance check left it (what a busy Runtime keeps), then the start times
+#    (each service stopped and started), then memory at rest after that start, then under load.
+held=$(jq -n --argjson a "$(mib app)" --argjson r "$(mib runtime)" --argjson p "$(mib postgres)" \
+  '{studio: $a, runtime: $r, postgres: $p}')
+runtime_start=$(ready_after runtime "$RUNTIME_URL/ready")
+studio_start=$(ready_after app "$API/ready")
+results=$(jq --argjson r "$runtime_start" --argjson s "$studio_start" \
+  '.startSeconds = {runtime: $r, studio: $s}' <<<"$results")
+echo "measure-limits: start $(jq -c .startSeconds <<<"$results")"
+studio POST /auth/sign-in "{\"email\": \"admin@donka.local\", \"password\": \"$PASSWORD\"}" >/dev/null
+# The Runtime loads every release on staging before it is ready; give it the same time Studio's
+# first requests take.
+sleep 10
 rest=$(jq -n --argjson a "$(mib app)" --argjson r "$(mib runtime)" --argjson p "$(mib postgres)" \
   '{studio: $a, runtime: $r, postgres: $p}')
 pack=kyc-risk-rating
@@ -113,18 +133,12 @@ while kill -0 "$loader" 2>/dev/null; do
   peak_postgres=$(echo "a=$(mib postgres); if (a > $peak_postgres) a else $peak_postgres" | bc)
 done
 wait "$loader"
-results=$(jq --argjson rest "$rest" --argjson a "$peak_app" --argjson r "$peak_runtime" \
+results=$(jq --argjson held "$held" --argjson rest "$rest" --argjson a "$peak_app" --argjson r "$peak_runtime" \
   --argjson p "$peak_postgres" --argjson rate "$rate" --slurpfile run "$work/under-load.json" \
-  '.memoryMiB = {atRest: $rest, underLoad: {rate: $rate, seconds: 15, studio: $a, runtime: $r, postgres: $p, errors: $run[0].errors}}' \
+  '.memoryMiB = {afterPerformanceCheck: $held, atRest: $rest, underLoad: {rate: $rate, seconds: 15, studio: $a, runtime: $r, postgres: $p, errors: $run[0].errors}}' \
   <<<"$results")
 echo "measure-limits: memory $(jq -c .memoryMiB <<<"$results")"
 
-# 3. Start times.
-runtime_start=$(ready_after runtime "$RUNTIME_URL/ready")
-studio_start=$(ready_after app "$API/ready")
-results=$(jq --argjson r "$runtime_start" --argjson s "$studio_start" \
-  '.startSeconds = {runtime: $r, studio: $s}' <<<"$results")
-echo "measure-limits: start $(jq -c .startSeconds <<<"$results")"
 
 # 4. The largest decision.
 # table <rules>: a graph with one first-hit table of <rules> rules over `score`.
