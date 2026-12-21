@@ -51,8 +51,7 @@ use std::path::Path;
 use std::sync::Arc;
 use tower_http::compression::CompressionLayer;
 use tower_http::set_header::SetResponseHeaderLayer;
-use tower_http::trace::{DefaultOnResponse, TraceLayer};
-use tracing::Level;
+use tower_http::trace::TraceLayer;
 use utoipa::openapi::{OpenApi as OpenApiDoc, Server};
 use utoipa::OpenApi;
 use utoipa_axum::router::OpenApiRouter;
@@ -496,7 +495,8 @@ $spec
                     request_id = %request_id::current().unwrap_or_default(),
                 )
             })
-            .on_response(DefaultOnResponse::new().level(Level::INFO)),
+            // The request line is written by `request_id::middleware`, in the standard's fields.
+            .on_response(()),
     )
     // Firefox's release browser in the current Playwright runner advertises zstd but
     // executes the compressed static export as JavaScript, producing U+FFFD syntax errors.
