@@ -1,6 +1,31 @@
 {
   "components": {
     "schemas": {
+      "AcceptProposalRequest": {
+        "properties": {
+          "graph": {
+            "description": "Take the proposed graph, its input contract included.",
+            "type": "boolean"
+          },
+          "revision": {
+            "description": "The draft's revision as the editor saw it; required to change an existing decision's\ngraph, so a save made since is never overwritten (`409 DECISION_CONFLICT`).",
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "scenarios": {
+            "description": "The proposed scenarios to add, by their place in `proposal.scenarios`.",
+            "items": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "AccountListResponse": {
         "properties": {
           "items": {
@@ -148,6 +173,9 @@
           "authoring_document.uploaded",
           "authoring_document.read",
           "authoring_document.deleted",
+          "authoring_proposal.requested",
+          "authoring_proposal.accepted",
+          "authoring_proposal.discarded",
           "decision_log.purged",
           "decision_log.resealed",
           "decision_log.settings_updated",
@@ -2993,6 +3021,413 @@
           "name",
           "description",
           "role"
+        ],
+        "type": "object"
+      },
+      "ProposalBodyResponse": {
+        "properties": {
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/ProposalChangeResponse"
+            },
+            "type": "array"
+          },
+          "checks": {
+            "$ref": "#/components/schemas/ProposalChecks",
+            "description": "The checks of the proposal shown, after any correction."
+          },
+          "graph": {
+            "additionalProperties": true,
+            "description": "A JDM decision graph.",
+            "type": "object"
+          },
+          "passedFirst": {
+            "description": "Whether the first proposal passed, before any correction.",
+            "type": "boolean"
+          },
+          "questions": {
+            "description": "Requirements the documents leave missing or contradict.",
+            "items": {
+              "$ref": "#/components/schemas/ProposalQuestion"
+            },
+            "type": "array"
+          },
+          "scenarios": {
+            "items": {
+              "$ref": "#/components/schemas/ProposedScenarioResponse"
+            },
+            "type": "array"
+          },
+          "summary": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "summary",
+          "graph",
+          "scenarios",
+          "changes",
+          "questions",
+          "checks",
+          "passedFirst"
+        ],
+        "type": "object"
+      },
+      "ProposalChangeResponse": {
+        "properties": {
+          "assumption": {
+            "description": "It cites no section the model was given: the model's assumption.",
+            "type": "boolean"
+          },
+          "description": {
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/ProposalCitation"
+            },
+            "type": "array"
+          },
+          "target": {
+            "description": "What changed: a node, the contract, a rule.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target",
+          "description",
+          "sources",
+          "assumption"
+        ],
+        "type": "object"
+      },
+      "ProposalChecks": {
+        "properties": {
+          "graph": {
+            "description": "Why the graph or its contract was refused; absent when it loads.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scenarios": {
+            "items": {
+              "$ref": "#/components/schemas/ProposalScenarioCheck"
+            },
+            "type": "array"
+          },
+          "unknownSources": {
+            "description": "Cited references that name no section the model was given.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "scenarios",
+          "unknownSources"
+        ],
+        "type": "object"
+      },
+      "ProposalCitation": {
+        "properties": {
+          "heading": {
+            "description": "The section's heading, when the reference names a section the model was given.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reference": {
+            "description": "`document#section`, as the model cites it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reference"
+        ],
+        "type": "object"
+      },
+      "ProposalDocument": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "version"
+        ],
+        "type": "object"
+      },
+      "ProposalQuestion": {
+        "properties": {
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/ProposalCitation"
+            },
+            "type": "array"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "sources"
+        ],
+        "type": "object"
+      },
+      "ProposalRequest": {
+        "properties": {
+          "decisionKey": {
+            "description": "The decision to change, or the key of a new one.",
+            "type": "string"
+          },
+          "documents": {
+            "description": "The library documents to draft from (their latest versions), 1 to 10.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "request": {
+            "description": "What the editor asks, in their words.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request",
+          "decisionKey",
+          "documents"
+        ],
+        "type": "object"
+      },
+      "ProposalResponse": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ProposalSummaryResponse"
+          },
+          {
+            "properties": {
+              "proposal": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ProposalBodyResponse",
+                    "description": "Absent while drafting and when drafting failed."
+                  }
+                ]
+              },
+              "request": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "request"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "ProposalScenarioCheck": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "passed": {
+            "type": "boolean"
+          },
+          "problems": {
+            "description": "The fields that differ, or the engine's error.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "passed",
+          "problems"
+        ],
+        "type": "object"
+      },
+      "ProposalStatus": {
+        "enum": [
+          "drafting",
+          "ready",
+          "failed",
+          "accepted",
+          "discarded"
+        ],
+        "type": "string"
+      },
+      "ProposalSummaryResponse": {
+        "properties": {
+          "attempts": {
+            "description": "Proposals the model was asked for, corrections included.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "decidedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decidedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              }
+            ]
+          },
+          "decisionId": {
+            "description": "The decision it changes, or the one created when it was accepted.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decisionKey": {
+            "type": "string"
+          },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/ProposalDocument"
+            },
+            "type": "array"
+          },
+          "error": {
+            "description": "Why no proposal came back, when it failed.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "inputTokens": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outputTokens": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "passed": {
+            "description": "Whether the last proposal passed every check; absent until drafted.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "requestedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "requestedBy": {
+            "$ref": "#/components/schemas/PersonRef"
+          },
+          "seconds": {
+            "format": "double",
+            "type": "number"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ProposalStatus"
+          },
+          "taken": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProposalTaken",
+                "description": "What was accepted, once accepted."
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "decisionKey",
+          "status",
+          "requestedBy",
+          "requestedAt",
+          "documents",
+          "attempts",
+          "inputTokens",
+          "outputTokens",
+          "seconds"
+        ],
+        "type": "object"
+      },
+      "ProposalTaken": {
+        "properties": {
+          "graph": {
+            "type": "boolean"
+          },
+          "scenarios": {
+            "items": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "graph",
+          "scenarios"
+        ],
+        "type": "object"
+      },
+      "ProposedScenarioResponse": {
+        "properties": {
+          "expected": {
+            "additionalProperties": true,
+            "description": "A JSON object.",
+            "type": "object"
+          },
+          "input": {
+            "additionalProperties": true,
+            "description": "A JSON object.",
+            "type": "object"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "input",
+          "expected"
         ],
         "type": "object"
       },
@@ -11529,6 +11964,386 @@
         "summary": "The project's records about a person, found by an identifier, newest first (owners).\nNothing is decrypted to search. Audited (`person.records_searched`) without the identifier.",
         "tags": [
           "people-rights"
+        ]
+      }
+    },
+    "/projects/{project_id}/proposals": {
+      "get": {
+        "operationId": "list",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only the proposals for this decision key.",
+            "in": "query",
+            "name": "decisionKey",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ProposalSummaryResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Authoring is off (MODULE_NOT_LICENSED, MODULE_OFF)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not a member (PROJECT_NOT_FOUND)"
+          }
+        },
+        "summary": "The project's proposals, newest first (any member).",
+        "tags": [
+          "proposals"
+        ]
+      },
+      "post": {
+        "operationId": "request",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposalRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalResponse"
+                }
+              }
+            },
+            "description": "Drafting"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "An empty or long request, an invalid key, or 0 or more than 10 documents (INVALID_REQUEST, INVALID_KEY)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A viewer (FORBIDDEN); authoring is off (MODULE_NOT_LICENSED, MODULE_OFF)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A document is not in the library (DOCUMENT_NOT_FOUND)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "PROJECT_ARCHIVED"
+          }
+        },
+        "summary": "Asks the assistant for a proposal (editors): a new decision when no decision has the key, a\nchange to it otherwise. The answer comes back at once with the proposal drafting; read it\nagain until it is ready or failed. The documents' sections are sent to the configured model.",
+        "tags": [
+          "proposals"
+        ]
+      }
+    },
+    "/projects/{project_id}/proposals/{proposal_id}": {
+      "get": {
+        "operationId": "get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "proposal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Authoring is off (MODULE_NOT_LICENSED, MODULE_OFF)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "PROPOSAL_NOT_FOUND"
+          }
+        },
+        "summary": "One proposal: the request, and once drafted the proposal, its sources and its checks (any\nmember).",
+        "tags": [
+          "proposals"
+        ]
+      }
+    },
+    "/projects/{project_id}/proposals/{proposal_id}/accept": {
+      "post": {
+        "operationId": "accept",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "proposal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptProposalRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Nothing chosen, an unknown scenario, a missing revision, or scenarios without the graph of a new decision (INVALID_REQUEST)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A viewer (FORBIDDEN); authoring is off (MODULE_NOT_LICENSED, MODULE_OFF)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "PROPOSAL_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not ready (PROPOSAL_NOT_READY); saved since (DECISION_CONFLICT); the key was taken meanwhile (DECISION_KEY_TAKEN)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The graph is not a decision model (INVALID_DECISION)"
+          }
+        },
+        "summary": "Takes all or part of a ready proposal into the decision (editors): its graph saved as the\ndraft, as an edit of theirs, and the chosen scenarios added. A new decision is created with\nthe graph. Audited with the proposal, its sources and its checks.",
+        "tags": [
+          "proposals"
+        ]
+      }
+    },
+    "/projects/{project_id}/proposals/{proposal_id}/discard": {
+      "post": {
+        "operationId": "discard",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "proposal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A viewer (FORBIDDEN); authoring is off (MODULE_NOT_LICENSED, MODULE_OFF)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "PROPOSAL_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not ready (PROPOSAL_NOT_READY)"
+          }
+        },
+        "summary": "Discards a ready proposal (editors); nothing in the decision changes. Audited.",
+        "tags": [
+          "proposals"
         ]
       }
     },

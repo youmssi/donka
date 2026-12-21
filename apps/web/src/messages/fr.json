@@ -111,7 +111,9 @@
     "DOCUMENT_NOT_FOUND": "Ce projet n’a pas ce document.",
     "DOCUMENT_VERSION_NOT_FOUND": "Ce document n’a pas cette version.",
     "DOCUMENT_TOO_LARGE": "Ce fichier est trop lourd pour la bibliothèque.",
-    "DOCUMENT_UNREADABLE": "Ce fichier n’a pas pu être lu. Utilisez un PDF avec du texte, un Word (DOCX), un Markdown ou un fichier texte."
+    "DOCUMENT_UNREADABLE": "Ce fichier n’a pas pu être lu. Utilisez un PDF avec du texte, un Word (DOCX), un Markdown ou un fichier texte.",
+    "PROPOSAL_NOT_FOUND": "Ce projet n’a pas cette proposition.",
+    "PROPOSAL_NOT_READY": "Cette proposition n’attend plus : elle a été acceptée, écartée, ou elle a échoué."
   },
   "validation": {
     "email": "Saisissez une adresse e-mail valide.",
@@ -548,6 +550,11 @@
       "uploaded": "Document ajouté",
       "read": "Document lu",
       "deleted": "Document supprimé"
+    },
+    "authoring_proposal": {
+      "requested": "Proposition demandée",
+      "accepted": "Proposition acceptée",
+      "discarded": "Proposition écartée"
     }
   },
   "auditSentences": {
@@ -612,7 +619,10 @@
     "intakeRuleRemoved": "A retiré une règle d’attribution",
     "documentUploaded": "A ajouté « {name} » (version {version})",
     "documentRead": "A lu « {name} » (version {version})",
-    "documentDeleted": "A supprimé « {name} » et ses versions"
+    "documentDeleted": "A supprimé « {name} » et ses versions",
+    "proposalRequested": "A demandé à l’assistant de rédiger « {key} » à partir de {documents}",
+    "proposalAccepted": "A repris la proposition de l’assistant dans « {key} »",
+    "proposalDiscarded": "A écarté la proposition de l’assistant pour « {key} »"
   },
   "ui": {
     "close": "Fermer",
@@ -1793,5 +1803,61 @@
       "too_long": "Ce document contient trop de texte. Découpez-le en plusieurs documents.",
       "unreadable": "Ce fichier n’a pas pu être lu. Vérifiez qu’il s’ouvre, puis réessayez."
     }
+  },
+  "assistant": {
+    "open": "Assistant",
+    "openNew": "Rédiger depuis les documents",
+    "title": "Assistant de rédaction",
+    "descriptionChange": "Demandez une modification à partir des documents du projet. Rien ne change dans le brouillon avant que vous acceptiez.",
+    "descriptionNew": "Demandez une nouvelle décision à partir des documents du projet. Rien n’est créé avant que vous acceptiez.",
+    "history": "Propositions",
+    "noProposals": "Aucune proposition pour l’instant.",
+    "key": "Clé de la décision",
+    "documents": "Documents à utiliser",
+    "noDocuments": "La bibliothèque est vide : déposez d’abord la politique, dans Documents.",
+    "request": "Que doit faire la décision ?",
+    "requestNewHint": "Par exemple : l’éligibilité au prêt sur salaire selon la politique de crédit.",
+    "requestChangeHint": "Par exemple : appliquer le nouveau revenu minimum de l’article 4.",
+    "sentToModel": "Les documents choisis sont envoyés au modèle de langage de cette installation.",
+    "ask": "Demander une proposition",
+    "back": "Retour aux propositions",
+    "asked": "Demande :",
+    "drafting": "L’assistant rédige et vérifie la proposition. Avec un modèle local, cela peut prendre quelques minutes.",
+    "failedTitle": "Aucune proposition n’est revenue",
+    "readyPassed": "Prête, vérifications réussies",
+    "readyFailed": "Prête, vérifications en échec",
+    "status": {
+      "drafting": "En rédaction",
+      "ready": "Prête",
+      "failed": "Échec",
+      "accepted": "Acceptée",
+      "discarded": "Écartée"
+    },
+    "checksPassed": "La proposition a passé toutes les vérifications",
+    "checksPassedFirst": "Le graphe se charge, son contrat est valide et ses scénarios réussissent, dès la première proposition.",
+    "checksCorrected": "La première proposition échouait à certaines vérifications ; l’assistant l’a corrigée en {attempts} essais.",
+    "checksFailed": "La proposition échoue encore après {attempts} essais",
+    "graphRefused": "Le graphe est refusé : {reason}",
+    "scenarioFailed": "Le scénario « {name} » échoue : {problems}",
+    "unknownSource": "{reference} (pas une section des documents choisis)",
+    "whatChanges": "Ce qui change",
+    "contractChanged": "Le contrat d’entrée et son formulaire",
+    "nodeAdded": "Ajoute « {name} »",
+    "nodeChanged": "Modifie « {name} »",
+    "nodeRemoved": "Retire « {name} »",
+    "assumption": "Supposition : sans source",
+    "questions": "Questions laissées ouvertes par les documents",
+    "choose": "Choisissez ce que vous reprenez",
+    "proposed": "Proposé",
+    "takeGraph": "Le graphe de la décision, avec son contrat d’entrée",
+    "takeScenario": "Scénario « {name} »",
+    "passes": "réussit",
+    "fails": "échoue",
+    "meta": "{model} · {seconds} s · {tokensIn} jetons en entrée, {tokensOut} en sortie",
+    "accept": "Accepter la sélection",
+    "discard": "Écarter",
+    "notSaved": "Vos modifications n’ont pas pu être enregistrées, la proposition n’a donc pas été reprise. Enregistrez le brouillon, puis réessayez.",
+    "accepted": "Acceptée par {email}.",
+    "discarded": "Écartée par {email}."
   }
 }

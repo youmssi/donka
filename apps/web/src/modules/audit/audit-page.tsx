@@ -410,6 +410,12 @@ function useSentence(event: AuditEvent): string {
       return t('documentRead', { name: detail(event, 'name'), version: detail(event, 'version') });
     case 'authoring_document.deleted':
       return t('documentDeleted', { name: detail(event, 'name') });
+    case 'authoring_proposal.requested':
+      return t('proposalRequested', { key: detail(event, 'decisionKey'), documents: documentNames(event) });
+    case 'authoring_proposal.accepted':
+      return t('proposalAccepted', { key: detail(event, 'decisionKey') });
+    case 'authoring_proposal.discarded':
+      return t('proposalDiscarded', { key: detail(event, 'decisionKey') });
     case 'ci_token.issued':
       return t('ciTokenIssued', { name: detail(event, 'name') });
     case 'ci_token.revoked':
@@ -475,4 +481,16 @@ function createdSentence(t: ReturnType<typeof useTranslations<'auditSentences'>>
 /** The viewer's time zone, as the times on this page are shown in it. */
 function timeZone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone;
+}
+
+/** The names of the documents a proposal was drafted from, joined. */
+function documentNames(event: AuditEvent): string {
+  const documents = (event.details as { documents?: unknown } | null)?.documents;
+  if (!Array.isArray(documents)) return '';
+  return documents
+    .map((document: unknown) =>
+      document && typeof document === 'object' && 'name' in document ? String(document.name) : '',
+    )
+    .filter(Boolean)
+    .join(', ');
 }

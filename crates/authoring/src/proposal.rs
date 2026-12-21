@@ -87,7 +87,7 @@ pub struct Question {
 }
 
 /// What the checks found.
-#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Checks {
     /// Why the graph or its contract was refused; `None` when it loads.
@@ -99,7 +99,7 @@ pub struct Checks {
     pub unknown_sources: Vec<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ScenarioCheck {
     pub name: String,

@@ -1,0 +1,50 @@
+import { attempt, failure, http, success, type ActionResult } from '@/components/shared/api';
+
+import type { Proposal, ProposalSummary } from './schema';
+
+const proposals = (projectId: string) => `projects/${encodeURIComponent(projectId)}/proposals`;
+const one = (projectId: string, id: string) => `${proposals(projectId)}/${encodeURIComponent(id)}`;
+
+export function listProposals(projectId: string, decisionKey?: string): Promise<ActionResult<ProposalSummary[]>> {
+  return attempt(async () => {
+    const query = decisionKey ? `?decisionKey=${encodeURIComponent(decisionKey)}` : '';
+    const response = await http.get(`${proposals(projectId)}${query}`);
+    return response.ok ? success(await response.json<ProposalSummary[]>()) : failure(response);
+  });
+}
+
+/** Starts drafting; the answer is the proposal, drafting. */
+export function askForProposal(
+  projectId: string,
+  body: { request: string; decisionKey: string; documents: string[] },
+): Promise<ActionResult<Proposal>> {
+  return attempt(async () => {
+    const response = await http.post(proposals(projectId), { json: body });
+    return response.ok ? success(await response.json<Proposal>()) : failure(response);
+  });
+}
+
+export function getProposal(projectId: string, id: string): Promise<ActionResult<Proposal>> {
+  return attempt(async () => {
+    const response = await http.get(one(projectId, id));
+    return response.ok ? success(await response.json<Proposal>()) : failure(response);
+  });
+}
+
+export function acceptProposal(
+  projectId: string,
+  id: string,
+  body: { graph: boolean; scenarios: number[]; revision?: number },
+): Promise<ActionResult<Proposal>> {
+  return attempt(async () => {
+    const response = await http.post(`${one(projectId, id)}/accept`, { json: body });
+    return response.ok ? success(await response.json<Proposal>()) : failure(response);
+  });
+}
+
+export function discardProposal(projectId: string, id: string): Promise<ActionResult<Proposal>> {
+  return attempt(async () => {
+    const response = await http.post(`${one(projectId, id)}/discard`);
+    return response.ok ? success(await response.json<Proposal>()) : failure(response);
+  });
+}

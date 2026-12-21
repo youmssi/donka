@@ -1581,6 +1581,86 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/projects/{project_id}/proposals': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The project's proposals, newest first (any member). */
+    get: operations['list'];
+    put?: never;
+    /**
+     * Asks the assistant for a proposal (editors): a new decision when no decision has the key, a
+     *     change to it otherwise. The answer comes back at once with the proposal drafting; read it
+     *     again until it is ready or failed. The documents' sections are sent to the configured model.
+     */
+    post: operations['request'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/projects/{project_id}/proposals/{proposal_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * One proposal: the request, and once drafted the proposal, its sources and its checks (any
+     *     member).
+     */
+    get: operations['get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/projects/{project_id}/proposals/{proposal_id}/accept': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Takes all or part of a ready proposal into the decision (editors): its graph saved as the
+     *     draft, as an edit of theirs, and the chosen scenarios added. A new decision is created with
+     *     the graph. Audited with the proposal, its sources and its checks.
+     */
+    post: operations['accept'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/projects/{project_id}/proposals/{proposal_id}/discard': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Discards a ready proposal (editors); nothing in the decision changes. Audited. */
+    post: operations['discard'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/projects/{project_id}/releases': {
     parameters: {
       query?: never;
@@ -2107,6 +2187,18 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    AcceptProposalRequest: {
+      /** @description Take the proposed graph, its input contract included. */
+      graph?: boolean;
+      /**
+       * Format: int32
+       * @description The draft's revision as the editor saw it; required to change an existing decision's
+       *     graph, so a save made since is never overwritten (`409 DECISION_CONFLICT`).
+       */
+      revision?: number | null;
+      /** @description The proposed scenarios to add, by their place in `proposal.scenarios`. */
+      scenarios?: number[];
+    };
     AccountListResponse: {
       items: components['schemas']['AccountResponse'][];
       /**
@@ -2195,6 +2287,9 @@ export interface components {
       | 'authoring_document.uploaded'
       | 'authoring_document.read'
       | 'authoring_document.deleted'
+      | 'authoring_proposal.requested'
+      | 'authoring_proposal.accepted'
+      | 'authoring_proposal.discarded'
       | 'decision_log.purged'
       | 'decision_log.resealed'
       | 'decision_log.settings_updated'
@@ -3218,6 +3313,123 @@ export interface components {
       key: string;
       name: string;
       role: components['schemas']['Role'];
+    };
+    ProposalBodyResponse: {
+      changes: components['schemas']['ProposalChangeResponse'][];
+      /** @description The checks of the proposal shown, after any correction. */
+      checks: components['schemas']['ProposalChecks'];
+      /** @description A JDM decision graph. */
+      graph: {
+        [key: string]: unknown;
+      };
+      /** @description Whether the first proposal passed, before any correction. */
+      passedFirst: boolean;
+      /** @description Requirements the documents leave missing or contradict. */
+      questions: components['schemas']['ProposalQuestion'][];
+      scenarios: components['schemas']['ProposedScenarioResponse'][];
+      summary: string;
+    };
+    ProposalChangeResponse: {
+      /** @description It cites no section the model was given: the model's assumption. */
+      assumption: boolean;
+      description: string;
+      sources: components['schemas']['ProposalCitation'][];
+      /** @description What changed: a node, the contract, a rule. */
+      target: string;
+    };
+    ProposalChecks: {
+      /** @description Why the graph or its contract was refused; absent when it loads. */
+      graph?: string | null;
+      scenarios: components['schemas']['ProposalScenarioCheck'][];
+      /** @description Cited references that name no section the model was given. */
+      unknownSources: string[];
+    };
+    ProposalCitation: {
+      /** @description The section's heading, when the reference names a section the model was given. */
+      heading?: string | null;
+      /** @description `document#section`, as the model cites it. */
+      reference: string;
+    };
+    ProposalDocument: {
+      /** Format: uuid */
+      id: string;
+      name: string;
+      /** Format: int32 */
+      version: number;
+    };
+    ProposalQuestion: {
+      sources: components['schemas']['ProposalCitation'][];
+      text: string;
+    };
+    ProposalRequest: {
+      /** @description The decision to change, or the key of a new one. */
+      decisionKey: string;
+      /** @description The library documents to draft from (their latest versions), 1 to 10. */
+      documents: string[];
+      /** @description What the editor asks, in their words. */
+      request: string;
+    };
+    ProposalResponse: components['schemas']['ProposalSummaryResponse'] & {
+      proposal?: null | components['schemas']['ProposalBodyResponse'];
+      request: string;
+    };
+    ProposalScenarioCheck: {
+      name: string;
+      passed: boolean;
+      /** @description The fields that differ, or the engine's error. */
+      problems: string[];
+    };
+    /** @enum {string} */
+    ProposalStatus: 'drafting' | 'ready' | 'failed' | 'accepted' | 'discarded';
+    ProposalSummaryResponse: {
+      /**
+       * Format: int32
+       * @description Proposals the model was asked for, corrections included.
+       */
+      attempts: number;
+      /** Format: date-time */
+      decidedAt?: string | null;
+      decidedBy?: null | components['schemas']['PersonRef'];
+      /**
+       * Format: uuid
+       * @description The decision it changes, or the one created when it was accepted.
+       */
+      decisionId?: string | null;
+      decisionKey: string;
+      documents: components['schemas']['ProposalDocument'][];
+      /** @description Why no proposal came back, when it failed. */
+      error?: string | null;
+      /** Format: uuid */
+      id: string;
+      /** Format: int64 */
+      inputTokens: number;
+      model?: string | null;
+      /** Format: int64 */
+      outputTokens: number;
+      /** @description Whether the last proposal passed every check; absent until drafted. */
+      passed?: boolean | null;
+      /** Format: date-time */
+      requestedAt: string;
+      requestedBy: components['schemas']['PersonRef'];
+      /** Format: double */
+      seconds: number;
+      status: components['schemas']['ProposalStatus'];
+      taken?: null | components['schemas']['ProposalTaken'];
+    };
+    ProposalTaken: {
+      graph: boolean;
+      scenarios: number[];
+    };
+    ProposedScenarioResponse: {
+      /** @description A JSON object. */
+      expected: {
+        [key: string]: unknown;
+      };
+      /** @description A JSON object. */
+      input: {
+        [key: string]: unknown;
+      };
+      name: string;
     };
     PublishedRelease: {
       /** Format: date-time */
@@ -8514,6 +8726,270 @@ export interface operations {
       };
       /** @description PROJECT_NOT_FOUND */
       404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  list: {
+    parameters: {
+      query?: {
+        /** @description Only the proposals for this decision key. */
+        decisionKey?: string | null;
+      };
+      header?: never;
+      path: {
+        project_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ProposalSummaryResponse'][];
+        };
+      };
+      /** @description Authoring is off (MODULE_NOT_LICENSED, MODULE_OFF) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description Not a member (PROJECT_NOT_FOUND) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  request: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ProposalRequest'];
+      };
+    };
+    responses: {
+      /** @description Drafting */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ProposalResponse'];
+        };
+      };
+      /** @description An empty or long request, an invalid key, or 0 or more than 10 documents (INVALID_REQUEST, INVALID_KEY) */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description A viewer (FORBIDDEN); authoring is off (MODULE_NOT_LICENSED, MODULE_OFF) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description A document is not in the library (DOCUMENT_NOT_FOUND) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description PROJECT_ARCHIVED */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+        proposal_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ProposalResponse'];
+        };
+      };
+      /** @description Authoring is off (MODULE_NOT_LICENSED, MODULE_OFF) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description PROPOSAL_NOT_FOUND */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  accept: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+        proposal_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AcceptProposalRequest'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ProposalResponse'];
+        };
+      };
+      /** @description Nothing chosen, an unknown scenario, a missing revision, or scenarios without the graph of a new decision (INVALID_REQUEST) */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description A viewer (FORBIDDEN); authoring is off (MODULE_NOT_LICENSED, MODULE_OFF) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description PROPOSAL_NOT_FOUND */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description Not ready (PROPOSAL_NOT_READY); saved since (DECISION_CONFLICT); the key was taken meanwhile (DECISION_KEY_TAKEN) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description The graph is not a decision model (INVALID_DECISION) */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  discard: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+        proposal_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ProposalResponse'];
+        };
+      };
+      /** @description A viewer (FORBIDDEN); authoring is off (MODULE_NOT_LICENSED, MODULE_OFF) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description PROPOSAL_NOT_FOUND */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description Not ready (PROPOSAL_NOT_READY) */
+      409: {
         headers: {
           [name: string]: unknown;
         };
