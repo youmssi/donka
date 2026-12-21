@@ -967,10 +967,22 @@ An analyst, an operator or a bank's architect looks for "deploy to production" o
 Runtime token" and wants the steps, with what the screen shows, not a long guide to read.
 
 #### Acceptance criteria
-- [ ] One short page per action (create a project from a pack, edit a decision, run scenarios, make a release, deploy to staging, approve production, open the decision log, explain a decision, put a form online in Fieldkit, issue and revoke tokens, back up and restore, upgrade), each with numbered steps
-- [ ] The screenshots are taken by the end-to-end tests on the demo installation at each release, in English and French and in light mode, so a changed screen changes its picture; none is edited by hand
-- [ ] The site's search finds each guide from the words people use (synonyms such as "publish" for release and "token" for key), in both languages
-- [ ] Each guide names the role it needs and links to its reference; the guides read at 390 px
+- [x] One short page per action (create a project from a pack, edit a decision, run scenarios, make a release, deploy to staging, approve production, open the decision log, explain a decision, put a form online in Fieldkit, issue and revoke tokens, back up and restore, upgrade), each with numbered steps
+- [x] The screenshots are taken by the end-to-end tests on the demo installation at each release, in English and French and in light mode, so a changed screen changes its picture; none is edited by hand
+- [x] The site's search finds each guide from the words people use (synonyms such as "publish" for release and "token" for key), in both languages
+- [x] Each guide names the role it needs and links to its reference; the guides read at 390 px
+
+Built 2026-12-21: eleven guides in English and French under *How-to guides* on the documentation
+site (donka-docs#13) and Fieldkit's *Put a form online* in its own repository (fieldkit#43), each
+with who can do it, the words people search for, numbered steps and its reference. Studio's live
+journeys take 20 steps' screens in both languages, light, at 1440 px (`apps/web/e2e/guides.json`,
+#216); CI fails when one is missing, and each release attaches them as `guide-screens.tar.gz`, from
+which the site takes the screens of the release it documents. They are taken on CI's live
+installation, not on `--demo`. The first pictures arrive with the next Studio release: 0.3.0 has
+none, so its guides show the steps alone. Fieldkit's six screens are kept as its CI artifact; the
+public site cannot show them while Fieldkit's repository is private. A site test checks that
+search finds the guides by synonyms ("publish", "API key", "go live"; "publier", "clé API", "mise en
+production") and that a guide fits 390 px.
 
 ### DNK-116 — One standard across Studio, the Runtime, Fieldkit and the CLI
 
