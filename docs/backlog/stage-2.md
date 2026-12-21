@@ -1002,10 +1002,18 @@ To decide where to push next, the owner needs, per service, what limits it today
 accuracy, size, availability) and what is already as good as it gets, with the measure behind
 each claim.
 
+Built 2026-12-21: `scripts/measure-limits.sh` runs in CI on the demo installation after the
+performance check and publishes `docs/limits.md` (Studio and the Runtime: images, start, memory at
+rest, at the target rate and after peak load, the largest decision table up to 100,000 rules);
+Fieldkit's `scripts/measure-limits.sh` runs in its Image job (`docs/limits.md` there: forms up to
+1,000 questions, submissions a second). The CLI runs on the bank's machines, outside this
+measure. The first criterion stays open on one item: AI accuracy per model is DNK-113's page,
+whose published results wait for the owner's paid-API runs.
+
 #### Acceptance criteria
 - [ ] Per service, a page lists its measured limits (latency and throughput, memory at rest and under load, start time, image size, the largest decision or form it handles, AI accuracy per model where it applies) with the method to reproduce each figure
-- [ ] Each limit says whether it can be raised and roughly at what cost, or why it is already at its best
-- [ ] The figures come from scripts in the repositories, run in CI or on the documented reference machine; none is estimated
+- [x] Each limit says whether it can be raised and roughly at what cost, or why it is already at its best
+- [x] The figures come from scripts in the repositories, run in CI or on the documented reference machine; none is estimated
 
 ---
 
