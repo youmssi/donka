@@ -79,6 +79,22 @@ pub struct Answer {
     pub text: String,
     /// The model that answered, as the endpoint names it.
     pub model: String,
+    /// What the request cost, as the endpoint reports it; zero when it reports nothing.
+    pub tokens: Tokens,
+}
+
+/// Tokens read and written, as the endpoint counts them (DNK-113 reports them per model).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Tokens {
+    pub input: u64,
+    pub output: u64,
+}
+
+impl std::ops::AddAssign for Tokens {
+    fn add_assign(&mut self, other: Self) {
+        self.input += other.input;
+        self.output += other.output;
+    }
 }
 
 /// A structured answer that matches the schema asked for.
@@ -89,6 +105,8 @@ pub struct Structured {
     pub model: String,
     /// How many requests it took, the first included.
     pub attempts: u32,
+    /// The tokens of every request it took.
+    pub tokens: Tokens,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -226,6 +244,7 @@ impl Client {
         let mut messages = vec![Message::user(request.prompt)];
         let attempts = request.attempts.max(1);
         let mut last = String::new();
+        let mut tokens = Tokens::default();
         for attempt in 1..=attempts {
             let answer = self
                 .send(
@@ -235,6 +254,7 @@ impl Client {
                     Some((request.name, request.schema)),
                 )
                 .await?;
+            tokens += answer.tokens;
             let problems = match parse_json(&answer.text) {
                 Some(value) => {
                     let errors: Vec<String> = validator
@@ -247,6 +267,7 @@ impl Client {
                             value,
                             model: answer.model,
                             attempts: attempt,
+                            tokens,
                         });
                     }
                     errors.join("; ")
@@ -299,6 +320,7 @@ impl Client {
         Ok(Answer {
             model: answer.model.unwrap_or_else(|| self.settings.model.clone()),
             text: answer.text,
+            tokens: answer.tokens,
         })
     }
 
@@ -391,6 +413,22 @@ pub fn parse_json(text: &str) -> Option<Value> {
 struct Read {
     text: String,
     model: Option<String>,
+    tokens: Tokens,
+}
+
+/// The token counts an endpoint reports: `input_tokens`/`output_tokens` (Messages API) or
+/// `prompt_tokens`/`completion_tokens` (OpenAI-compatible, Ollama included).
+fn tokens_of(body: &Value) -> Tokens {
+    let usage = &body["usage"];
+    let count = |keys: [&str; 2]| {
+        keys.iter()
+            .find_map(|key| usage[*key].as_u64())
+            .unwrap_or(0)
+    };
+    Tokens {
+        input: count(["input_tokens", "prompt_tokens"]),
+        output: count(["output_tokens", "completion_tokens"]),
+    }
 }
 
 fn read_anthropic(body: &Value) -> Result<Read, ModelError> {
@@ -405,7 +443,7 @@ fn read_anthropic(body: &Value) -> Result<Read, ModelError> {
         .filter_map(|block| block["text"].as_str())
         .collect::<Vec<_>>()
         .join("\n\n");
-    read(text, body["model"].as_str())
+    read(text, body["model"].as_str(), tokens_of(body))
 }
 
 fn read_openai(body: &Value) -> Result<Read, ModelError> {
@@ -418,10 +456,10 @@ fn read_openai(body: &Value) -> Result<Read, ModelError> {
     let text = choice["message"]["content"]
         .as_str()
         .ok_or(ModelError::Unreadable)?;
-    read(text.to_owned(), body["model"].as_str())
+    read(text.to_owned(), body["model"].as_str(), tokens_of(body))
 }
 
-fn read(text: String, model: Option<&str>) -> Result<Read, ModelError> {
+fn read(text: String, model: Option<&str>, tokens: Tokens) -> Result<Read, ModelError> {
     let text = text.trim().to_owned();
     if text.is_empty() {
         return Err(ModelError::Unreadable);
@@ -429,6 +467,7 @@ fn read(text: String, model: Option<&str>) -> Result<Read, ModelError> {
     Ok(Read {
         text,
         model: model.map(str::to_owned),
+        tokens,
     })
 }
 

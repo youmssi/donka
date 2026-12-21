@@ -1,0 +1,138 @@
+name: Authoring accuracy
+
+# Measures how well the authoring model drafts rules (DNK-113) with `donka-admin authoring-eval`
+# on the built-in set of fictional policies (crates/authoring/eval).
+#
+# Every night: a small Ollama model, on the runner's CPU. The run fails when a headline measure
+# falls more than MARGIN points below the baseline: the file committed in
+# crates/authoring/eval/baselines/ for that model when there is one, otherwise the last
+# passing night's report. Each report is kept as an artifact and in the run's summary.
+#
+# By hand: another Ollama model, or a paid API (provider: paid) with the key the owner adds as
+# the AUTHORING_EVAL_API_KEY secret, and its endpoint in the AUTHORING_EVAL_URL,
+# AUTHORING_EVAL_API (anthropic or openai) and AUTHORING_EVAL_MODEL variables. A paid run bills
+# the tokens it uses; it never runs on its own.
+
+on:
+  schedule:
+    - cron: '41 2 * * *'
+  workflow_dispatch:
+    inputs:
+      provider:
+        description: ollama, or paid (the AUTHORING_EVAL_* secret and variables)
+        required: true
+        default: ollama
+        type: choice
+        options: [ollama, paid]
+      model:
+        description: The Ollama model (ignored for paid)
+        required: true
+        default: qwen3:1.7b
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  MARGIN: '10'
+
+jobs:
+  ollama:
+    if: github.event_name == 'schedule' || inputs.provider == 'ollama'
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    services:
+      ollama:
+        image: ollama/ollama:0.40.25
+        ports: ['11434:11434']
+    env:
+      MODEL: ${{ inputs.model || 'qwen3:1.7b' }}
+      DONKA_EXPLAIN_URL: http://localhost:11434/v1/chat/completions
+      DONKA_EXPLAIN_API: openai
+      DONKA_EXPLAIN_API_KEY: ollama
+      DONKA_EXPLAIN_TIMEOUT_SECONDS: '1200'
+      DONKA_AUTHORING_ATTEMPTS: '2'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - run: cargo build --locked -p donka-app --bin donka-admin
+      - name: Pull the model
+        run: docker exec ${{ job.services.ollama.id }} ollama pull "$MODEL"
+      - name: Name the baseline
+        id: names
+        run: |
+          slug=$(printf '%s' "$MODEL" | tr -c 'A-Za-z0-9.\n' '-')
+          echo "slug=$slug" >> "$GITHUB_OUTPUT"
+          echo "file=crates/authoring/eval/baselines/ollama-$slug.json" >> "$GITHUB_OUTPUT"
+      - name: Restore the last passing report
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: last-report.json
+          key: authoring-eval-${{ steps.names.outputs.slug }}-${{ github.run_id }}
+          restore-keys: authoring-eval-${{ steps.names.outputs.slug }}-
+      - name: Measure
+        env:
+          BASELINE_FILE: ${{ steps.names.outputs.file }}
+        run: |
+          baseline=()
+          if [ -f "$BASELINE_FILE" ]; then baseline=(--baseline "$BASELINE_FILE");
+          elif [ -f last-report.json ]; then baseline=(--baseline last-report.json); fi
+          DONKA_EXPLAIN_MODEL="$MODEL" target/debug/donka-admin authoring-eval \
+            --json report.json --margin "$MARGIN" "${baseline[@]}" | tee table.md
+      - name: Summary
+        if: always()
+        run: |
+          { echo "## Authoring accuracy, $(date -u +%F)"; echo; cat table.md 2>/dev/null; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: authoring-eval-ollama-${{ steps.names.outputs.slug }}
+          path: |
+            report.json
+            table.md
+          if-no-files-found: ignore
+      - name: Keep the report as the next baseline
+        run: cp report.json last-report.json
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: last-report.json
+          key: authoring-eval-${{ steps.names.outputs.slug }}-${{ github.run_id }}
+
+  paid:
+    if: github.event_name == 'workflow_dispatch' && inputs.provider == 'paid'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      DONKA_EXPLAIN_URL: ${{ vars.AUTHORING_EVAL_URL }}
+      DONKA_EXPLAIN_API: ${{ vars.AUTHORING_EVAL_API }}
+      DONKA_EXPLAIN_MODEL: ${{ vars.AUTHORING_EVAL_MODEL }}
+      DONKA_EXPLAIN_API_KEY: ${{ secrets.AUTHORING_EVAL_API_KEY }}
+      DONKA_EXPLAIN_TIMEOUT_SECONDS: '300'
+    steps:
+      - name: Check the key and endpoint are set
+        run: |
+          for name in DONKA_EXPLAIN_URL DONKA_EXPLAIN_API DONKA_EXPLAIN_MODEL DONKA_EXPLAIN_API_KEY; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Add the AUTHORING_EVAL_API_KEY secret and the AUTHORING_EVAL_URL, AUTHORING_EVAL_API and AUTHORING_EVAL_MODEL variables first."
+              exit 1
+            fi
+          done
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - run: cargo build --locked -p donka-app --bin donka-admin
+      - name: Measure
+        run: target/debug/donka-admin authoring-eval --json report.json | tee table.md
+      - name: Summary
+        if: always()
+        run: |
+          { echo "## Authoring accuracy, $(date -u +%F)"; echo; cat table.md 2>/dev/null; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: authoring-eval-paid
+          path: |
+            report.json
+            table.md
+          if-no-files-found: ignore

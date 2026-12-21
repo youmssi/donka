@@ -904,11 +904,17 @@ until an editor accepts it.
 Accuracy must be measured, not assumed, and a customer choosing between Ollama and a paid API
 needs the numbers.
 
+#### Decisions
+Built 2026-12-20: `donka-admin authoring-eval` (set built into the binary, `--set` for others);
+the drafting loop is `donka_authoring::proposal`, shared with DNK-111. Nightly: `qwen3:1.7b` on
+the runner's CPU, margin 10 points, baseline the committed file for the model or else the last
+passing night. Results are not published until they have run, with no figure claimed before.
+
 #### Acceptance criteria
-- [ ] A fixed set of fictional policies (credit, KYC, mobile money, SME), each with the expected decision, scenarios and the points the policy leaves open
-- [ ] One command runs the set against a configured model and reports: proposals valid on the first and last attempt, scenarios passed, changes with a correct source, open points raised as questions, time and tokens
+- [x] A fixed set of fictional policies (credit, KYC, mobile money, SME), each with the expected decision, scenarios and the points the policy leaves open
+- [x] One command runs the set against a configured model and reports: proposals valid on the first and last attempt, scenarios passed, changes with a correct source, open points raised as questions, time and tokens
 - [ ] Results for Ollama (a small and a recommended model) and at least one paid API are published in the documentation with the date and model versions
-- [ ] CI runs the set nightly on a small Ollama model and fails on a drop beyond a margin; the paid run is manual, with a key the owner adds
+- [x] CI runs the set nightly on a small Ollama model and fails on a drop beyond a margin; the paid run is manual, with a key the owner adds
 
 ### DNK-114 — The playground: form, rules and proposal side by side
 

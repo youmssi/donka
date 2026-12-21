@@ -90,6 +90,18 @@ const USAGE: &str = "usage:
       (the latency at that load); --concurrency sends as fast as it answers (the maximum
       throughput). The inputs file is a JSON array of inputs, sent in turn. The Runtime token
       is read from DONKA_RUNTIME_TOKEN.
+  donka-admin authoring-eval [--set <dir>] [--json <file>] [--baseline <file>] [--margin <points>]
+      Measures how well the authoring model drafts rules (DNK-113): for each fictional policy
+      of the set (the one built in by default, or the case folders in --set), it drafts a
+      decision as an editor would ask for it, then prints whether the proposal passed its
+      checks at the first and last attempt, how many of the case's scenarios it passes, how
+      many changes cite a correct section, how many open points came back as questions, the
+      time and the tokens. The model is Studio's: DONKA_EXPLAIN_URL, DONKA_EXPLAIN_API,
+      DONKA_EXPLAIN_API_KEY (or its _FILE) and DONKA_EXPLAIN_MODEL, or DONKA_AUTHORING_MODEL
+      on the same endpoint; DONKA_AUTHORING_ATTEMPTS proposals at most per case.
+      --json writes the measures to <file>. --baseline compares them with an earlier --json
+      file and exits 1 when a headline measure fell by more than --margin points (5 by
+      default). A paid API bills the tokens it uses.
   donka-admin demo-bureau
       The demo's fake credit bureau, on port 8080 (the demo-bureau service runs it).";
 
@@ -104,6 +116,7 @@ fn main() {
         Some("modules") => modules(&args[1..]),
         Some("support-bundle") => support_bundle(&args[1..]),
         Some("load-test") => load_test(&args[1..]),
+        Some("authoring-eval") => authoring_eval(&args[1..]),
         Some("demo-bureau") if args.len() == 1 => demo_bureau(),
         _ => Err(USAGE.to_owned()),
     };
@@ -123,6 +136,79 @@ fn doctor() -> Result<(), String> {
     print!("{}", donka_app::doctor::render(&checks));
     if checks.iter().any(donka_app::doctor::Check::failed) {
         std::process::exit(1);
+    }
+    Ok(())
+}
+
+fn authoring_eval(args: &[String]) -> Result<(), String> {
+    use donka_authoring::eval;
+    let mut set = None;
+    let mut json = None;
+    let mut baseline = None;
+    let mut margin = 5.0;
+    let mut rest = args.iter();
+    while let Some(flag) = rest.next() {
+        let value = rest
+            .next()
+            .ok_or_else(|| format!("{flag} needs a value\n\n{USAGE}"))?;
+        match flag.as_str() {
+            "--set" => set = Some(PathBuf::from(value)),
+            "--json" => json = Some(PathBuf::from(value)),
+            "--baseline" => baseline = Some(PathBuf::from(value)),
+            "--margin" => {
+                margin = value
+                    .parse::<f64>()
+                    .ok()
+                    .filter(|m| (0.0..=100.0).contains(m))
+                    .ok_or("--margin takes points between 0 and 100")?;
+            }
+            other => return Err(format!("unexpected `{other}`\n\n{USAGE}")),
+        }
+    }
+    let baseline: Option<eval::Report> = match &baseline {
+        Some(path) => {
+            let text = std::fs::read(path).map_err(|err| format!("{}: {err}", path.display()))?;
+            Some(
+                serde_json::from_slice(&text)
+                    .map_err(|err| format!("{}: {err}", path.display()))?,
+            )
+        }
+        None => None,
+    };
+    let cases = match &set {
+        Some(dir) => eval::load(dir).map_err(|err| err.to_string())?,
+        None => eval::built_in(),
+    };
+    if cases.is_empty() {
+        return Err("the set holds no case (a folder with case.json and policy.md)".into());
+    }
+    let (settings, attempts) =
+        donka_app::config::authoring_model_from_lookup(|key| std::env::var(key).ok())
+            .map_err(|err| err.to_string())?
+            .ok_or("no language model: set DONKA_EXPLAIN_URL, DONKA_EXPLAIN_API, DONKA_EXPLAIN_API_KEY and DONKA_EXPLAIN_MODEL")?;
+    let client = donka_model::Client::new(settings)?;
+    let runtime = tokio::runtime::Runtime::new().map_err(|err| err.to_string())?;
+    let report = runtime.block_on(eval::run(
+        &client,
+        &donka_engine::ZenRuntime::new(1),
+        cases,
+        attempts,
+    ));
+    print!("{}", report.table());
+    if let Some(path) = &json {
+        let text = serde_json::to_string_pretty(&report).map_err(|err| err.to_string())?;
+        std::fs::write(path, text).map_err(|err| format!("{}: {err}", path.display()))?;
+    }
+    if let Some(baseline) = &baseline {
+        let fell = report.regressions(baseline, margin / 100.0);
+        if !fell.is_empty() {
+            eprintln!("Below the baseline ({}):", baseline.model);
+            for line in &fell {
+                eprintln!("  {line}");
+            }
+            std::process::exit(1);
+        }
+        println!("\nNo measure fell more than {margin} points below the baseline.");
     }
     Ok(())
 }

@@ -120,6 +120,13 @@ async fn a_structured_answer_from_ollama_is_asked_with_the_schema_and_checked() 
     assert_eq!(answer.value["threshold"], 1_500_000);
     assert_eq!(answer.model, "qwen3:8b");
     assert_eq!(answer.attempts, 1);
+    assert_eq!(
+        answer.tokens,
+        Tokens {
+            input: 150,
+            output: 30
+        }
+    );
     let body = seen.lock().unwrap().pop().unwrap();
     assert_eq!(body["response_format"]["type"], "json_schema");
     assert_eq!(
@@ -147,6 +154,14 @@ async fn a_wrong_answer_goes_back_to_the_model_with_what_is_wrong() {
         .unwrap();
     assert_eq!(answer.attempts, 3);
     assert_eq!(answer.value["reason"], "Section 3.2");
+    // Every attempt counts: three answers of 120 in and 40 out.
+    assert_eq!(
+        answer.tokens,
+        Tokens {
+            input: 360,
+            output: 120
+        }
+    );
     let seen = seen.lock().unwrap();
     // The Messages API has no schema field: the instruction and the check hold it.
     assert!(seen[0].get("response_format").is_none());

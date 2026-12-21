@@ -1321,10 +1321,14 @@ dependencies = [
 name = "donka-authoring"
 version = "0.3.0"
 dependencies = [
+ "axum",
  "base64 0.22.1",
  "chrono",
  "donka-audit",
  "donka-db",
+ "donka-decision",
+ "donka-engine",
+ "donka-model",
  "donka-project",
  "donka-shared",
  "lopdf",

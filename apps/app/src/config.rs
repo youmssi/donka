@@ -596,6 +596,34 @@ fn previous_keys(
     Ok(keys)
 }
 
+/// The authoring model alone, without the rest of Studio's settings (`donka-admin
+/// authoring-eval`, DNK-113): the explanations' endpoint and key, with `DONKA_AUTHORING_MODEL`
+/// in place of its model when set, and `DONKA_AUTHORING_ATTEMPTS`. `None` when no endpoint is
+/// configured. Secret files (`X_FILE`) are read as `Config::from_lookup` reads them.
+pub fn authoring_model_from_lookup(
+    get: impl Fn(&str) -> Option<String>,
+) -> Result<Option<(donka_explain::Settings, u32)>, ConfigError> {
+    let files = secret_files(&get)?;
+    let get = |key: &str| files.get(key).cloned().or_else(|| get(key));
+    let attempts = positive(&get, "DONKA_AUTHORING_ATTEMPTS")?.unwrap_or(3);
+    let model = get("DONKA_AUTHORING_MODEL")
+        .map(|model| model.trim().to_owned())
+        .filter(|model| !model.is_empty());
+    let Some(mut settings) = explain_settings(&get)? else {
+        if model.is_some() {
+            return Err(invalid(
+                "DONKA_AUTHORING_MODEL",
+                "names a model on the explanations' endpoint: set DONKA_EXPLAIN_URL first",
+            ));
+        }
+        return Ok(None);
+    };
+    if let Some(model) = model {
+        settings.model = model;
+    }
+    Ok(Some((settings, attempts)))
+}
+
 /// Explanations are on only when an endpoint is configured; then its key,
 /// request format and model are required too.
 fn explain_settings(
@@ -1344,6 +1372,40 @@ mod tests {
         assert_eq!(
             load(&[("DONKA_AUTHORING_ATTEMPTS", "0")]).unwrap_err().var,
             "DONKA_AUTHORING_ATTEMPTS"
+        );
+    }
+
+    #[test]
+    fn the_authoring_model_is_read_alone_for_the_accuracy_measure() {
+        let lookup = |pairs: &'static [(&'static str, &'static str)]| {
+            move |key: &str| {
+                pairs
+                    .iter()
+                    .find(|(k, _)| *k == key)
+                    .map(|(_, v)| (*v).to_owned())
+            }
+        };
+        assert_eq!(authoring_model_from_lookup(lookup(&[])).unwrap(), None);
+        let (settings, attempts) = authoring_model_from_lookup(lookup(&[
+            (
+                "DONKA_EXPLAIN_URL",
+                "http://ollama:11434/v1/chat/completions",
+            ),
+            ("DONKA_EXPLAIN_API_KEY", "ollama"),
+            ("DONKA_EXPLAIN_API", "openai"),
+            ("DONKA_EXPLAIN_MODEL", "qwen3:8b"),
+            ("DONKA_AUTHORING_MODEL", "qwen3:14b"),
+            ("DONKA_AUTHORING_ATTEMPTS", "2"),
+        ]))
+        .unwrap()
+        .unwrap();
+        assert_eq!(settings.model, "qwen3:14b");
+        assert_eq!(attempts, 2);
+        assert_eq!(
+            authoring_model_from_lookup(lookup(&[("DONKA_AUTHORING_MODEL", "x")]))
+                .unwrap_err()
+                .var,
+            "DONKA_AUTHORING_MODEL"
         );
     }
 

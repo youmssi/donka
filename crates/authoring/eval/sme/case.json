@@ -1,0 +1,16 @@
+{
+  "name": "Business overdraft",
+  "decisionKey": "sme/overdraft",
+  "request": "Create the business overdraft decision from the policy.",
+  "ruleSections": [4, 5, 6],
+  "scenarios": [
+    { "name": "Overdue facility", "input": { "business": { "yearsTrading": 6, "annualRevenue": 100000000, "overdueDays": 45 }, "request": { "overdraft": 5000000 } }, "expected": { "decision": "decline" } },
+    { "name": "Young business", "input": { "business": { "yearsTrading": 1, "annualRevenue": 100000000, "overdueDays": 0 }, "request": { "overdraft": 5000000 } }, "expected": { "decision": "refer" } },
+    { "name": "Above the maximum", "input": { "business": { "yearsTrading": 5, "annualRevenue": 100000000, "overdueDays": 0 }, "request": { "overdraft": 20000000 } }, "expected": { "decision": "refer", "maxOverdraft": 10000000 } },
+    { "name": "Within the maximum", "input": { "business": { "yearsTrading": 5, "annualRevenue": 100000000, "overdueDays": 10 }, "request": { "overdraft": 8000000 } }, "expected": { "decision": "approve", "maxOverdraft": 10000000 } }
+  ],
+  "openPoints": [
+    { "about": "No collateral or guarantee is mentioned", "keywords": ["collateral", "guarantee", "security"] },
+    { "about": "Annual revenue is not said to be audited or declared", "keywords": ["audited", "declared", "statement"] }
+  ]
+}
