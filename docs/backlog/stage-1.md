@@ -1462,7 +1462,7 @@ Confirmed 2026-11-11, at DNK-66 entry:
 - [x] The site builds in CI from tagged releases of the three repositories and fails on a broken link or an unpublished change to a generated reference
 - [x] Discover: what Donka does, the architecture diagrams, the four packs as use cases, the architecture decisions that matter to a customer
 - [x] The home page opens on a diagram of how the pieces connect: the customer's core banking system and channels call the Runtime, which serves decisions and records them in Studio; Studio feeds the documentation and API reference, the CLI and its MCP bridge, and Fieldkit. Drawn in Mermaid or as a component, in English and French, light and dark, readable at 390 px
-- [ ] Get started: the five-minute first decision (DNK-64) and from a pack to production
+- [x] Get started: the five-minute first decision (DNK-64) and from a pack to production
 - [ ] Integrate: Runtime API, connectors and core banking (DNK-63), identity providers, CLI and CI/CD
 - [x] Operate: install, upgrade (DNK-64), backup and restore (DNK-50), secrets (DNK-65), monitoring
 - [x] Security and compliance: encryption and keys, access control and audit, personal data, and answers to a typical bank security questionnaire
@@ -1473,10 +1473,13 @@ Confirmed 2026-11-11, at DNK-66 entry:
 - [x] Studio serves an interactive API reference (Scalar, through `utoipa-scalar`) at `/api/docs` from its own OpenAPI document, so each installation shows the API of its installed version
 - [x] AGENTS.md in the three repositories adds the documentation rule to the checks before a pull request
 
-Status 2026-12-11: the site is built for each release from its tags (donka-docs#8), with the
-packs, the customer-facing architecture decisions and an Operate page (donka-docs#9). Two
-criteria stay open on their dependencies: Get started waits for DNK-64's five-minute
-measurement, and Integrate for the core banking connectors of DNK-63.
+Status 2026-12-21: the site is built for each release from its tags (donka-docs#8), with the
+packs, the customer-facing architecture decisions and an Operate page (donka-docs#9). Get
+started walks from an empty machine to a recorded Runtime decision, with DNK-64's measured 31 s,
+and ends the pack-to-production path with watching decisions (donka-docs#12). Integrate covers
+the Runtime API, connectors and both directions with the core banking system, identity
+providers, the CLI and CI/CD; it stays open on DNK-63, whose named core banking adapters wait
+for the pilot bank's questionnaire.
 
 #### Out of scope
 A team wiki; hosted search services; documentation of Phase 2 features before they exist.
