@@ -6,7 +6,8 @@
 #
 # The images must exist as donka.local/donka-studio:dev and donka.local/donka-runtime:dev, and
 # donka.local/fieldkit:dev to check Fieldkit itself (`--images local`). Without Fieldkit's image,
-# the check sends what Fieldkit would send, with Fieldkit's tokens. It leaves nothing running.
+# the check sends what Fieldkit would send, with Fieldkit's tokens. With it, the request must also
+# reach Studio's follow-up queue. It leaves nothing running.
 # Needs Docker with Compose, curl and jq.
 set -euo pipefail
 
@@ -93,6 +94,7 @@ if grep -qx fieldkit <<<"$(dc ps --status running --services)"; then
     || fail "Fieldkit refused the form: $reply"
   reference=$(jq -r .reference <<<"$reply")
   [ "$(jq -r .outcome <<<"$reply")" = favourable ] || fail "unexpected result: $reply"
+  fieldkit_ran=1
 else
   echo "check-local: no Fieldkit image; sending what Fieldkit sends, with its tokens"
   reference="LOCAL-$(date +%s)"
@@ -127,4 +129,15 @@ for _ in $(seq 1 60); do
   sleep 1
 done
 [ "${recorded:-0}" -ge 1 ] || fail "the decision $reference is not in Studio's decision log"
+if [ -n "${fieldkit_ran:-}" ]; then
+  # Fieldkit sent the request on to Studio: it waits in the follow-up queue under its reference.
+  queued=0
+  for _ in $(seq 1 60); do
+    queued=$(studio GET "/projects/$project/requests" \
+      | jq --arg r "$reference" '[.items[] | select(.reference == $r)] | length')
+    [ "$queued" -ge 1 ] 2>/dev/null && break
+    sleep 1
+  done
+  [ "${queued:-0}" -ge 1 ] || fail "Fieldkit's request $reference is not in Studio's follow-up queue"
+fi
 echo "check-local: the demo's journey works (reference $reference)"
