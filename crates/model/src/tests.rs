@@ -17,7 +17,7 @@ struct Endpoint {
 async fn handle(
     State(endpoint): State<Endpoint>,
     Json(body): Json<Value>,
-) -> (StatusCode, Json<Value>) {
+) -> (StatusCode, axum::http::HeaderMap, Json<Value>) {
     let index = {
         let mut seen = endpoint.seen.lock().unwrap();
         seen.push(body);
@@ -29,7 +29,12 @@ async fn handle(
         .or_else(|| endpoint.answers.last())
         .cloned()
         .unwrap();
-    (status, Json(answer))
+    // `"retry_after": n` in a recorded answer becomes the response's Retry-After header.
+    let mut headers = axum::http::HeaderMap::new();
+    if let Some(seconds) = answer["retry_after"].as_u64() {
+        headers.insert("retry-after", seconds.to_string().parse().unwrap());
+    }
+    (status, headers, Json(answer))
 }
 
 async fn serve(answers: Vec<(StatusCode, Value)>) -> (String, Arc<Mutex<Vec<Value>>>) {
@@ -56,6 +61,7 @@ fn client(url: &str, protocol: Protocol) -> Client {
         fallbacks: false,
     })
     .unwrap()
+    .with_retry_delay(Duration::from_millis(10))
 }
 
 /// An answer as Anthropic's Messages API records it.
@@ -265,4 +271,157 @@ fn settings_are_checked_and_the_key_never_printed() {
     assert!(Client::new(settings("https://llm.bank.example", " ")).is_err());
     let client = Client::new(settings("https://llm.bank.example", "m")).unwrap();
     assert!(!format!("{client:?}").contains("the-key"));
+}
+
+#[test]
+fn a_base_url_gets_its_protocol_path_and_a_full_one_is_kept() {
+    let url = |url: &str, protocol: Protocol| {
+        Client::new(Settings {
+            url: url.into(),
+            api_key: "k".into(),
+            protocol,
+            model: "m".into(),
+            timeout: Duration::from_secs(1),
+            fallbacks: false,
+        })
+        .unwrap()
+        .settings()
+        .url
+        .clone()
+    };
+    assert_eq!(
+        url("http://localhost:11434", Protocol::OpenAi),
+        "http://localhost:11434/v1/chat/completions"
+    );
+    assert_eq!(
+        url("https://api.openai.com/v1/", Protocol::OpenAi),
+        "https://api.openai.com/v1/chat/completions"
+    );
+    assert_eq!(
+        url("https://api.groq.com/openai/v1", Protocol::OpenAi),
+        "https://api.groq.com/openai/v1/chat/completions"
+    );
+    assert_eq!(
+        url("https://api.anthropic.com", Protocol::Anthropic),
+        "https://api.anthropic.com/v1/messages"
+    );
+    assert_eq!(
+        url("https://api.anthropic.com/v1", Protocol::Anthropic),
+        "https://api.anthropic.com/v1/messages"
+    );
+    assert_eq!(
+        url(
+            "https://llm.bank.example/v1/chat/completions",
+            Protocol::OpenAi
+        ),
+        "https://llm.bank.example/v1/chat/completions"
+    );
+    assert_eq!(
+        url("https://llm.bank.example/serving/chat", Protocol::OpenAi),
+        "https://llm.bank.example/serving/chat"
+    );
+}
+
+#[tokio::test]
+async fn a_busy_endpoint_is_asked_again_after_a_wait() {
+    let (url, seen) = serve(vec![
+        (
+            StatusCode::SERVICE_UNAVAILABLE,
+            json!({ "error": "loading the model" }),
+        ),
+        (
+            StatusCode::TOO_MANY_REQUESTS,
+            json!({ "error": "slow down", "retry_after": 0 }),
+        ),
+        ollama("Approved: the income covers the instalment."),
+    ])
+    .await;
+    let answer = client(&url, Protocol::OpenAi)
+        .ask("s", "p", None)
+        .await
+        .unwrap();
+    assert_eq!(answer.text, "Approved: the income covers the instalment.");
+    assert_eq!(seen.lock().unwrap().len(), 3);
+
+    // Overloaded every time: the last status, after the retries.
+    let (url, seen) = serve(vec![(
+        StatusCode::from_u16(529).unwrap(),
+        json!({ "type": "overloaded_error" }),
+    )])
+    .await;
+    let failed = client(&url, Protocol::Anthropic).ask("s", "p", None).await;
+    assert!(matches!(failed, Err(ModelError::Status(529))));
+    assert_eq!(seen.lock().unwrap().len(), 1 + RETRIES as usize);
+}
+
+#[tokio::test]
+async fn an_unreachable_endpoint_is_tried_again_then_reported() {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    drop(listener);
+    let failed = client(&format!("http://{address}/v1/endpoint"), Protocol::OpenAi)
+        .ask("s", "p", None)
+        .await;
+    assert!(matches!(failed, Err(ModelError::Unreachable)));
+}
+
+#[tokio::test]
+async fn an_endpoint_refusing_the_schema_format_is_asked_for_plain_json_then_without() {
+    let answer = "{\"threshold\": 150000, \"reason\": \"Article 4 sets it.\"}";
+    let (url, seen) = serve(vec![
+        (
+            StatusCode::BAD_REQUEST,
+            json!({ "error": "response_format json_schema is not supported" }),
+        ),
+        (
+            StatusCode::BAD_REQUEST,
+            json!({ "error": "response_format is not supported" }),
+        ),
+        ollama(answer),
+        ollama(answer),
+    ])
+    .await;
+    let client = client(&url, Protocol::OpenAi);
+    let schema = schema();
+    let structured = client.ask_json(&request(&schema)).await.unwrap();
+    assert_eq!(structured.value["threshold"], 150_000);
+    {
+        let seen = seen.lock().unwrap();
+        assert_eq!(seen[0]["response_format"]["type"], "json_schema");
+        assert_eq!(seen[1]["response_format"]["type"], "json_object");
+        assert!(seen[2].get("response_format").is_none());
+    }
+    // The client remembers: the next structured request goes straight without the format.
+    client.ask_json(&request(&schema)).await.unwrap();
+    assert!(seen.lock().unwrap()[3].get("response_format").is_none());
+
+    // A refused request without a schema is not asked another way.
+    let (url, seen) = serve(vec![(
+        StatusCode::BAD_REQUEST,
+        json!({ "error": "bad model" }),
+    )])
+    .await;
+    let failed = client_for(&url).ask("s", "p", None).await;
+    assert!(matches!(failed, Err(ModelError::Status(400))));
+    assert_eq!(seen.lock().unwrap().len(), 1);
+}
+
+fn client_for(url: &str) -> Client {
+    client(url, Protocol::OpenAi)
+}
+
+#[tokio::test]
+async fn a_reasoning_models_thinking_is_left_out_of_the_answer() {
+    let (url, _) = serve(vec![
+        ollama("<think>The rule {x} needs care.</think>\n\nThe applicant is declined: arrears."),
+        ollama("<think>Plan: return {\"threshold\": 1}</think>{\"threshold\": 150000, \"reason\": \"Article 4.\"}"),
+    ])
+    .await;
+    let client = client(&url, Protocol::OpenAi);
+    let answer = client.ask("s", "p", None).await.unwrap();
+    assert_eq!(answer.text, "The applicant is declined: arrears.");
+    let schema = schema();
+    let structured = client.ask_json(&request(&schema)).await.unwrap();
+    assert_eq!(structured.value["threshold"], 150_000);
+    assert_eq!(structured.attempts, 1);
 }

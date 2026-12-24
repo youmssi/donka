@@ -11,10 +11,21 @@
 //! a JSON-only instruction; the answer is parsed and checked against the schema, and what fails
 //! goes back to the model with the errors, a bounded number of times. A small local model is held
 //! to the same format as a paid one, or the caller gets [`ModelError::Unstructured`].
+//!
+//! So that a model works once it is plugged in, whatever serves it:
+//! - an endpoint given as a base URL (`http://localhost:11434`, `https://api.openai.com/v1`) gets
+//!   its protocol's path;
+//! - an endpoint that refuses the JSON Schema output format is asked for plain JSON output, then
+//!   for none, and the client remembers what it accepts;
+//! - a busy or briefly unreachable endpoint (HTTP 408, 429, 500, 502, 503, 504, 529, or a refused
+//!   connection) is asked again after a wait, `Retry-After` when it says one;
+//! - a reasoning model's thinking (`<think>…</think>`) is left out of the answer.
 
 use reqwest::Url;
 use serde_json::{json, Value};
 use std::str::FromStr;
+use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::Arc;
 use std::time::Duration;
 
 /// Room for the model's reasoning and its answer, on the Messages API (which requires a limit).
@@ -25,6 +36,14 @@ pub const ANTHROPIC_VERSION: &str = "2023-06-01";
 pub const FALLBACK_BETA: &str = "server-side-fallback-2026-07-01";
 /// The most of a schema error list sent back to the model.
 const MAX_ERRORS: usize = 10;
+/// How many times a busy or briefly unreachable endpoint is asked again, after the first request.
+pub const RETRIES: u32 = 2;
+/// The first wait before asking a busy endpoint again; it doubles at each retry.
+pub const RETRY_DELAY: Duration = Duration::from_secs(1);
+/// The longest wait an endpoint's `Retry-After` is followed for.
+const MAX_RETRY_AFTER: Duration = Duration::from_secs(30);
+/// The statuses that say the endpoint is busy or briefly down, not that the request is wrong.
+const TRANSIENT: [u16; 7] = [408, 429, 500, 502, 503, 504, 529];
 
 /// The request format the endpoint speaks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -177,10 +196,20 @@ pub struct JsonRequest<'a> {
     pub attempts: u32,
 }
 
+/// How an OpenAI-compatible endpoint is asked for a structured answer, from the strictest; a
+/// client that meets an endpoint refusing one moves to the next, for good.
+const JSON_SCHEMA: u8 = 0;
+const JSON_OBJECT: u8 = 1;
+const JSON_PROMPT: u8 = 2;
+
 #[derive(Clone)]
 pub struct Client {
     http: reqwest::Client,
     settings: Settings,
+    /// The structured-output format the endpoint accepts (OpenAI-compatible protocol), shared by
+    /// the client's clones.
+    json_mode: Arc<AtomicU8>,
+    retry_delay: Duration,
 }
 
 impl std::fmt::Debug for Client {
@@ -192,11 +221,12 @@ impl std::fmt::Debug for Client {
 }
 
 impl Client {
-    pub fn new(settings: Settings) -> Result<Self, String> {
+    pub fn new(mut settings: Settings) -> Result<Self, String> {
         let url = Url::parse(&settings.url).map_err(|err| err.to_string())?;
         if !matches!(url.scheme(), "http" | "https") {
             return Err("must start with http:// or https://".into());
         }
+        settings.url = endpoint(url, settings.protocol);
         if settings.model.trim().is_empty() {
             return Err("names no model".into());
         }
@@ -204,7 +234,19 @@ impl Client {
             .timeout(settings.timeout)
             .build()
             .map_err(|err| err.to_string())?;
-        Ok(Self { http, settings })
+        Ok(Self {
+            http,
+            settings,
+            json_mode: Arc::new(AtomicU8::new(JSON_SCHEMA)),
+            retry_delay: RETRY_DELAY,
+        })
+    }
+
+    /// The first wait before asking a busy endpoint again (tests shorten it).
+    #[must_use]
+    pub fn with_retry_delay(mut self, delay: Duration) -> Self {
+        self.retry_delay = delay;
+        self
     }
 
     pub fn settings(&self) -> &Settings {
@@ -292,31 +334,117 @@ impl Client {
         limit: Option<u32>,
         json_schema: Option<(&str, &Value)>,
     ) -> Result<Answer, ModelError> {
+        loop {
+            let mode = self.json_mode.load(Ordering::Relaxed);
+            match self
+                .send_retrying(system, messages, limit, json_schema, mode)
+                .await
+            {
+                // An OpenAI-compatible endpoint that refuses a structured-output format is asked
+                // with the next one; the schema stays in the instructions and the check.
+                Err(ModelError::Status(400 | 422))
+                    if json_schema.is_some()
+                        && self.settings.protocol == Protocol::OpenAi
+                        && mode < JSON_PROMPT =>
+                {
+                    tracing::info!(
+                        mode,
+                        "endpoint refused the structured-output format, asking with the next one"
+                    );
+                    let _ = self.json_mode.compare_exchange(
+                        mode,
+                        mode + 1,
+                        Ordering::Relaxed,
+                        Ordering::Relaxed,
+                    );
+                }
+                other => return other,
+            }
+        }
+    }
+
+    /// One request, asked again while the endpoint is busy or briefly unreachable.
+    async fn send_retrying(
+        &self,
+        system: &str,
+        messages: &[Message],
+        limit: Option<u32>,
+        json_schema: Option<(&str, &Value)>,
+        mode: u8,
+    ) -> Result<Answer, ModelError> {
+        let mut delay = self.retry_delay;
+        let mut retry = 0;
+        loop {
+            match self
+                .send_once(system, messages, limit, json_schema, mode)
+                .await
+            {
+                Err(Failure::Transient(_, wait)) if retry < RETRIES => {
+                    let wait = wait.unwrap_or(delay).min(MAX_RETRY_AFTER);
+                    tracing::info!(
+                        retry = retry + 1,
+                        wait_ms = wait.as_millis() as u64,
+                        "language model busy, asking again"
+                    );
+                    tokio::time::sleep(wait).await;
+                    retry += 1;
+                    delay = delay.saturating_mul(2);
+                }
+                Err(Failure::Transient(error, _) | Failure::Final(error)) => return Err(error),
+                Ok(answer) => return Ok(answer),
+            }
+        }
+    }
+
+    async fn send_once(
+        &self,
+        system: &str,
+        messages: &[Message],
+        limit: Option<u32>,
+        json_schema: Option<(&str, &Value)>,
+        mode: u8,
+    ) -> Result<Answer, Failure> {
         let request = match self.settings.protocol {
             Protocol::Anthropic => {
                 self.anthropic_request(system, messages, limit.unwrap_or(MAX_TOKENS))
             }
-            Protocol::OpenAi => self.openai_request(system, messages, limit, json_schema),
+            Protocol::OpenAi => self.openai_request(system, messages, limit, json_schema, mode),
         };
         let response = request.send().await.map_err(|err| {
             tracing::warn!(error = %err, "language model unreachable");
-            ModelError::Unreachable
+            // A refused connection may be a restart; a request that timed out is not tried again.
+            if err.is_connect() {
+                Failure::Transient(ModelError::Unreachable, None)
+            } else {
+                Failure::Final(ModelError::Unreachable)
+            }
         })?;
         let status = response.status();
         if !status.is_success() {
+            let retry_after = response
+                .headers()
+                .get(reqwest::header::RETRY_AFTER)
+                .and_then(|value| value.to_str().ok())
+                .and_then(|value| value.trim().parse::<u64>().ok())
+                .map(Duration::from_secs);
             let body = response.text().await.unwrap_or_default();
             let excerpt: String = body.chars().take(300).collect();
             tracing::warn!(status = status.as_u16(), body = %excerpt, "language model refused");
-            return Err(ModelError::Status(status.as_u16()));
+            return Err(if TRANSIENT.contains(&status.as_u16()) {
+                Failure::Transient(ModelError::Status(status.as_u16()), retry_after)
+            } else {
+                Failure::Final(ModelError::Status(status.as_u16()))
+            });
         }
         let body: Value = response.json().await.map_err(|err| {
             tracing::warn!(error = %err, "language model answered something other than JSON");
-            ModelError::Unreadable
+            Failure::Final(ModelError::Unreadable)
         })?;
         let answer = match self.settings.protocol {
             Protocol::Anthropic => read_anthropic(&body),
             Protocol::OpenAi => read_openai(&body),
-        }?;
+        }
+        .map_err(Failure::Final)?;
         Ok(Answer {
             model: answer.model.unwrap_or_else(|| self.settings.model.clone()),
             text: answer.text,
@@ -354,6 +482,7 @@ impl Client {
         messages: &[Message],
         limit: Option<u32>,
         json_schema: Option<(&str, &Value)>,
+        mode: u8,
     ) -> reqwest::RequestBuilder {
         let mut all = vec![json!({ "role": "system", "content": system })];
         all.extend(messages_json(messages));
@@ -361,18 +490,66 @@ impl Client {
         if let Some(limit) = limit {
             body["max_tokens"] = json!(limit);
         }
-        // OpenAI-compatible endpoints, Ollama's included, hold the answer to the schema.
-        if let Some((name, schema)) = json_schema {
-            body["response_format"] = json!({
-                "type": "json_schema",
-                "json_schema": { "name": name, "schema": schema },
-            });
+        // OpenAI-compatible endpoints, Ollama's included, hold the answer to the schema; one that
+        // refuses it gets plain JSON output, then the instructions alone.
+        match (json_schema, mode) {
+            (Some((name, schema)), JSON_SCHEMA) => {
+                body["response_format"] = json!({
+                    "type": "json_schema",
+                    "json_schema": { "name": name, "schema": schema },
+                });
+            }
+            (Some(_), JSON_OBJECT) => body["response_format"] = json!({ "type": "json_object" }),
+            _ => {}
         }
         self.http
             .post(&self.settings.url)
             .bearer_auth(&self.settings.api_key)
             .json(&body)
     }
+}
+
+/// Why one request failed: worth asking again after a wait (with the endpoint's `Retry-After`),
+/// or not.
+enum Failure {
+    Transient(ModelError, Option<Duration>),
+    Final(ModelError),
+}
+
+/// The URL requests are posted to: a base URL given without its protocol's path gets it
+/// (`http://localhost:11434` → `…/v1/chat/completions`, `https://api.anthropic.com/v1` →
+/// `…/v1/messages`); any other path is kept as given.
+fn endpoint(mut url: Url, protocol: Protocol) -> String {
+    let tail = match protocol {
+        Protocol::Anthropic => "messages",
+        Protocol::OpenAi => "chat/completions",
+    };
+    let path = url.path().trim_end_matches('/').to_owned();
+    if path.is_empty() {
+        url.set_path(&format!("/v1/{tail}"));
+    } else if path.ends_with("/v1") {
+        url.set_path(&format!("{path}/{tail}"));
+    }
+    url.to_string()
+}
+
+/// The answer without a reasoning model's thinking: `<think>…</think>` blocks (Qwen, DeepSeek R1
+/// and others served by Ollama write them in the answer), and an unclosed one at the end.
+fn without_thinking(text: &str) -> String {
+    let mut rest = text;
+    let mut kept = String::with_capacity(text.len());
+    loop {
+        let Some(start) = rest.find("<think>") else {
+            kept.push_str(rest);
+            break;
+        };
+        kept.push_str(&rest[..start]);
+        match rest[start..].find("</think>") {
+            Some(end) => rest = &rest[start + end + "</think>".len()..],
+            None => break,
+        }
+    }
+    kept
 }
 
 fn messages_json(messages: &[Message]) -> Vec<Value> {
@@ -460,7 +637,7 @@ fn read_openai(body: &Value) -> Result<Read, ModelError> {
 }
 
 fn read(text: String, model: Option<&str>, tokens: Tokens) -> Result<Read, ModelError> {
-    let text = text.trim().to_owned();
+    let text = without_thinking(&text).trim().to_owned();
     if text.is_empty() {
         return Err(ModelError::Unreadable);
     }
