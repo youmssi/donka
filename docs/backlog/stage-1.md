@@ -1463,7 +1463,7 @@ Confirmed 2026-11-11, at DNK-66 entry:
 - [x] Discover: what Donka does, the architecture diagrams, the four packs as use cases, the architecture decisions that matter to a customer
 - [x] The home page opens on a diagram of how the pieces connect: the customer's core banking system and channels call the Runtime, which serves decisions and records them in Studio; Studio feeds the documentation and API reference, the CLI and its MCP bridge, and Fieldkit. Drawn in Mermaid or as a component, in English and French, light and dark, readable at 390 px
 - [x] Get started: the five-minute first decision (DNK-64) and from a pack to production
-- [ ] Integrate: Runtime API, connectors and core banking (DNK-63), identity providers, CLI and CI/CD
+- [x] Integrate: Runtime API, connectors and core banking (DNK-63), identity providers, CLI and CI/CD
 - [x] Operate: install, upgrade (DNK-64), backup and restore (DNK-50), secrets (DNK-65), monitoring
 - [x] Security and compliance: encryption and keys, access control and audit, personal data, and answers to a typical bank security questionnaire
 - [x] Reference: generated API and CLI pages, every configuration variable, the artifact format, release notes
