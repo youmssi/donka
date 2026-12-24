@@ -1037,6 +1037,27 @@ whose published results wait for the owner's paid-API runs.
 
 ---
 
+### DNK-118 — The rules' JavaScript sandbox on a patched QuickJS
+
+**Type:** security · **Repos:** S, R, zen · **Dependencies:** none · **Size:** S
+
+#### Why
+RUSTSEC-2026-0709, published 2026-12-21: `rquickjs-sys` before 0.15 vendors a quickjs-ng
+snapshot with known use-after-free bugs. A decision's function node runs the editor's JavaScript
+in it, in Studio's simulator and in every Runtime, and `cargo audit` fails Studio's and the
+Runtime's CI until it is upgraded.
+
+#### Acceptance criteria
+- [x] The zen fork uses rquickjs 0.15 and its engine tests pass, the JavaScript and TypeScript function nodes included
+- [x] Studio and the Runtime build on the same zen commit (the engine drift check), and `cargo audit` passes in both
+
+Built 2026-12-24: youmssi/zen#5 (rquickjs 0.15: the module loader takes import attributes, a
+queued job's error becomes a function error, a `Proxy` reads as `"[Proxy]"`); the Runtime and
+Studio pin its commit. The npm advisories published the same week (parse5, probe-image-size) are
+overridden to their patched releases.
+
+---
+
 ## Later candidates (not agreed)
 
 Kept for the phase-entry discussion; each needs its own story and the owner's agreement.
