@@ -7098,7 +7098,7 @@ dependencies = [
 [[package]]
 name = "zen-engine"
 version = "2.1.6"
-source = "git+https://github.com/youmssi/zen?rev=12044f1fc2f83e04dc0f54b97302f95a16ef640a#12044f1fc2f83e04dc0f54b97302f95a16ef640a"
+source = "git+https://github.com/youmssi/zen?rev=e0998e1314e7523c71bf77ce835200fc9b5e6c55#e0998e1314e7523c71bf77ce835200fc9b5e6c55"
 dependencies = [
  "ahash",
  "anyhow",
@@ -7140,7 +7140,7 @@ dependencies = [
 [[package]]
 name = "zen-expression"
 version = "2.1.6"
-source = "git+https://github.com/youmssi/zen?rev=12044f1fc2f83e04dc0f54b97302f95a16ef640a#12044f1fc2f83e04dc0f54b97302f95a16ef640a"
+source = "git+https://github.com/youmssi/zen?rev=e0998e1314e7523c71bf77ce835200fc9b5e6c55#e0998e1314e7523c71bf77ce835200fc9b5e6c55"
 dependencies = [
  "ahash",
  "anyhow",
@@ -7170,7 +7170,7 @@ dependencies = [
 [[package]]
 name = "zen-macros"
 version = "2.1.6"
-source = "git+https://github.com/youmssi/zen?rev=12044f1fc2f83e04dc0f54b97302f95a16ef640a#12044f1fc2f83e04dc0f54b97302f95a16ef640a"
+source = "git+https://github.com/youmssi/zen?rev=e0998e1314e7523c71bf77ce835200fc9b5e6c55#e0998e1314e7523c71bf77ce835200fc9b5e6c55"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -7181,7 +7181,7 @@ dependencies = [
 [[package]]
 name = "zen-tmpl"
 version = "2.1.6"
-source = "git+https://github.com/youmssi/zen?rev=12044f1fc2f83e04dc0f54b97302f95a16ef640a#12044f1fc2f83e04dc0f54b97302f95a16ef640a"
+source = "git+https://github.com/youmssi/zen?rev=e0998e1314e7523c71bf77ce835200fc9b5e6c55#e0998e1314e7523c71bf77ce835200fc9b5e6c55"
 dependencies = [
  "serde",
  "serde_json",
@@ -7192,7 +7192,7 @@ dependencies = [
 [[package]]
 name = "zen-types"
 version = "2.1.6"
-source = "git+https://github.com/youmssi/zen?rev=12044f1fc2f83e04dc0f54b97302f95a16ef640a#12044f1fc2f83e04dc0f54b97302f95a16ef640a"
+source = "git+https://github.com/youmssi/zen?rev=e0998e1314e7523c71bf77ce835200fc9b5e6c55#e0998e1314e7523c71bf77ce835200fc9b5e6c55"
 dependencies = [
  "ahash",
  "hipstr",
