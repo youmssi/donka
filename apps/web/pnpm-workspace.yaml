@@ -18,3 +18,9 @@ overrides:
   # Reading a workbook is the path that extracts, and nothing here does: the backend is Rust
   # and the browser bundle drops it. Pinned rather than excepted so the tree is clean.
   'exceljs>unzipper': 0.12.5
+  # parse5 before 8.1.1 can be made to loop on a crafted surrogate pair (high, 2026-12); it
+  # reaches us through Scalar's API reference and jsdom in tests. Same major.
+  parse5: 8.1.1
+  # Storybook's Next.js plugin reads image sizes with probe-image-size; 7.4.0 blocks on a
+  # crafted EXIF block (high, 2026-12). Development only.
+  probe-image-size: 7.5.0
