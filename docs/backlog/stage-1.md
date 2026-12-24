@@ -1546,7 +1546,7 @@ source:
 - [x] Studio's decision-log search and replay stay within their targets on a database holding the retention period's volume
   - Confirmed sample: 100,000 encrypted records across 60 monthly partitions; [three reference runs](https://github.com/youmssi/donka/actions/runs/41121411427) plus [EPYC 9V45 calibration](https://github.com/youmssi/donka/actions/runs/41183908484/attempts/1) measured 60,000 requests with no errors. Search p95 is 3.10–40.87 ms and replay 4.24–6.06 ms across the recorded CPU profiles. The script, hardware-specific baselines and exact method are in `docs/performance.md` and `docs/performance.json`; no full-volume capacity claim.
 - [x] CI runs a shortened version and fails when a target regresses beyond a stated margin
-- [ ] The targets and results are published in the documentation (DNK-66)
+- [x] The targets and results are published in the documentation (DNK-66) — the documentation site's *Performance* page (EN/FR) links the report and the per-CPU baseline
 
 #### Out of scope
 Tuning beyond what the measurements show is needed; customer-specific capacity planning.
@@ -1696,7 +1696,7 @@ deferral does not authorize a pilot or production deployment.
 - [x] Saving a contract with a field that holds or looks like a card number is refused, and the PCI DSS scope statement is published
 - [x] Each compliance matrix lists every requirement with its evidence, its owner (Donka, customer, shared) and its status; gaps become stories or written exceptions; legal texts are cited from their official sources
 - [x] A WCAG 2.2 AA self-assessment of Studio's screens is part of the dossier
-- [ ] The questionnaire answer pack (EN/FR) and the dossier appear on the Trust page (DNK-66) — the pack is written (`docs/security/questionnaire.md` and `.fr.md`); appearance waits for DNK-66
+- [x] The questionnaire answer pack (EN/FR) and the dossier appear on the Trust page (DNK-66) — the pack is written (`docs/security/questionnaire.md` and `.fr.md`); both are on the documentation site's *Trust and security* page (EN/FR)
 
 #### Out of scope
 ISO/IEC 27001 and SOC 2 Type II certification of the company, and third-party verification of

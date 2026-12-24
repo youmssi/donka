@@ -756,7 +756,7 @@ released product exactly.
 - [ ] Each repository's README says what the product is, shows it, gives a quick start that works copied against the latest release, and links to the documentation, the licence and the security policy, with CI, release and Scorecard badges
 - [ ] Every page of the documentation site is checked against the published releases: its commands run, outdated content is fixed, in English and French
 - [ ] The "Get started" and "Integrate" sections of DNK-66 are complete
-- [ ] Links are checked in CI in every repository
+- [x] Links are checked in CI in every repository — Studio (#212), the Runtime, the CLI, Fieldkit and the documentation site, with a weekly check of outside links
 - [ ] The documentation site is deployed on Vercel from the tagged releases
 
 ---
@@ -801,11 +801,19 @@ will serve AI authoring. The tool wraps `donka-admin init` and the installation'
 it adds nothing a customer installation does not have, except Fieldkit and Ollama beside it.
 
 #### Acceptance criteria
-- [ ] `workspace/get.sh` clones, or brings up to date, every Donka repository in one folder; a private repository the developer cannot reach is skipped with what to do, and the rest works
-- [ ] `./donka-local` offers, in English or French, the demo, an installation from zero and the development services, plus status, logs, stop, reset and update; every choice is also an option, so a script or CI runs it without questions
-- [ ] The demo runs Studio, the Runtime and Fieldkit, built from the workspace or from the published images, connected: Studio writes Fieldkit's two tokens at its first start, Fieldkit shows the retail-credit form, its request is decided by the Runtime and recorded in Studio
-- [ ] `donka-admin init --explain anthropic|openai --explain-url --explain-model` sets the language model without questions, its key read from `DONKA_EXPLAIN_API_KEY`; `donka-local` offers none, Ollama (the model downloaded once, explained through its OpenAI-compatible endpoint) or a paid API, its key asked without being shown
-- [ ] The installation guide (EN/FR) documents both commands; CI runs the demo without questions and checks the journey
+- [x] `workspace/get.sh` clones, or brings up to date, every Donka repository in one folder; a private repository the developer cannot reach is skipped with what to do, and the rest works
+- [x] `./donka-local` offers, in English or French, the demo, an installation from zero and the development services, plus status, logs, stop, reset and update; every choice is also an option, so a script or CI runs it without questions
+- [x] The demo runs Studio, the Runtime and Fieldkit, built from the workspace or from the published images, connected: Studio writes Fieldkit's two tokens at its first start, Fieldkit shows the retail-credit form, its request is decided by the Runtime and recorded in Studio
+- [x] `donka-admin init --explain anthropic|openai --explain-url --explain-model` sets the language model without questions, its key read from `DONKA_EXPLAIN_API_KEY`; `donka-local` offers none, Ollama (the model downloaded once, explained through its OpenAI-compatible endpoint) or a paid API, its key asked without being shown
+- [x] The installation guide (EN/FR) documents both commands; CI runs the demo without questions and checks the journey
+
+Built 2026-12-20 (#197): `workspace/get.sh`, `workspace/donka-local` (menu and options, EN/FR,
+`--ai none|ollama|api` with the key read without being shown), `donka-admin init --explain …`,
+`docs/local.md` and `.fr.md` linked from the installation guide. CI's image job runs
+`scripts/check-local.sh` on every pull request: the demo starts without questions and the
+retail-credit journey is decided by the Runtime and recorded in Studio. Fieldkit's repository is
+private, so Studio's CI has no Fieldkit image and sends what Fieldkit sends, with the tokens Studio
+wrote for it; with Fieldkit's image (`--images local`) the check drives Fieldkit itself.
 
 ---
 
