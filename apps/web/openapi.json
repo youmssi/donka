@@ -4908,6 +4908,32 @@
         ],
         "type": "object"
       },
+      "StartDraftAnalysisBody": {
+        "properties": {
+          "content": {
+            "description": "The decision as the playground has it: the editor's draft or a proposal's graph.",
+            "type": "object"
+          },
+          "decisionKey": {
+            "type": "string"
+          },
+          "from": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "until": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decisionKey",
+          "content",
+          "from",
+          "until"
+        ],
+        "type": "object"
+      },
       "StatusRequest": {
         "properties": {
           "status": {
@@ -7643,6 +7669,78 @@
         "summary": "Renames the project or changes its description (owners). The key never changes.",
         "tags": [
           "projects"
+        ]
+      }
+    },
+    "/projects/{project_id}/analysis": {
+      "post": {
+        "operationId": "start_draft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartDraftAnalysisBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Only project owners can start analyses"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The draft cannot be read, or no outcome field is configured"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Analysis is disabled"
+          }
+        },
+        "summary": "Queues the same bounded comparison for a draft from the playground (DNK-58): production's\nrelease with this decision replaced, against what production decided. The draft is not saved.",
+        "tags": [
+          "analysis"
         ]
       }
     },

@@ -27,6 +27,7 @@ import {
   type Texts,
 } from './contract';
 import { simulateDecision } from './decision.service';
+import { PlaygroundAnalysis } from './playground-analysis';
 import { connectorNodes, contextOf, resultWording, traceSteps, visibleFields, type Answers } from './playground';
 import type { SimulationResult } from './schema';
 
@@ -265,6 +266,13 @@ function Playground({ project, decision, graph }: PlaygroundSheetProps) {
           ) : null}
         </div>
       ) : null}
+
+      <PlaygroundAnalysis
+        project={project}
+        decisionKey={decision.key}
+        draft={graph}
+        proposal={compare && proposal?.proposal ? proposal.proposal.graph : null}
+      />
     </>
   );
 }

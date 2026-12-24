@@ -5,3 +5,6 @@ export { EnvironmentsPage } from './environments-page';
 export { ReleasesPage } from './releases-page';
 export type { EnvironmentName } from './schema';
 export { useReleaseList } from './useReleases';
+export { JobResult as AnalysisResult, initialDates as analysisDates } from './analysis-panel';
+export { cancelAnalysis, getAnalysis, startDraftAnalysis } from './release.service';
+export type { AnalysisJob } from './schema';

@@ -179,9 +179,17 @@ An owner reviewing a proposed diff in the playground should see its impact on re
 decisions before accepting it, not only after a release is requested.
 
 #### Acceptance criteria
-- [ ] A proposed or edited draft can be run against recorded decisions with the DNK-56 job, from the playground
-- [ ] The result sits next to the diff, with the same limits, audit and wording as DNK-56
-- [ ] Strings in English and French; tests cover each criterion above
+- [x] A proposed or edited draft can be run against recorded decisions with the DNK-56 job, from the playground
+- [x] The result sits next to the diff, with the same limits, audit and wording as DNK-56
+- [x] Strings in English and French; tests cover each criterion above
+
+Built 2026-12-24: `POST /projects/{id}/analysis` takes the decision as the playground has it and
+runs the DNK-56 job on production's release with that one decision replaced, against what
+production decided; owners only, the same record limit, the same `analysis.run_started` and
+`analysis.run_completed` audit (marked `source: draft`), and the draft is not stored. The
+playground's *Past decisions* section runs the editor's draft or the proposal beside it and shows
+the approval's result view, worded the same (`apps/app/tests/analysis.rs`,
+`playground-analysis.test.tsx`).
 
 ---
 

@@ -58,6 +58,51 @@ pub async fn start(
     Ok((StatusCode::ACCEPTED, Json(job)))
 }
 
+#[derive(Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct StartDraftAnalysisBody {
+    pub decision_key: String,
+    /// The decision as the playground has it: the editor's draft or a proposal's graph.
+    #[schema(value_type = Object)]
+    pub content: serde_json::Value,
+    pub from: DateTime<Utc>,
+    pub until: DateTime<Utc>,
+}
+
+/// Queues the same bounded comparison for a draft from the playground (DNK-58): production's
+/// release with this decision replaced, against what production decided. The draft is not saved.
+#[utoipa::path(
+    post,
+    path = "/projects/{project_id}/analysis",
+    tag = "analysis",
+    params(("project_id" = Uuid, Path)),
+    request_body = StartDraftAnalysisBody,
+    responses(
+        (status = 202, body = donka_analysis::Job),
+        (status = 403, description = "Only project owners can start analyses", body = ErrorBody),
+        (status = 422, description = "The draft cannot be read, or no outcome field is configured", body = ErrorBody),
+        (status = 503, description = "Analysis is disabled", body = ErrorBody),
+    )
+)]
+pub async fn start_draft(
+    State(state): State<AppState>,
+    ProjectAccess(access): ProjectAccess,
+    ApiJson(body): ApiJson<StartDraftAnalysisBody>,
+) -> Result<(StatusCode, Json<donka_analysis::Job>), ApiError> {
+    state.licensing.require(Module::Analysis)?;
+    let job = state
+        .analysis
+        .start_draft(
+            &access,
+            body.decision_key,
+            body.content,
+            body.from,
+            body.until,
+        )
+        .await?;
+    Ok((StatusCode::ACCEPTED, Json(job)))
+}
+
 /// Returns the most recent run for an approval, if one exists.
 #[utoipa::path(
     get,

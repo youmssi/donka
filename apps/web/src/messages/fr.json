@@ -1916,6 +1916,9 @@
       "favourable": "Favorable",
       "review": "À examiner",
       "unfavourable": "Défavorable"
-    }
+    },
+    "pastTitle": "Décisions passées",
+    "pastDescription": "Faites tourner le brouillon, ou la proposition à côté, sur ce que la production a décidé pendant une période, et voyez qui il déplacerait.",
+    "pastSubject": "Version à faire tourner"
   }
 }

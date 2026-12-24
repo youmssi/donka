@@ -387,6 +387,7 @@ pub fn router(state: AppState, api_base_path: &str, web_dir: Option<&Path>) -> R
             routes::analysis::latest_for_approval
         ))
         .routes(routes!(routes::analysis::get, routes::analysis::cancel))
+        .routes(routes!(routes::analysis::start_draft))
         .routes(routes!(
             routes::analysis::take_snapshot,
             routes::analysis::snapshots
