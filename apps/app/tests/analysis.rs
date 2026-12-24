@@ -842,3 +842,113 @@ async fn a_run_reads_at_most_its_limit_and_keeps_no_personal_input(db: PgPool) {
         );
     }
 }
+
+/// The playground (DNK-58): an owner runs a draft that is neither saved nor released against the
+/// records production decided, with the same limits, audit and result as a run for an approval.
+#[sqlx::test(migrator = "donka_db::MIGRATOR")]
+async fn an_owner_runs_a_playground_draft_against_what_production_decided(db: PgPool) {
+    let app = with_database(db.clone());
+    let (admin, alan, p, live, _decision) = in_production(&app).await;
+    let at = now(&app);
+    let body = |content: Value| {
+        json!({
+            "decisionKey": "limit",
+            "content": content,
+            "from": at - Duration::hours(1),
+            "until": at + Duration::hours(1),
+        })
+    };
+
+    // Like a run for an approval, it needs the outcome field first.
+    let unconfigured = call(
+        &app,
+        "POST",
+        &format!("/projects/{p}/analysis"),
+        Some(body(proposed())),
+        &admin,
+    )
+    .await;
+    assert_eq!(
+        unconfigured.status,
+        StatusCode::UNPROCESSABLE_ENTITY,
+        "{}",
+        unconfigured.body
+    );
+    outcome_field(&app, &admin, &p).await;
+    // Production's decisions, recorded once the outcome field is set.
+    let token = production_token(&app, &admin).await;
+    let batch = json!([
+        record(&p, &live, at, 12, 10),
+        record(&p, &live, at + Duration::seconds(1), 42, 10),
+        record(&p, &live, at + Duration::seconds(2), 5, 0),
+    ]);
+    assert_eq!(feed(&app, &token, batch).await.status, StatusCode::OK);
+
+    // Only owners: an editor or a viewer is refused before anything is read.
+    let vera = signed_in_user(&app, VIEWER, false).await;
+    let added = call(
+        &app,
+        "POST",
+        &format!("/projects/{p}/members"),
+        Some(json!({ "email": VIEWER, "role": "editor" })),
+        &admin,
+    )
+    .await;
+    assert_eq!(added.status, StatusCode::CREATED, "{}", added.body);
+    let refused = call(
+        &app,
+        "POST",
+        &format!("/projects/{p}/analysis"),
+        Some(body(proposed())),
+        &vera,
+    )
+    .await;
+    assert_eq!(refused.status, StatusCode::FORBIDDEN, "{}", refused.body);
+
+    // A draft the engine cannot read is refused at once, naming the decision.
+    let broken = call(
+        &app,
+        "POST",
+        &format!("/projects/{p}/analysis"),
+        Some(body(json!({ "nodes": "not a list" }))),
+        &alan,
+    )
+    .await;
+    assert_eq!(
+        broken.status,
+        StatusCode::UNPROCESSABLE_ENTITY,
+        "{}",
+        broken.body
+    );
+    assert!(broken.body.to_string().contains("limit"), "{}", broken.body);
+
+    let queued = call(
+        &app,
+        "POST",
+        &format!("/projects/{p}/analysis"),
+        Some(body(proposed())),
+        &alan,
+    )
+    .await;
+    assert_eq!(queued.status, StatusCode::ACCEPTED, "{}", queued.body);
+    assert_eq!(queued.body["status"], "queued");
+    let job = queued.body["id"].as_str().unwrap().to_owned();
+    let finished = settled(&app, &alan, &p, &job).await;
+    assert_eq!(finished["status"], "succeeded", "{finished}");
+    let result = &finished["result"];
+    assert_eq!(result["recordsCompared"], 3, "{finished}");
+    assert_eq!(result["before"], json!({ "0": 1, "10": 2 }), "{finished}");
+    assert_eq!(result["after"], json!({ "0": 1, "20": 2 }), "{finished}");
+
+    // Recorded like any run, and said to come from a draft.
+    let started = audit_of(&app, &admin, &p, "analysis.run_started").await;
+    assert_eq!(started["total"], 1, "{started}");
+    assert_eq!(
+        started["items"][0]["details"]["source"], "draft",
+        "{started}"
+    );
+    assert_eq!(
+        audit_of(&app, &admin, &p, "analysis.run_completed").await["total"],
+        1
+    );
+}

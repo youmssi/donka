@@ -1916,6 +1916,9 @@
       "favourable": "Favourable",
       "review": "Review",
       "unfavourable": "Unfavourable"
-    }
+    },
+    "pastTitle": "Past decisions",
+    "pastDescription": "Run the draft, or the proposal beside it, against what production decided over a period, and see who it would move.",
+    "pastSubject": "Version to run"
   }
 }

@@ -363,6 +363,9 @@ impl From<donka_analysis::AnalysisError> for ApiError {
                 Self::InvalidRequest("until must be later than from".into())
             }
             donka_analysis::AnalysisError::DecisionNotInRelease(key) => Self::DecisionNotFound(key),
+            donka_analysis::AnalysisError::InvalidDraft { key, message } => {
+                Self::InvalidDecision { key, message }
+            }
             donka_analysis::AnalysisError::Project(error) => error.into(),
             donka_analysis::AnalysisError::Release(error) => error.into(),
             donka_analysis::AnalysisError::DecisionLog(error) => error.into(),

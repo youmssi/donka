@@ -676,6 +676,26 @@ export interface paths {
     patch: operations['update'];
     trace?: never;
   };
+  '/projects/{project_id}/analysis': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Queues the same bounded comparison for a draft from the playground (DNK-58): production's
+     *     release with this decision replaced, against what production decided. The draft is not saved.
+     */
+    post: operations['start_draft'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/projects/{project_id}/analysis/{job_id}': {
     parameters: {
       query?: never;
@@ -3997,6 +4017,15 @@ export interface components {
       /** Format: date-time */
       until: string;
     };
+    StartDraftAnalysisBody: {
+      /** @description The decision as the playground has it: the editor's draft or a proposal's graph. */
+      content: Record<string, never>;
+      decisionKey: string;
+      /** Format: date-time */
+      from: string;
+      /** Format: date-time */
+      until: string;
+    };
     StatusRequest: {
       status: components['schemas']['RequestStatus'];
     };
@@ -5843,6 +5872,58 @@ export interface operations {
       };
       /** @description Archived (PROJECT_ARCHIVED) */
       409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  start_draft: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['StartDraftAnalysisBody'];
+      };
+    };
+    responses: {
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Job'];
+        };
+      };
+      /** @description Only project owners can start analyses */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description The draft cannot be read, or no outcome field is configured */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description Analysis is disabled */
+      503: {
         headers: {
           [name: string]: unknown;
         };
