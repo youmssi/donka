@@ -402,6 +402,22 @@ function useSentence(event: AuditEvent): string {
       return t('intakeRuleCreated');
     case 'intake_rule.removed':
       return t('intakeRuleRemoved');
+    case 'verification_settings.changed':
+      return t('verificationSettingsChanged', { key: detail(event, 'decisionKey') });
+    case 'intake_customer.looked_up':
+      return t('intakeCustomerLookedUp', { reference: detail(event, 'reference') });
+    case 'intake_documents.recorded':
+      return t('intakeDocumentsRecorded', { reference: detail(event, 'reference') });
+    case 'intake_request.verified':
+      return t('intakeRequestVerified', { reference: detail(event, 'reference'), state: detail(event, 'state') });
+    case 'intake_request.screening_hit':
+      return t('intakeScreeningHit', { reference: detail(event, 'reference') });
+    case 'intake_request.overridden':
+      return t('intakeRequestOverridden', { reference: detail(event, 'reference') });
+    case 'intake_override.confirmed':
+      return t('intakeOverrideConfirmed', { reference: detail(event, 'reference') });
+    case 'intake_sheet.exported':
+      return t('intakeSheetExported', { reference: detail(event, 'reference') });
     case 'intake_callbacks.erased':
       return t('intakeCallbacksErased', { requests: detail(event, 'requests'), days: detail(event, 'delayDays') });
     case 'authoring_document.uploaded':

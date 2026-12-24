@@ -2,8 +2,30 @@
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { assignRequest, getFollowUp, listCalls, listQueue, logCall, moveRequest } from './intake.service';
-import type { CallOutcome, QueueFilters, RequestStatus } from './schema';
+import {
+  assignRequest,
+  confirmOverride,
+  getFollowUp,
+  listCalls,
+  listQueue,
+  listVerificationSettings,
+  logCall,
+  lookUpCustomer,
+  moveRequest,
+  overrideRequest,
+  preAssessmentSheet,
+  recordDocuments,
+  saveVerificationSettings,
+  verifyRequest,
+} from './intake.service';
+import type {
+  CallOutcome,
+  DocumentCheck,
+  QueueFilters,
+  RequestOutcome,
+  RequestStatus,
+  VerificationSettingsChange,
+} from './schema';
 
 /** The queue refreshes on its own, so new requests show without reloading the page. */
 export const REFRESH_MS = 15_000;
@@ -13,6 +35,9 @@ const keys = {
   list: (projectId: string, filters: QueueFilters, offset: number) =>
     ['project', projectId, 'intake', 'list', filters, offset] as const,
   calls: (projectId: string, id: string) => ['project', projectId, 'intake', 'calls', id] as const,
+  /** The request as the decision log's request page holds it, verification included. */
+  request: (projectId: string, id: string) => ['project', projectId, 'requests', id] as const,
+  settings: (projectId: string) => ['project', projectId, 'verification-settings'] as const,
 };
 
 export function useQueue(projectId: string, filters: QueueFilters, me: string, offset: number) {
@@ -53,5 +78,44 @@ export function useFollowUp(projectId: string, id: string) {
         logCall(projectId, id, outcome, nextAppointment),
       onSuccess: refresh,
     }),
+  };
+}
+
+export function useVerificationSettings(projectId: string) {
+  return useQuery({ queryKey: keys.settings(projectId), queryFn: () => listVerificationSettings(projectId) });
+}
+
+export function useSaveVerificationSettings(projectId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (change: VerificationSettingsChange) => saveVerificationSettings(projectId, change),
+    onSuccess: () => void client.invalidateQueries({ queryKey: keys.settings(projectId) }),
+  });
+}
+
+/** What an officer does to verify a request (DNK-82); each step refreshes the request and the queue. */
+export function useVerification(projectId: string, id: string) {
+  const client = useQueryClient();
+  const refresh = () => {
+    void client.invalidateQueries({ queryKey: keys.request(projectId, id) });
+    void client.invalidateQueries({ queryKey: keys.queue(projectId) });
+  };
+  return {
+    lookup: useMutation({ mutationFn: (customerNumber: string) => lookUpCustomer(projectId, id, customerNumber) }),
+    documents: useMutation({
+      mutationFn: (documents: DocumentCheck[]) => recordDocuments(projectId, id, documents),
+      onSuccess: refresh,
+    }),
+    verify: useMutation({
+      mutationFn: (verified: unknown) => verifyRequest(projectId, id, verified),
+      onSuccess: refresh,
+    }),
+    override: useMutation({
+      mutationFn: ({ outcome, reason }: { outcome: RequestOutcome; reason: string }) =>
+        overrideRequest(projectId, id, outcome, reason),
+      onSuccess: refresh,
+    }),
+    confirm: useMutation({ mutationFn: () => confirmOverride(projectId, id), onSuccess: refresh }),
+    sheet: useMutation({ mutationFn: (language: 'en' | 'fr') => preAssessmentSheet(projectId, id, language) }),
   };
 }

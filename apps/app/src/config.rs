@@ -91,6 +91,11 @@ pub struct Config {
     /// Hours a request from Fieldkit may wait for its first call before its owner is told
     /// (`DONKA_INTAKE_CONTACT_HOURS`, DNK-81).
     pub intake_contact_hours: u32,
+    /// Where the staging and production Runtimes answer Studio, for verification at the branch
+    /// (`DONKA_RUNTIME_URL_STAGING`, `DONKA_RUNTIME_URL_PRODUCTION`, DNK-82). Unset: requests
+    /// cannot be verified in that environment.
+    pub runtime_url_staging: Option<String>,
+    pub runtime_url_production: Option<String>,
     /// Whether production decision impact analysis is available.
     pub analysis_enabled: bool,
     /// Maximum decision-log records one analysis may read (`DONKA_ANALYSIS_MAX_RECORDS`).
@@ -453,6 +458,8 @@ impl Config {
                 .unwrap_or(1825),
             intake_callback_days: positive(&get, "DONKA_INTAKE_CALLBACK_DAYS")?.unwrap_or(30),
             intake_contact_hours: positive(&get, "DONKA_INTAKE_CONTACT_HOURS")?.unwrap_or(24),
+            runtime_url_staging: http_url(&get, "DONKA_RUNTIME_URL_STAGING")?,
+            runtime_url_production: http_url(&get, "DONKA_RUNTIME_URL_PRODUCTION")?,
             analysis_enabled: boolean(&get, "DONKA_ANALYSIS_ENABLED", true)?,
             analysis_max_records: positive(&get, "DONKA_ANALYSIS_MAX_RECORDS")?.unwrap_or(10_000)
                 as usize,
@@ -742,6 +749,21 @@ where
             _ => Err(invalid(var, "must be a positive number")),
         })
         .transpose()
+}
+
+/// An `http://` or `https://` address, when set and not blank.
+fn http_url(
+    get: &impl Fn(&str) -> Option<String>,
+    var: &'static str,
+) -> Result<Option<String>, ConfigError> {
+    match get(var)
+        .map(|v| v.trim().to_owned())
+        .filter(|v| !v.is_empty())
+    {
+        None => Ok(None),
+        Some(url) if url.starts_with("http://") || url.starts_with("https://") => Ok(Some(url)),
+        Some(_) => Err(invalid(var, "must be an http:// or https:// address")),
+    }
 }
 
 /// The largest document the library takes: under the 16 MB cap on a request body.

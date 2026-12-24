@@ -13,7 +13,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Link } from '@/i18n/navigation';
-import { FollowUp } from '@/modules/intake';
+import { FollowUp, Verification } from '@/modules/intake';
 import { ProjectFrame, projectHref, recordHref, type Project } from '@/modules/project';
 
 import { EnvironmentBadge } from './decision-log-page';
@@ -86,6 +86,12 @@ function RequestView({ project, id }: { project: Project; id: string }) {
           <FollowUp project={project} id={request.id} />
         </div>
         <div className="grid min-w-0 gap-6 lg:col-span-2">
+          <Verification
+            project={project}
+            id={request.id}
+            answers={request.answers}
+            verification={request.verification}
+          />
           <JsonCard title={t('answers')} description={t('answersDescription')} value={request.answers} />
           <JsonCard title={t('output')} description={t('outputDescription')} value={request.result} />
         </div>

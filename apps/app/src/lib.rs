@@ -371,6 +371,16 @@ pub fn router(state: AppState, api_base_path: &str, web_dir: Option<&Path>) -> R
         .routes(routes!(routes::queue::log_call, routes::queue::calls))
         .routes(routes!(routes::queue::rules, routes::queue::add_rule))
         .routes(routes!(routes::queue::remove_rule))
+        .routes(routes!(
+            routes::verification::settings,
+            routes::verification::save_settings
+        ))
+        .routes(routes!(routes::verification::verify))
+        .routes(routes!(routes::verification::lookup))
+        .routes(routes!(routes::verification::documents))
+        .routes(routes!(routes::verification::override_result))
+        .routes(routes!(routes::verification::confirm))
+        .routes(routes!(routes::verification::sheet))
         .routes(routes!(routes::documents::list, routes::documents::upload))
         .routes(routes!(routes::documents::read, routes::documents::delete))
         .routes(routes!(routes::documents::versions))

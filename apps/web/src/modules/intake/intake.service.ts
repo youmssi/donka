@@ -1,6 +1,20 @@
 import { attempt, failure, http, success, type ActionResult } from '@/components/shared/api';
 
-import type { AssignmentRule, Call, CallOutcome, QueueFilters, QueueItem, QueueList, RequestStatus } from './schema';
+import type {
+  AssignmentRule,
+  Call,
+  CallOutcome,
+  DocumentCheck,
+  Lookup,
+  QueueFilters,
+  QueueItem,
+  QueueList,
+  RequestOutcome,
+  RequestStatus,
+  Verification,
+  VerificationSettings,
+  VerificationSettingsChange,
+} from './schema';
 
 export const PAGE_SIZE = 50;
 
@@ -79,5 +93,89 @@ export function getFollowUp(projectId: string, id: string): Promise<ActionResult
   return attempt(async () => {
     const response = await http.get(`${requests(projectId)}/${encodeURIComponent(id)}/follow-up`);
     return response.ok ? success(await response.json<QueueItem>()) : failure(response);
+  });
+}
+
+const verification = (projectId: string, id: string) => `${requests(projectId)}/${encodeURIComponent(id)}/verification`;
+
+export function listVerificationSettings(projectId: string): Promise<ActionResult<VerificationSettings[]>> {
+  return attempt(async () => {
+    const response = await http.get(`projects/${encodeURIComponent(projectId)}/verification-settings`);
+    return response.ok ? success(await response.json<VerificationSettings[]>()) : failure(response);
+  });
+}
+
+export function saveVerificationSettings(
+  projectId: string,
+  change: VerificationSettingsChange,
+): Promise<ActionResult<VerificationSettings>> {
+  return attempt(async () => {
+    const response = await http.put(`projects/${encodeURIComponent(projectId)}/verification-settings`, {
+      json: change,
+    });
+    return response.ok ? success(await response.json<VerificationSettings>()) : failure(response);
+  });
+}
+
+export function lookUpCustomer(projectId: string, id: string, customerNumber: string): Promise<ActionResult<Lookup>> {
+  return attempt(async () => {
+    const response = await http.post(`${verification(projectId, id)}/lookup`, { json: { customerNumber } });
+    return response.ok ? success(await response.json<Lookup>()) : failure(response);
+  });
+}
+
+export function recordDocuments(
+  projectId: string,
+  id: string,
+  documents: DocumentCheck[],
+): Promise<ActionResult<Verification>> {
+  return attempt(async () => {
+    const response = await http.put(`${verification(projectId, id)}/documents`, { json: documents });
+    return response.ok ? success(await response.json<Verification>()) : failure(response);
+  });
+}
+
+export function verifyRequest(projectId: string, id: string, verified: unknown): Promise<ActionResult<Verification>> {
+  return attempt(async () => {
+    const response = await http.post(verification(projectId, id), { json: { verified }, timeout: 60_000 });
+    return response.ok ? success(await response.json<Verification>()) : failure(response);
+  });
+}
+
+export function overrideRequest(
+  projectId: string,
+  id: string,
+  outcome: RequestOutcome,
+  reason: string,
+): Promise<ActionResult<Verification>> {
+  return attempt(async () => {
+    const response = await http.post(`${verification(projectId, id)}/override`, { json: { outcome, reason } });
+    return response.ok ? success(await response.json<Verification>()) : failure(response);
+  });
+}
+
+export function confirmOverride(projectId: string, id: string): Promise<ActionResult<Verification>> {
+  return attempt(async () => {
+    const response = await http.post(`${verification(projectId, id)}/confirm`);
+    return response.ok ? success(await response.json<Verification>()) : failure(response);
+  });
+}
+
+export interface SheetFile {
+  blob: Blob;
+  name: string;
+}
+
+/** The request's pre-assessment sheet, as a PDF. */
+export function preAssessmentSheet(
+  projectId: string,
+  id: string,
+  language: 'en' | 'fr',
+): Promise<ActionResult<SheetFile>> {
+  return attempt(async () => {
+    const response = await http.get(`${verification(projectId, id)}/sheet`, { searchParams: { language } });
+    if (!response.ok) return failure(response);
+    const name = response.headers.get('content-disposition')?.match(/filename="([^"]+)"/)?.[1];
+    return success({ blob: await response.blob(), name: name ?? 'pre-assessment.pdf' });
   });
 }

@@ -183,6 +183,38 @@ pub enum Action {
     #[serde(rename = "intake_rule.removed")]
     #[sqlx(rename = "intake_rule.removed")]
     IntakeRuleRemoved,
+    /// An owner set how a product's requests are verified at the branch (DNK-82).
+    #[serde(rename = "verification_settings.changed")]
+    #[sqlx(rename = "verification_settings.changed")]
+    VerificationSettingsChanged,
+    /// An officer looked a customer up in the core banking system for a request (DNK-82).
+    #[serde(rename = "intake_customer.looked_up")]
+    #[sqlx(rename = "intake_customer.looked_up")]
+    IntakeCustomerLookedUp,
+    /// An officer recorded which documents a request has, with their expiry dates (DNK-82).
+    #[serde(rename = "intake_documents.recorded")]
+    #[sqlx(rename = "intake_documents.recorded")]
+    IntakeDocumentsRecorded,
+    /// The release evaluated a request's verified values, after its screening (DNK-82).
+    #[serde(rename = "intake_request.verified")]
+    #[sqlx(rename = "intake_request.verified")]
+    IntakeRequestVerified,
+    /// The screening found a match: the request goes to compliance (DNK-82).
+    #[serde(rename = "intake_request.screening_hit")]
+    #[sqlx(rename = "intake_request.screening_hit")]
+    IntakeScreeningHit,
+    /// An officer overrode a request's verified result, with a reason (DNK-82).
+    #[serde(rename = "intake_request.overridden")]
+    #[sqlx(rename = "intake_request.overridden")]
+    IntakeRequestOverridden,
+    /// A second person confirmed an override (DNK-82).
+    #[serde(rename = "intake_override.confirmed")]
+    #[sqlx(rename = "intake_override.confirmed")]
+    IntakeOverrideConfirmed,
+    /// Someone exported a request's pre-assessment sheet (DNK-82).
+    #[serde(rename = "intake_sheet.exported")]
+    #[sqlx(rename = "intake_sheet.exported")]
+    IntakeSheetExported,
     /// A document was added to the project's library, or a new version of it (DNK-110).
     #[serde(rename = "authoring_document.uploaded")]
     #[sqlx(rename = "authoring_document.uploaded")]
@@ -369,6 +401,14 @@ impl Action {
             Self::IntakeCallLogged => "intake_call.logged",
             Self::IntakeRuleCreated => "intake_rule.created",
             Self::IntakeRuleRemoved => "intake_rule.removed",
+            Self::VerificationSettingsChanged => "verification_settings.changed",
+            Self::IntakeCustomerLookedUp => "intake_customer.looked_up",
+            Self::IntakeDocumentsRecorded => "intake_documents.recorded",
+            Self::IntakeRequestVerified => "intake_request.verified",
+            Self::IntakeScreeningHit => "intake_request.screening_hit",
+            Self::IntakeRequestOverridden => "intake_request.overridden",
+            Self::IntakeOverrideConfirmed => "intake_override.confirmed",
+            Self::IntakeSheetExported => "intake_sheet.exported",
             Self::DocumentUploaded => "authoring_document.uploaded",
             Self::DocumentRead => "authoring_document.read",
             Self::DocumentDeleted => "authoring_document.deleted",

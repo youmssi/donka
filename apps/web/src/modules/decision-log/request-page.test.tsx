@@ -34,6 +34,10 @@ vi.mock('@/modules/intake/intake.service', async (original) => ({
   listCalls: vi.fn(() => Promise.resolve({ ok: true, data: [] })),
 }));
 
+vi.mock('@/modules/identity', () => ({
+  useCurrentUser: () => ({ id: 'u-vera', email: 'vera@bank.example', isAdmin: false, locale: 'en' }),
+}));
+
 vi.mock('@/modules/project/project.service', () => ({
   getProject: vi.fn(),
   getProjectByKey: vi.fn(),
@@ -54,6 +58,12 @@ const request: IntakeRequest = {
   result: { decision: 'pre-qualified' },
   consent: { at: '2026-12-10T09:00:00Z', text: { en: 'We use your answers to study your request.', fr: 'x' } },
   agent: { name: 'Awa Branch', email: 'awa@bank.example' },
+  verification: {
+    documents: [],
+    gaps: [],
+    missingDocuments: [],
+    settings: { decisionKey: 'credit-pme', checklist: [], gapPercent: 10, secondPerson: false },
+  },
 };
 
 beforeEach(() => {
@@ -80,7 +90,8 @@ it('shows the answers, who filled them, the consent and the decision, and that o
   expect(screen.getByText('Assisted')).toBeInTheDocument();
   expect(screen.getByText('Awa Branch · awa@bank.example')).toBeInTheDocument();
   expect(screen.getByText('“We use your answers to study your request.”')).toBeInTheDocument();
-  expect(screen.getByText(/1500000/)).toBeInTheDocument();
+  // The answers, and the declared value under its verified field.
+  expect(screen.getAllByText(/1500000/).length).toBeGreaterThan(0);
   expect(screen.getByText(/pre-qualified/)).toBeInTheDocument();
   expect(screen.getByText(/recorded in the project's audit log/)).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Open the decision' })).toHaveAttribute(

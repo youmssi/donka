@@ -114,7 +114,17 @@
     "DOCUMENT_UNREADABLE": "Ce fichier n’a pas pu être lu. Utilisez un PDF avec du texte, un Word (DOCX), un Markdown ou un fichier texte.",
     "PROPOSAL_NOT_FOUND": "Ce projet n’a pas cette proposition.",
     "PROPOSAL_NOT_READY": "Cette proposition n’attend plus : elle a été acceptée, écartée, ou elle a échoué.",
-    "ASSISTANT_UNAVAILABLE": "L’assistant n’a pas répondu. Votre question est gardée ; réessayez dans un instant."
+    "ASSISTANT_UNAVAILABLE": "L’assistant n’a pas répondu. Votre question est gardée ; réessayez dans un instant.",
+    "RUNTIME_NOT_CONFIGURED": "Studio n'a pas d'adresse pour le Runtime de cet environnement. Un administrateur définit DONKA_RUNTIME_URL_STAGING ou DONKA_RUNTIME_URL_PRODUCTION.",
+    "VERIFICATION_TOKEN_MISSING": "Un propriétaire enregistre d'abord les réglages de vérification de ce produit, pour que Studio puisse appeler le Runtime.",
+    "VERIFICATION_TOKEN_REFUSED": "Le Runtime a refusé le jeton de Studio. Un propriétaire enregistre à nouveau les réglages de vérification pour en émettre un autre.",
+    "DECISION_NOT_SERVED": "Le Runtime ne sert pas une décision que ces réglages nomment. Publiez une version qui la contient.",
+    "RUNTIME_UNAVAILABLE": "Le Runtime est injoignable. Réessayez dans un instant.",
+    "EVALUATION_REFUSED": "Le Runtime a refusé ces valeurs. Vérifiez-les par rapport aux entrées de la décision.",
+    "LOOKUP_NOT_CONFIGURED": "Ce produit n'a pas encore de recherche client. Un propriétaire nomme sa décision dans les réglages de vérification.",
+    "NOT_OVERRIDABLE": "Seule une demande vérifiée, à examiner ou conforme, peut faire l'objet d'une dérogation.",
+    "NOTHING_TO_CONFIRM": "Aucune dérogation n'attend de confirmation.",
+    "SECOND_PERSON_NEEDED": "Un autre membre confirme cette dérogation, pas celui qui l'a faite."
   },
   "validation": {
     "email": "Saisissez une adresse e-mail valide.",
@@ -497,7 +507,10 @@
     "intake_request": {
       "viewed": "Demande ouverte",
       "assigned": "Demande attribuée",
-      "status_changed": "Statut de demande changé"
+      "status_changed": "Statut de demande changé",
+      "verified": "Demande vérifiée",
+      "screening_hit": "Correspondance au filtrage, transmise à la conformité",
+      "overridden": "Résultat vérifié modifié par dérogation"
     },
     "intake_callbacks": {
       "erased": "Numéros de rappel effacés"
@@ -559,6 +572,21 @@
     },
     "authoring_conversation": {
       "asked": "Question posée"
+    },
+    "verification_settings": {
+      "changed": "Réglages de vérification enregistrés"
+    },
+    "intake_customer": {
+      "looked_up": "Client recherché dans le système bancaire"
+    },
+    "intake_documents": {
+      "recorded": "Pièces enregistrées"
+    },
+    "intake_override": {
+      "confirmed": "Dérogation confirmée"
+    },
+    "intake_sheet": {
+      "exported": "Fiche de pré-évaluation exportée"
     }
   },
   "auditSentences": {
@@ -627,7 +655,15 @@
     "proposalRequested": "A demandé à l’assistant de rédiger « {key} » à partir de {documents}",
     "proposalAccepted": "A repris la proposition de l’assistant dans « {key} »",
     "proposalDiscarded": "A écarté la proposition de l’assistant pour « {key} »",
-    "conversationAsked": "A interrogé l’assistant sur « {key} »"
+    "conversationAsked": "A interrogé l’assistant sur « {key} »",
+    "verificationSettingsChanged": "A enregistré la vérification des demandes {key}",
+    "intakeCustomerLookedUp": "A recherché le client de la demande {reference} dans le système bancaire",
+    "intakeDocumentsRecorded": "A enregistré les pièces de la demande {reference}",
+    "intakeRequestVerified": "A vérifié la demande {reference} : {state}",
+    "intakeScreeningHit": "Le filtrage de la demande {reference} a trouvé une correspondance : transmise à la conformité",
+    "intakeRequestOverridden": "A modifié par dérogation le résultat vérifié de la demande {reference}",
+    "intakeOverrideConfirmed": "A confirmé la dérogation de la demande {reference}",
+    "intakeSheetExported": "A exporté la fiche de pré-évaluation de la demande {reference}"
   },
   "ui": {
     "close": "Fermer",
@@ -1920,5 +1956,78 @@
     "pastTitle": "Décisions passées",
     "pastDescription": "Faites tourner le brouillon, ou la proposition à côté, sur ce que la production a décidé pendant une période, et voyez qui il déplacerait.",
     "pastSubject": "Version à faire tourner"
+  },
+  "verification": {
+    "title": "Vérification en agence",
+    "description": "Vérifiez les pièces et chaque valeur déclarée, puis faites décider à nouveau la version sur les valeurs vérifiées. Un nombre à plus de {percent} % de la valeur déclarée part en examen.",
+    "states": {
+      "review": "À examiner",
+      "passed": "Conforme",
+      "compliance": "Transmise à la conformité",
+      "pending_confirmation": "En attente d'une seconde personne",
+      "overridden": "Dérogation accordée"
+    },
+    "complianceNotice": "Le filtrage a trouvé une correspondance. La demande est transmise à la conformité, et le demandeur n'en est pas informé. Seul un propriétaire peut y déroger.",
+    "customerNumber": "Numéro client",
+    "findCustomer": "Rechercher dans le système bancaire",
+    "customerNotFound": "Aucun client n'a ce numéro.",
+    "prefilled": "{count, plural, one {# valeur remplie} other {# valeurs remplies}} depuis le système bancaire",
+    "documents": "Pièces",
+    "required": "obligatoire",
+    "expiresOn": "Date d'expiration de {document}",
+    "missing": "Manquante ou expirée",
+    "saveDocuments": "Enregistrer les pièces",
+    "values": "Valeurs vérifiées",
+    "declared": "Déclaré : {value}",
+    "gap": "écart {percent} %",
+    "differs": "différent",
+    "verify": "Évaluer les valeurs vérifiées",
+    "verifying": "Évaluation…",
+    "verified": "La version a évalué les valeurs vérifiées",
+    "outcome": "Résultat vérifié",
+    "verifiedBy": "Vérifiée par",
+    "screening": "Filtrage",
+    "screeningHit": "Correspondance",
+    "screeningClear": "Aucune correspondance",
+    "release": "Version appliquée",
+    "missingDocuments": "Pièces manquantes",
+    "override": "Dérogation",
+    "overrideTo": "Dérogation : {outcome}",
+    "overrideBy": "Par {email}",
+    "confirmedBy": "confirmée par {email}",
+    "confirm": "Confirmer la dérogation",
+    "confirmed": "Dérogation confirmée",
+    "awaitingSecond": "Un autre membre confirme cette dérogation.",
+    "overrideTitle": "Déroger au résultat vérifié",
+    "overrideHint": "Indiquez le résultat retenu et pourquoi. Le motif est conservé avec la demande.",
+    "overrideSecondPerson": "Indiquez le résultat retenu et pourquoi. Un autre membre le confirme avant qu'il s'applique.",
+    "overrideOutcome": "Résultat retenu",
+    "reason": "Motif",
+    "overrideSubmit": "Déroger",
+    "outcomes": {
+      "favourable": "Favorable",
+      "review": "À examiner",
+      "unfavourable": "Défavorable"
+    },
+    "sheet": "Fiche de pré-évaluation (PDF)",
+    "saved": "Enregistré",
+    "settings": "Réglages de vérification",
+    "settingsDescription": "Comment les demandes de chaque produit sont vérifiées en agence. L'enregistrement émet le jeton avec lequel Studio appelle le Runtime.",
+    "product": "Produit (décision)",
+    "productNew": "Choisir un produit",
+    "gapPercent": "Écart qui envoie en examen (%)",
+    "secondPerson": "Une dérogation demande une seconde personne",
+    "lookupDecision": "Décision de recherche client",
+    "screeningDecision": "Décision de filtrage",
+    "none": "Aucune",
+    "checklist": "Pièces demandées",
+    "documentKey": "Clé",
+    "documentLabel": "Libellé",
+    "documentRequired": "Obligatoire",
+    "documentExpires": "A une date d'expiration",
+    "addDocument": "Ajouter une pièce",
+    "removeDocument": "Retirer {document}",
+    "saveSettings": "Enregistrer les réglages",
+    "settingsSaved": "Réglages de vérification enregistrés"
   }
 }

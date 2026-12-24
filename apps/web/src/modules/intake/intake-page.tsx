@@ -19,6 +19,7 @@ import { Link, useRouter } from '@/i18n/navigation';
 import { ProjectFrame, projectHref, requestHref, useMembers, type Project } from '@/modules/project';
 
 import { PAGE_SIZE } from './intake.service';
+import { VerificationSettingsButton } from './verification-settings';
 import { OUTCOMES, STATUSES, readFilters, type QueueFilters, type QueueItem, type RequestOutcome } from './schema';
 import { useQueue } from './useIntake';
 
@@ -26,7 +27,11 @@ const ALL = 'all';
 
 /** Requests sent from Fieldkit, as branch staff follow them up (DNK-81). */
 export function IntakePage() {
-  return <ProjectFrame section="intake">{(project) => <Queue project={project} />}</ProjectFrame>;
+  return (
+    <ProjectFrame section="intake" actions={(project) => <VerificationSettingsButton project={project} />}>
+      {(project) => <Queue project={project} />}
+    </ProjectFrame>
+  );
 }
 
 export function OutcomeBadge({ outcome }: { outcome: RequestOutcome | null | undefined }) {

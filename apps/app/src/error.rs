@@ -124,6 +124,13 @@ pub enum ApiError {
     ReferenceTaken,
     #[error("intake request not found")]
     RequestNotFound,
+    /// A request cannot be verified as asked (DNK-82): the code and message say why.
+    #[error("{message}")]
+    Verification {
+        status: StatusCode,
+        code: &'static str,
+        message: String,
+    },
     #[error("call-back number already given")]
     CallbackTaken,
     #[error("assignment rule taken")]
@@ -450,6 +457,39 @@ impl From<DecisionLogError> for ApiError {
             DecisionLogError::ContestNotFound => Self::ContestNotFound,
             DecisionLogError::ContestOpen => Self::ContestOpen,
             DecisionLogError::ContestReviewed => Self::ContestReviewed,
+            DecisionLogError::InvalidVerificationSettings
+            | DecisionLogError::InvalidVerification => Self::InvalidRequest(err.to_string()),
+            DecisionLogError::RuntimeNotConfigured => {
+                verification(StatusCode::CONFLICT, "RUNTIME_NOT_CONFIGURED", &err)
+            }
+            DecisionLogError::VerificationTokenMissing => {
+                verification(StatusCode::CONFLICT, "VERIFICATION_TOKEN_MISSING", &err)
+            }
+            DecisionLogError::VerificationTokenRefused => {
+                verification(StatusCode::CONFLICT, "VERIFICATION_TOKEN_REFUSED", &err)
+            }
+            DecisionLogError::DecisionNotServed(_) => {
+                verification(StatusCode::CONFLICT, "DECISION_NOT_SERVED", &err)
+            }
+            DecisionLogError::RuntimeUnavailable(_) => {
+                verification(StatusCode::BAD_GATEWAY, "RUNTIME_UNAVAILABLE", &err)
+            }
+            DecisionLogError::EvaluationRefused(_) => {
+                verification(StatusCode::UNPROCESSABLE_ENTITY, "EVALUATION_REFUSED", &err)
+            }
+            DecisionLogError::LookupNotConfigured => {
+                verification(StatusCode::CONFLICT, "LOOKUP_NOT_CONFIGURED", &err)
+            }
+            DecisionLogError::NotOverridable => {
+                verification(StatusCode::CONFLICT, "NOT_OVERRIDABLE", &err)
+            }
+            DecisionLogError::NothingToConfirm => {
+                verification(StatusCode::CONFLICT, "NOTHING_TO_CONFIRM", &err)
+            }
+            DecisionLogError::SecondPersonNeeded => {
+                verification(StatusCode::CONFLICT, "SECOND_PERSON_NEEDED", &err)
+            }
+            DecisionLogError::Sheet(message) => Self::Internal(message),
             DecisionLogError::Unreadable(err) => Self::Internal(err.to_string()),
             DecisionLogError::Random => {
                 Self::Internal("random token could not be generated".into())
@@ -626,6 +666,27 @@ impl From<JsonRejection> for ApiError {
         text.truncate(MAX_REJECTION_LEN);
         Self::InvalidRequest(text)
     }
+}
+
+fn verification(status: StatusCode, code: &'static str, err: &DecisionLogError) -> ApiError {
+    ApiError::Verification {
+        status,
+        code,
+        message: err.to_string(),
+    }
+}
+
+/// A message as the API writes it: a capital first letter and a full stop.
+fn sentence(message: &str) -> String {
+    let mut chars = message.chars();
+    let mut text: String = chars
+        .next()
+        .map(|first| first.to_uppercase().chain(chars).collect())
+        .unwrap_or_default();
+    if !text.ends_with('.') {
+        text.push('.');
+    }
+    text
 }
 
 impl IntoResponse for ApiError {
@@ -906,6 +967,11 @@ impl IntoResponse for ApiError {
                 None,
                 None,
             ),
+            Self::Verification {
+                status,
+                code,
+                message,
+            } => (status, code, sentence(&message), None, None),
             Self::RequestNotFound => (
                 StatusCode::NOT_FOUND,
                 "REQUEST_NOT_FOUND",

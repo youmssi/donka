@@ -84,6 +84,9 @@ pub struct IntakePayload {
     /// gone once erased.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub callback: Option<Value>,
+    /// What an officer verified at the branch (DNK-82).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verification: Option<crate::verification::VerificationRecord>,
 }
 
 /// A phone number an applicant left for a call back, as fieldkit-server sends it.
@@ -462,7 +465,7 @@ impl DecisionLog {
         Ok(total)
     }
 
-    fn open_payload(
+    pub(crate) fn open_payload(
         &self,
         id: Uuid,
         key_id: String,
@@ -480,7 +483,11 @@ impl DecisionLog {
         Ok(serde_json::from_slice(&plaintext).map_err(|_| CipherError::Corrupt)?)
     }
 
-    fn seal_payload(&self, id: Uuid, payload: &IntakePayload) -> Result<Sealed, DecisionLogError> {
+    pub(crate) fn seal_payload(
+        &self,
+        id: Uuid,
+        payload: &IntakePayload,
+    ) -> Result<Sealed, DecisionLogError> {
         let plaintext =
             serde_json::to_vec(payload).map_err(|_| DecisionLogError::InvalidRequest)?;
         Ok(self.cipher.seal(id, &plaintext)?)
