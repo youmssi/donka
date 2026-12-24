@@ -66,7 +66,7 @@ test('a policy becomes a decision through the assistant, then is questioned and 
     contentType: 'image/png',
   });
   await sheet.getByRole('button', { name: m.assistant.accept, exact: true }).click();
-  await expect(page).toHaveURL(/\/projects\/decision\?/, { timeout: 30_000 });
+  await expect(page).toHaveURL(/\/projects\/decision\/?\?/, { timeout: 30_000 });
   const decisions = await admin.get(`/api/v1/projects/${project.id}/decisions`);
   await expect(decisions).toBeOK();
   expect(JSON.stringify(await decisions.json())).toContain('credit/salary-loan');
