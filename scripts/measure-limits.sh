@@ -107,6 +107,10 @@ echo "measure-limits: images $(jq -c .images <<<"$results")"
 #    (each service stopped and started), then memory at rest after that start, then under load.
 held=$(jq -n --argjson a "$(mib app)" --argjson r "$(mib runtime)" --argjson p "$(mib postgres)" \
   '{studio: $a, runtime: $r, postgres: $p}')
+# Whether that memory is given back once the load has stopped: the same services a minute later.
+sleep 60
+held_later=$(jq -n --argjson a "$(mib app)" --argjson r "$(mib runtime)" --argjson p "$(mib postgres)" \
+  '{studio: $a, runtime: $r, postgres: $p}')
 runtime_start=$(ready_after runtime "$RUNTIME_URL/ready")
 studio_start=$(ready_after app "$API/ready")
 results=$(jq --argjson r "$runtime_start" --argjson s "$studio_start" \
@@ -140,9 +144,9 @@ while kill -0 "$loader" 2>/dev/null; do
   peak_postgres=$(echo "a=$(mib postgres); if (a > $peak_postgres) a else $peak_postgres" | bc)
 done
 wait "$loader"
-results=$(jq --argjson held "$held" --argjson rest "$rest" --argjson a "$peak_app" --argjson r "$peak_runtime" \
+results=$(jq --argjson held "$held" --argjson later "$held_later" --argjson rest "$rest" --argjson a "$peak_app" --argjson r "$peak_runtime" \
   --argjson p "$peak_postgres" --argjson rate "$rate" --slurpfile run "$work/under-load.json" \
-  '.memoryMiB = {afterPerformanceCheck: $held, atRest: $rest, underLoad: {rate: $rate, seconds: 15, studio: $a, runtime: $r, postgres: $p, errors: $run[0].errors}}' \
+  '.memoryMiB = {afterPerformanceCheck: $held, aMinuteLater: $later, atRest: $rest, underLoad: {rate: $rate, seconds: 15, studio: $a, runtime: $r, postgres: $p, errors: $run[0].errors}}' \
   <<<"$results")
 echo "measure-limits: memory $(jq -c .memoryMiB <<<"$results")"
 

@@ -28,7 +28,7 @@ scripts/measure-limits.sh <dossier>
 | Démarrage, de `docker compose start` à `/ready` | 0,9 à 1,1 s | 0,9 à 1,0 s |
 | Mémoire au repos, après un démarrage | 21 Mio | 356 Mio, toutes les publications de staging chargées |
 | Mémoire à 100 décisions par seconde | 113 Mio | 159 Mio |
-| Mémoire après la charge maximale du contrôle des performances | 173 à 174 Mio | 2 475 à 3 393 Mio, gardés jusqu'au redémarrage |
+| Mémoire après la charge maximale du contrôle des performances | 173 à 174 Mio | 2 475 à 3 393 Mio juste après cette charge, 436 Mio une minute plus tard |
 | Latence et débit | [performance.fr.md](performance.fr.md) | [performance.fr.md](performance.fr.md) : p95 sous 10 ms à 100/s, 2 000 à 6 000 par seconde au plus |
 
 PostgreSQL utilisait 247 à 295 Mio au repos et 328 Mio à 100 décisions par seconde.
@@ -56,12 +56,11 @@ Aucune requête n'a échoué, quelle que soit la taille.
   être découpée par une première table qui oriente vers de plus petites ; la limite du corps est
   une constante de `apps/app/src/lib.rs` si une banque en a besoin.
 - **Mémoire après une charge maximale.** Après quelques minutes au débit maximal du Runtime
-  (environ 3 000 requêtes par seconde), il garde 2,5 à 3,4 Go jusqu'au redémarrage, contre
-  160 Mio au débit visé. Le programme libère cette mémoire mais l'allocateur par défaut ne la rend
-  pas au système. C'est améliorable : un allocateur qui rend la mémoire (mimalloc ou jemalloc) est
-  le remède habituel, à mesurer avec ce script ; en attendant, donnez au conteneur du Runtime une
-  limite de mémoire avec de la marge au-dessus de la charge visée, ou redémarrez-le après un test
-  de charge.
+  (environ 3 000 requêtes par seconde), il occupe 2,5 à 3,4 Go juste après la charge, contre
+  160 Mio au débit visé, et la rend de lui-même : une minute plus tard, il était à 436 Mio (354 Mio
+  au repos après un redémarrage). Aucun redémarrage n'est nécessaire ; donnez au conteneur du
+  Runtime une limite de mémoire qui laisse la place à un tel pic, sans quoi il peut être arrêté
+  pendant celui-ci.
 - **Mémoire au repos et sous la charge visée.** Studio a besoin d'environ 120 Mio sous charge et le
   Runtime de moins de 200 Mio plus ses publications ; il y a peu à gagner.
 - **Démarrage.** Environ une seconde pour chacun : redémarrages, mises à jour et montée en charge
