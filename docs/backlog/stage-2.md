@@ -1091,12 +1091,14 @@ the first words in a second or two waits without wondering whether it works, and
 Agreed with the owner on 2026-12-25 (ADR-015): the web app uses the AI SDK's `useChat` with
 shadcn/ui's chat components; Studio streams the model's answer and sends the AI SDK's UI message
 stream (server-sent events), so the web app needs no AI code of its own.
+Built 2026-12-25: `POST /projects/{id}/conversation/stream` beside the JSON route, `useChat` with
+`DefaultChatTransport` in the conversation panel, and a streaming fixture for the browser journey.
 
 #### Acceptance criteria
-- [ ] `donka-model` reads both protocols' streamed answers, checks the whole answer as today and reports each piece as it arrives
-- [ ] The conversation route streams the answer's text, then the kept question and answer with their sources; a request to change starts its proposal as today
-- [ ] The assistant shows the words as they arrive, a stop button, and the stored answer once it is checked; a retry replaces what was shown
-- [ ] Strings in English and French; 390 px; tests cover each criterion, and the browser journey runs on a streamed answer
+- [x] `donka-model` reads both protocols' streamed answers, checks the whole answer as today and reports each piece as it arrives
+- [x] The conversation route streams the answer's text, then the kept question and answer with their sources; a request to change starts its proposal as today
+- [x] The assistant shows the words as they arrive, a stop button, and the stored answer once it is checked; a retry replaces what was shown
+- [x] Strings in English and French; 390 px; tests cover each criterion, and the browser journey runs on a streamed answer
 
 ### DNK-120 — How authoring turns documents into rules, and the tools weighed
 
