@@ -9,14 +9,15 @@ exclude a source file to make it pass.
 
 | Repository | Measured business logic | Gate |
 | --- | --- | --- |
-| Studio Rust | The fifteen crates listed in `scripts/rust-coverage.json`: the business crates analysis, audit, authoring, decision, decision-log, engine, explain, identity, installation, licence, model, pack, project and release, and the shared crate (document layout, encryption, secrets) that several of them use | Each entry independently reaches 70% |
+| Studio Rust | The entries of `scripts/rust-coverage.json`: the business crates analysis, audit, authoring, decision, decision-log, engine, explain, identity, installation, licence, model, pack, project and release; the shared crate (document layout, encryption, secrets); the mail and storage adapters; and the app's routes, configuration, errors, sign-in, installation, licence, load test, rate limits, request ids, resealing and update checks | Each entry independently reaches 70% |
 | Studio web | All `.ts` files under `src/modules` and `src/components/shared/api`, including service responses, schemas, hooks and transformations | Combined executable lines reach 70% |
 | Runtime | Connectors, contracts, release/access data, immutable loading, engine access, decision records, throttling, rule specifications, schema derivation, secret-file resolution, ZIP publication and prefix handling, listed in its `scripts/rust-coverage.json` | Each listed file or module independently reaches 70% |
 | CLI | All executable `src/**/*.ts`, including commands, artifact handling, forms and the MCP bridge | Combined executable lines reach 70% |
 
-Rust tests run across the whole workspace. Framework routing, process startup, telemetry,
-database plumbing, mail and remote storage adapters retain compilation, integration and live
-checks; their coverage does not dilute a business module's floor. The full LLVM report is
+Rust tests run across the whole workspace. Process startup (`main.rs`, `admin.rs`), the
+background workers, telemetry, OIDC sign-in, the support bundle and the upgrade runner retain
+compilation, integration and live checks (OIDC and upgrades in the browser and install journeys);
+their coverage does not dilute a measured entry's floor. The full LLVM report is
 retained, including files outside the gate's module list. Unit-test bodies live in companion
 `tests.rs` files: [cargo-llvm-cov excludes these from the report](https://github.com/taiki-e/cargo-llvm-cov#exclude-code-from-coverage),
 while still running them. Keeping assertions outside production source avoids counting the
