@@ -8,12 +8,20 @@ name: Authoring accuracy
 # crates/authoring/eval/baselines/ for that model when there is one, otherwise the last
 # passing night's report. Each report is kept as an artifact and in the run's summary.
 #
+# On a pull request that changes authoring, the model client or this workflow: the free models
+# whose results docs/authoring-accuracy.md publishes, so a change is measured before it merges.
+#
 # By hand: another Ollama model, or a paid API (provider: paid) with the key the owner adds as
 # the AUTHORING_EVAL_API_KEY secret, and its endpoint in the AUTHORING_EVAL_URL,
 # AUTHORING_EVAL_API (anthropic or openai) and AUTHORING_EVAL_MODEL variables. A paid run bills
 # the tokens it uses; it never runs on its own.
 
 on:
+  pull_request:
+    paths:
+      - crates/authoring/**
+      - crates/model/**
+      - .github/workflows/authoring-eval.yml
   schedule:
     - cron: '41 2 * * *'
   workflow_dispatch:
@@ -38,15 +46,19 @@ env:
 
 jobs:
   ollama:
-    if: github.event_name == 'schedule' || inputs.provider == 'ollama'
+    if: github.event_name != 'workflow_dispatch' || inputs.provider == 'ollama'
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        model: ${{ fromJSON(github.event_name == 'pull_request' && '["qwen3:1.7b","qwen3:8b","gemma3:4b"]' || format('["{0}"]', inputs.model || 'qwen3:1.7b')) }}
     services:
       ollama:
         image: ollama/ollama:0.40.25
         ports: ['11434:11434']
     env:
-      MODEL: ${{ inputs.model || 'qwen3:1.7b' }}
+      MODEL: ${{ matrix.model }}
       DONKA_EXPLAIN_URL: http://localhost:11434/v1/chat/completions
       DONKA_EXPLAIN_API: openai
       DONKA_EXPLAIN_API_KEY: ollama
@@ -58,7 +70,11 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       - run: cargo build --locked -p donka-app --bin donka-admin
       - name: Pull the model
-        run: docker exec ${{ job.services.ollama.id }} ollama pull "$MODEL"
+        run: |
+          docker exec ${{ job.services.ollama.id }} ollama pull "$MODEL"
+          docker exec ${{ job.services.ollama.id }} ollama --version > model.txt
+          docker exec ${{ job.services.ollama.id }} ollama list >> model.txt
+          cat model.txt
       - name: Name the baseline
         id: names
         run: |
@@ -83,7 +99,8 @@ jobs:
       - name: Summary
         if: always()
         run: |
-          { echo "## Authoring accuracy, $(date -u +%F)"; echo; cat table.md 2>/dev/null; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "## Authoring accuracy, $MODEL, $(date -u +%F)"; echo; cat table.md 2>/dev/null
+            echo; echo '```'; cat model.txt 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -91,10 +108,13 @@ jobs:
           path: |
             report.json
             table.md
+            model.txt
           if-no-files-found: ignore
       - name: Keep the report as the next baseline
+        if: github.event_name != 'pull_request'
         run: cp report.json last-report.json
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: github.event_name != 'pull_request'
         with:
           path: last-report.json
           key: authoring-eval-${{ steps.names.outputs.slug }}-${{ github.run_id }}
