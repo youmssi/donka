@@ -75,6 +75,7 @@ v1.42.0 and `qwen2.5vl:3b` on Ollama 0.40.25:
 
 Docling keeps tables as tables and reads a scan in seconds; it missed one fact on the scan and one
 on the photo. The vision model read every fact on the scan and the photo, about 2.5 minutes a
-page on a CPU. Both together are the strongest setup: Docling for every document, and the vision
-model for what Docling cannot read. Three documents are a small set: these figures show that each
+page on a CPU. With both configured, Docling reads every document it can, and the vision model
+reads only what neither Docling nor Studio could; a page Docling read badly is flagged rather than
+read again. Three documents are a small set: these figures show that each
 reader does its job, not how it fares on a bank's archive.

@@ -78,7 +78,7 @@ docling-serve-cpu v1.42.0 et `qwen2.5vl:3b` sur Ollama 0.40.25 :
 
 Docling garde les tableaux en tableaux et lit un scan en quelques secondes ; il a manqué un fait
 sur le scan et un sur la photo. Le modèle de vision a lu tous les faits du scan et de la photo, en
-2 minutes et demie environ par page sur un processeur. Les deux ensemble donnent le meilleur
-résultat : Docling pour chaque document, et le modèle de vision pour ce que Docling ne lit pas.
-Trois documents forment un petit ensemble : ces chiffres montrent que chaque lecteur fait son
+2 minutes et demie environ par page sur un processeur. Quand les deux sont configurés, Docling lit
+chaque document qu'il peut lire, et le modèle de vision ne lit que ce que ni Docling ni Studio n'a
+pu lire ; une page mal lue par Docling est signalée plutôt que relue. Trois documents forment un petit ensemble : ces chiffres montrent que chaque lecteur fait son
 travail, pas comment il se comporte sur les archives d'une banque.
