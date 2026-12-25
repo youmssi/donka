@@ -7,5 +7,8 @@
   "approve-production": 3,
   "decision-records": 3,
   "explain-decision": 2,
-  "run-scenarios": 2
+  "run-scenarios": 2,
+  "draft-with-the-assistant": 3,
+  "try-in-the-playground": 2,
+  "follow-up-requests": 3
 }

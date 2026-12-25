@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import type { ApiSchemas } from '../src/components/shared/api';
 import { test, expect, unique } from './fixtures';
+import { guideShot } from './guides';
 import { openPage } from './navigation';
 import { origin } from './settings';
 
@@ -53,6 +54,7 @@ test('a policy becomes a decision through the assistant, then is questioned and 
   await sheet
     .getByLabel(m.assistant.request, { exact: true })
     .fill(`Create the salary loan eligibility decision from the policy. [case:${key}]`);
+  await guideShot(page, testInfo, 'draft-with-the-assistant', 1);
   await sheet.getByRole('button', { name: m.assistant.ask, exact: true }).click();
   await expect(sheet.getByText(m.assistant.checksPassed, { exact: true })).toBeVisible({ timeout: 60_000 });
   await expect(sheet.getByText(/policy\.md#4/).first()).toBeVisible();
@@ -61,6 +63,7 @@ test('a policy becomes a decision through the assistant, then is questioned and 
       exact: true,
     }),
   ).toBeVisible();
+  await guideShot(page, testInfo, 'draft-with-the-assistant', 2);
   await testInfo.attach('assistant-proposal', {
     body: await page.screenshot({ fullPage: true, animations: 'disabled' }),
     contentType: 'image/png',
@@ -83,6 +86,7 @@ test('a policy becomes a decision through the assistant, then is questioned and 
   await expect(assistant.getByRole('button', { name: m.conversation.send, exact: true })).toBeVisible();
   await expect(assistant.getByText(m.conversation.writing, { exact: true })).toBeHidden();
   await expect(assistant.getByText(/Eligibility/).first()).toBeVisible();
+  await guideShot(page, testInfo, 'draft-with-the-assistant', 3);
   await page.keyboard.press('Escape');
   await expect(assistant).toBeHidden();
 
@@ -96,9 +100,11 @@ test('a policy becomes a decision through the assistant, then is questioned and 
   await field(appLocale === 'fr' ? 'Revenu mensuel net' : 'Net monthly income').fill('2000000');
   await field('loan\\.amount').fill('5000000');
   await field('loan\\.months').fill('24');
+  await guideShot(page, testInfo, 'try-in-the-playground', 1);
   await playground.getByRole('button', { name: m.playground.run, exact: true }).click();
   const draft = playground.getByRole('region', { name: m.playground.draft, exact: true });
   await expect(draft).toContainText('"decline"');
+  await guideShot(page, testInfo, 'try-in-the-playground', 2);
   // The same form at 35 is approved.
   await field(appLocale === 'fr' ? 'Âge' : 'Age').fill('35');
   await playground.getByRole('button', { name: m.playground.run, exact: true }).click();
