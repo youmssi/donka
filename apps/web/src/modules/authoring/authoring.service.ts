@@ -1,12 +1,6 @@
 import { attempt, failure, http, success, type ActionResult } from '@/components/shared/api';
 
-import type {
-  ConversationMessage,
-  Proposal,
-  ProposalSummary,
-  Reading,
-  ReadingField,
-} from './schema';
+import type { ConversationMessage, Proposal, ProposalSummary, Reading, ReadingField } from './schema';
 
 const proposals = (projectId: string) => `projects/${encodeURIComponent(projectId)}/proposals`;
 const one = (projectId: string, id: string) => `${proposals(projectId)}/${encodeURIComponent(id)}`;
