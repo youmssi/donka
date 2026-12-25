@@ -76,3 +76,29 @@ agreeing the data before drafting (DNK-122), then drafting one decision at a tim
 measure is run again as those land, and the next figures replace these. Until a free model passes,
 use a larger local model on a GPU, or a paid API, for drafting; the conversation (DNK-112) and the
 document readers (DNK-121) do not depend on it.
+
+## Reading documents (DNK-121)
+
+Every rule rests on what was read from the documents, so the readers are measured on their own,
+before any model drafts anything: `donka-admin reader-eval` reads three invented documents
+(`crates/authoring/eval/documents`) and counts the facts and table rows that come back. The
+documents are a one-page credit policy with its thresholds in two tables, a two-page scanned
+procedure with no text in it, and a photographed page. The
+[Document readers](../.github/workflows/reader-eval.yml) workflow runs it when a reader changes and
+every Monday.
+
+Measured on 25 December 2026 on GitHub's hosted Linux runner (CPU only), with docling-serve-cpu
+v1.42.0 and `qwen2.5vl:3b` on Ollama 0.40.25:
+
+| Reader | Facts found | Table rows kept | Tables kept | Seconds (scan, 2 pages) |
+| --- | --- | --- | --- | --- |
+| Studio alone | 8/20 (refuses the scan and the photo) | 0/3 | 0/2 | — |
+| Docling | 18/20 | 3/3 | 2/2 | 10 |
+| Vision model (Studio reads the PDF with text) | 20/20 | 0/3 | 0/2 | 310 |
+
+Docling keeps tables as tables and reads a scan in seconds; it missed one fact on the scan and one
+on the photo. The vision model read every fact on the scan and the photo, about 2.5 minutes a
+page on a CPU. With both configured, Docling reads every document it can, and the vision model
+reads only what neither Docling nor Studio could; a page Docling read badly is flagged rather than
+read again. Three documents are a small set: these figures show that each
+reader does its job, not how it fares on a bank's archive.

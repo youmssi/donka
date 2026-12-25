@@ -80,3 +80,29 @@ limite que l'ADR-015 veut lever : lire section par section et convenir des donn�
 arrivent, et les chiffres suivants remplacent ceux-ci. Tant qu'aucun modèle gratuit ne passe,
 utilisez pour la rédaction un modèle local plus grand sur GPU, ou une API payante ; la conversation
 (DNK-112) et les lecteurs de documents (DNK-121) n'en dépendent pas.
+
+## Lecture des documents (DNK-121)
+
+Chaque règle repose sur ce qui a été lu dans les documents : les lecteurs sont donc mesurés seuls,
+avant qu'un modèle ne rédige quoi que ce soit. `donka-admin reader-eval` lit trois documents
+inventés (`crates/authoring/eval/documents`) et compte les faits et les lignes de tableau
+retrouvés. Il s'agit d'une politique de crédit d'une page dont les seuils sont dans deux tableaux,
+d'une procédure de deux pages scannée, sans texte, et d'une page photographiée. Le workflow
+[Document readers](../.github/workflows/reader-eval.yml) la lance quand un lecteur change et
+chaque lundi.
+
+Mesuré le 25 décembre 2026 sur le runner Linux hébergé de GitHub (processeur seul), avec
+docling-serve-cpu v1.42.0 et `qwen2.5vl:3b` sur Ollama 0.40.25 :
+
+| Lecteur | Faits retrouvés | Lignes de tableau gardées | Tableaux gardés | Secondes (scan, 2 pages) |
+| --- | --- | --- | --- | --- |
+| Studio seul | 8/20 (refuse le scan et la photo) | 0/3 | 0/2 | — |
+| Docling | 18/20 | 3/3 | 2/2 | 10 |
+| Modèle de vision (Studio lit le PDF avec texte) | 20/20 | 0/3 | 0/2 | 310 |
+
+Docling garde les tableaux en tableaux et lit un scan en quelques secondes ; il a manqué un fait
+sur le scan et un sur la photo. Le modèle de vision a lu tous les faits du scan et de la photo, en
+2 minutes et demie environ par page sur un processeur. Quand les deux sont configurés, Docling lit
+chaque document qu'il peut lire, et le modèle de vision ne lit que ce que ni Docling ni Studio n'a
+pu lire ; une page mal lue par Docling est signalée plutôt que relue. Trois documents forment un petit ensemble : ces chiffres montrent que chaque lecteur fait son
+travail, pas comment il se comporte sur les archives d'une banque.

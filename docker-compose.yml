@@ -91,11 +91,26 @@ services:
       DONKA_MFA_REQUIRED: ${DONKA_MFA_REQUIRED:-none}
       # Verification at the branch (DNK-82) asks the staging Runtime.
       DONKA_RUNTIME_URL_STAGING: ${DONKA_RUNTIME_URL_STAGING:-http://runtime:8080}
+      # With the documents profile: http://docling:5001 (DNK-121).
+      DONKA_DOCUMENT_READER_URL: ${DONKA_DOCUMENT_READER_URL:-}
     depends_on:
       postgres: { condition: service_healthy }
       mailpit: { condition: service_started }
       minio-init: { condition: service_completed_successfully }
     ports: ["8080:8080"]
+    restart: unless-stopped
+
+  # Docling reads scanned procedures, pictures of pages and tables for the authoring library
+  # (DNK-121, ADR-015): `docker compose --profile documents up -d docling`, then
+  # DONKA_DOCUMENT_READER_URL=http://localhost:5001 for a Studio run with cargo (or
+  # http://docling:5001 for the full profile). About 4.4 GB.
+  docling:
+    profiles: [documents]
+    image: ${DONKA_DOCLING_IMAGE:-ghcr.io/docling-project/docling-serve-cpu:v1.42.0}
+    environment:
+      DOCLING_SERVE_ENABLE_UI: "false"
+      DOCLING_SERVE_MAX_SYNC_WAIT: "300"
+    ports: ["127.0.0.1:5001:5001"]
     restart: unless-stopped
 
   # One Runtime per environment; this one serves staging (PROVIDER__PREFIX picks the environment).

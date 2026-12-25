@@ -10,6 +10,7 @@ use axum::extract::{Query, State};
 use axum::http::StatusCode;
 use axum::Json;
 use chrono::{DateTime, Utc};
+use donka_authoring::reader::{PageRead, ReadBy};
 use donka_authoring::split::{Format, Section};
 use donka_authoring::{DocumentSummary, VersionContent, VersionSummary};
 use donka_licence::Module;
@@ -25,6 +26,8 @@ pub enum DocumentFormat {
     Docx,
     Markdown,
     Text,
+    /// A PNG or JPEG picture of a page.
+    Image,
 }
 
 impl From<Format> for DocumentFormat {
@@ -34,6 +37,48 @@ impl From<Format> for DocumentFormat {
             Format::Docx => Self::Docx,
             Format::Markdown => Self::Markdown,
             Format::Text => Self::Text,
+            Format::Image => Self::Image,
+        }
+    }
+}
+
+/// Who read a document (DNK-121): Studio itself, a Docling service, or the vision model.
+#[derive(Debug, Clone, Copy, Serialize, ToSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum DocumentReader {
+    Studio,
+    Docling,
+    Vision,
+}
+
+impl From<ReadBy> for DocumentReader {
+    fn from(by: ReadBy) -> Self {
+        match by {
+            ReadBy::Studio => Self::Studio,
+            ReadBy::Docling => Self::Docling,
+            ReadBy::Vision => Self::Vision,
+        }
+    }
+}
+
+/// How much text one page gave.
+#[derive(Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct DocumentPageResponse {
+    /// From 1.
+    pub page: u32,
+    /// Letters and digits read on it.
+    pub letters: u32,
+    /// Almost no text came out: blank, illegible or not read; a person should check it.
+    pub flagged: bool,
+}
+
+impl From<PageRead> for DocumentPageResponse {
+    fn from(p: PageRead) -> Self {
+        Self {
+            page: p.page,
+            letters: p.letters,
+            flagged: p.flagged,
         }
     }
 }
@@ -55,6 +100,10 @@ pub struct DocumentResponse {
     pub sections: i32,
     pub updated_at: DateTime<Utc>,
     pub updated_by: Uuid,
+    /// Who read the latest version.
+    pub read_by: DocumentReader,
+    /// The latest version's pages a person should check.
+    pub flagged_pages: i32,
 }
 
 impl From<DocumentSummary> for DocumentResponse {
@@ -70,6 +119,8 @@ impl From<DocumentSummary> for DocumentResponse {
             sections: d.sections,
             updated_at: d.updated_at,
             updated_by: d.updated_by,
+            read_by: d.read_by.into(),
+            flagged_pages: d.flagged_pages,
         }
     }
 }
@@ -87,6 +138,10 @@ pub struct DocumentVersionResponse {
     pub sections: i32,
     pub uploaded_by: Uuid,
     pub uploaded_at: DateTime<Utc>,
+    /// Who read it.
+    pub read_by: DocumentReader,
+    /// Per page, where the format has pages.
+    pub pages: Vec<DocumentPageResponse>,
 }
 
 impl From<VersionSummary> for DocumentVersionResponse {
@@ -100,6 +155,8 @@ impl From<VersionSummary> for DocumentVersionResponse {
             sections: v.sections,
             uploaded_by: v.uploaded_by,
             uploaded_at: v.uploaded_at,
+            read_by: v.read_by.into(),
+            pages: v.pages.into_iter().map(Into::into).collect(),
         }
     }
 }
@@ -191,8 +248,10 @@ pub async fn list(
 }
 
 /// Adds a document to the library, or a new version of one (editors and owners). The body is
-/// the file: PDF with text, Word (DOCX), Markdown or plain text. It is split into sections
-/// and kept sealed.
+/// the file: PDF, Word (DOCX), Markdown, plain text, or a PNG or JPEG picture. It is read into
+/// sections, by Docling or the vision model when the installation has them (scans, pictures and
+/// tables) or by Studio, and kept sealed; the answer says who read it and which pages gave
+/// almost no text.
 #[utoipa::path(
     post,
     path = "/projects/{project_id}/documents",
@@ -204,7 +263,7 @@ pub async fn list(
         (status = 400, description = "Invalid name (INVALID_REQUEST)", body = ErrorBody),
         (status = 403, description = "A viewer (FORBIDDEN); authoring is off (MODULE_NOT_LICENSED, MODULE_OFF)", body = ErrorBody),
         (status = 413, description = "Too large (DOCUMENT_TOO_LARGE); details.maxBytes", body = ErrorBody),
-        (status = 422, description = "Not read; details.reason is unknown_format, no_text, unreadable or too_long (DOCUMENT_UNREADABLE)", body = ErrorBody),
+        (status = 422, description = "Not read; details.reason is unknown_format, no_text (a scan or a picture, and no document reader is set), unreadable or too_long (DOCUMENT_UNREADABLE)", body = ErrorBody),
     )
 )]
 pub async fn upload(
