@@ -34,6 +34,7 @@ pub mod intake;
 mod people;
 pub mod queue;
 pub mod report;
+pub mod verification;
 
 pub use donka_shared::cipher::{Cipher, CipherError};
 use feed::FeedRecord;
@@ -130,6 +131,44 @@ pub enum DecisionLogError {
     ContestOpen,
     #[error("this contest has already been reviewed")]
     ContestReviewed,
+    #[error(
+        "a product's verification lists at most 30 documents, each with a key and a label of 1 to \
+         120 characters and no key twice, a gap of 0 to 1000 percent, and decision keys of 1 to \
+         200 characters"
+    )]
+    InvalidVerificationSettings,
+    #[error(
+        "a customer number is 1 to 64 characters; verified values are an object of at most \
+         128 KiB; documents are from the product's checklist, each once; a reason is 1 to 2000 \
+         characters"
+    )]
+    InvalidVerification,
+    #[error("no Runtime address is configured for this environment")]
+    RuntimeNotConfigured,
+    #[error(
+        "an owner saves the product's verification settings first, so Studio holds a Runtime token"
+    )]
+    VerificationTokenMissing,
+    #[error("the Runtime refused Studio's token: an owner saves the verification settings again to issue a new one")]
+    VerificationTokenRefused,
+    #[error("the Runtime does not serve the decision {0}: publish a release that holds it")]
+    DecisionNotServed(String),
+    #[error("the Runtime could not be reached: {0}")]
+    RuntimeUnavailable(String),
+    #[error("the Runtime refused the evaluation: {0}")]
+    EvaluationRefused(String),
+    #[error(
+        "this product has no lookup decision: an owner names one in its verification settings"
+    )]
+    LookupNotConfigured,
+    #[error("only a verified request, to review or passed (or in compliance, for owners), can be overridden")]
+    NotOverridable,
+    #[error("no override waits for a second person")]
+    NothingToConfirm,
+    #[error("another member confirms the override: not the one who made it")]
+    SecondPersonNeeded,
+    #[error("the pre-assessment sheet could not be written: {0}")]
+    Sheet(String),
     #[error("the record cannot be read: {0}")]
     Unreadable(#[from] CipherError),
     #[error("the system random number generator failed")]
@@ -293,6 +332,9 @@ pub struct DecisionLog {
     callback_delay: Duration,
     /// How long a request may wait for its first call before it is flagged (DNK-81).
     contact_target: Duration,
+    /// Where each environment's Runtime answers Studio, for verification (DNK-82).
+    runtimes: verification::RuntimeAddresses,
+    http: reqwest::Client,
 }
 
 impl DecisionLog {
@@ -315,7 +357,17 @@ impl DecisionLog {
             person_key,
             callback_delay: Duration::days(intake::DEFAULT_CALLBACK_DAYS),
             contact_target: Duration::hours(queue::DEFAULT_CONTACT_HOURS),
+            runtimes: verification::RuntimeAddresses::default(),
+            http: reqwest::Client::new(),
         }
+    }
+
+    /// Where each environment's Runtime answers Studio, for verification at the branch
+    /// (`DONKA_RUNTIME_URL_STAGING`, `DONKA_RUNTIME_URL_PRODUCTION`, DNK-82).
+    #[must_use]
+    pub fn with_runtimes(mut self, runtimes: verification::RuntimeAddresses) -> Self {
+        self.runtimes = runtimes;
+        self
     }
 
     /// How long a request may wait for its first call (`DONKA_INTAKE_CONTACT_HOURS`, DNK-81).
@@ -974,6 +1026,16 @@ pub struct KeyUsage {
 }
 
 /// What re-sealing reads of a request sent from Fieldkit.
+/// A Runtime token Studio verifies requests with, as sealed (DNK-82).
+#[derive(sqlx::FromRow)]
+struct SealedToken {
+    token_id: Uuid,
+    project_id: Uuid,
+    key_id: String,
+    nonce: Vec<u8>,
+    sealed: Vec<u8>,
+}
+
 #[derive(sqlx::FromRow)]
 struct SealedRequest {
     id: Uuid,
@@ -1012,7 +1074,8 @@ impl DecisionLog {
                  SELECT (SELECT min(key_id) FROM decision_records WHERE key_id > used.key_id) \
                  FROM used WHERE used.key_id IS NOT NULL \
              ) SELECT key_id FROM used WHERE key_id IS NOT NULL \
-             UNION SELECT DISTINCT key_id FROM intake_requests",
+             UNION SELECT DISTINCT key_id FROM intake_requests \
+             UNION SELECT DISTINCT key_id FROM verification_tokens",
         )
         .fetch_all(&self.pool)
         .await?;
@@ -1021,7 +1084,8 @@ impl DecisionLog {
             // Requests sent from Fieldkit (DNK-93) are sealed with the same keys.
             let records: i64 = sqlx::query_scalar(
                 "SELECT (SELECT count(*) FROM decision_records WHERE key_id = $1) \
-                      + (SELECT count(*) FROM intake_requests WHERE key_id = $1)",
+                      + (SELECT count(*) FROM intake_requests WHERE key_id = $1) \
+                      + (SELECT count(*) FROM verification_tokens WHERE key_id = $1)",
             )
             .bind(&key_id)
             .fetch_one(&self.pool)
@@ -1133,6 +1197,49 @@ impl DecisionLog {
                 "UPDATE intake_requests SET key_id = $2, nonce = $3, payload = $4 WHERE id = $1",
             )
             .bind(id)
+            .bind(&sealed.key_id)
+            .bind(&sealed.nonce)
+            .bind(&sealed.ciphertext)
+            .execute(&mut *tx)
+            .await?;
+            let entry = projects.entry(project_id).or_default();
+            entry.0 += 1;
+            entry.1.insert(key_id);
+        }
+
+        // Then the Runtime tokens Studio verifies requests with (DNK-82), sealed with the same keys.
+        let left =
+            limit - i64::try_from(projects.values().map(|p| p.0).sum::<u64>()).unwrap_or(limit);
+        let tokens: Vec<SealedToken> = sqlx::query_as(
+            "SELECT token_id, project_id, key_id, nonce, sealed FROM verification_tokens \
+             WHERE key_id = ANY($1) ORDER BY key_id, token_id LIMIT $2 FOR UPDATE SKIP LOCKED",
+        )
+        .bind(self.cipher.previous_key_ids())
+        .bind(left.max(0))
+        .fetch_all(&mut *tx)
+        .await?;
+        for SealedToken {
+            token_id,
+            project_id,
+            key_id,
+            nonce,
+            sealed: ciphertext,
+        } in tokens
+        {
+            let plaintext = self.cipher.open(
+                token_id,
+                &donka_shared::cipher::Sealed {
+                    key_id: key_id.clone(),
+                    nonce,
+                    ciphertext,
+                },
+            )?;
+            let sealed = self.cipher.seal(token_id, &plaintext)?;
+            sqlx::query(
+                "UPDATE verification_tokens SET key_id = $2, nonce = $3, sealed = $4 \
+                 WHERE token_id = $1",
+            )
+            .bind(token_id)
             .bind(&sealed.key_id)
             .bind(&sealed.nonce)
             .bind(&sealed.ciphertext)

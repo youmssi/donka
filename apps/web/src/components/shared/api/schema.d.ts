@@ -1894,6 +1894,132 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/projects/{project_id}/requests/{request_id}/verification': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Screens the applicant and evaluates the verified values on the request's environment's
+     *     Runtime (editors and owners). A screening match sends the request to compliance without
+     *     evaluating it; otherwise gaps above the product's threshold, or documents missing or
+     *     expired, send it to review. The request moves to in verification. Audited
+     *     (`intake_request.verified`, or `intake_request.screening_hit`).
+     */
+    post: operations['verify'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/projects/{project_id}/requests/{request_id}/verification/confirm': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Confirms an override that waits for a second person (editors and owners, not the one who
+     *     made it). Audited (`intake_override.confirmed`).
+     */
+    post: operations['confirm'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/projects/{project_id}/requests/{request_id}/verification/documents': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Records the documents the request has, with their expiry dates (editors and owners).
+     *     Audited (`intake_documents.recorded`).
+     */
+    put: operations['documents'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/projects/{project_id}/requests/{request_id}/verification/lookup': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Finds the applicant in the core banking system by customer number, through the product's
+     *     lookup decision on the request's environment's Runtime (editors and owners). Audited
+     *     without the number (`intake_customer.looked_up`).
+     */
+    post: operations['lookup'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/projects/{project_id}/requests/{request_id}/verification/override': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Overrides the verified result, with a reason (editors and owners; only owners override a
+     *     screening match). When the product asks for a second person, it waits for another member
+     *     to confirm it. Audited (`intake_request.overridden`).
+     */
+    post: operations['override_result'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/projects/{project_id}/requests/{request_id}/verification/sheet': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * The request's pre-assessment sheet, as a PDF (any member): the declared and verified data,
+     *     the gaps, the screening, the result per criterion, the releases and the documents. Audited
+     *     (`intake_sheet.exported`).
+     */
+    get: operations['sheet'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/projects/{project_id}/restore': {
     parameters: {
       query?: never;
@@ -2039,6 +2165,29 @@ export interface paths {
     post?: never;
     /** Deletes a scenario (editors and owners). Results already recorded stay. */
     delete: operations['delete'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/projects/{project_id}/verification-settings': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The products whose verification an owner set (any member). */
+    get: operations['settings'];
+    /**
+     * Saves how a product's requests are verified (owners). The first save for a project issues
+     *     the Runtime token Studio calls each configured environment's Runtime with
+     *     (`Studio verification`, listed with the project's tokens), and re-publishes the environment so
+     *     its Runtime accepts it. Audited (`verification_settings.changed`).
+     */
+    put: operations['save_settings'];
+    post?: never;
+    delete?: never;
     options?: never;
     head?: never;
     patch?: never;
@@ -2326,6 +2475,14 @@ export interface components {
       | 'intake_call.logged'
       | 'intake_rule.created'
       | 'intake_rule.removed'
+      | 'verification_settings.changed'
+      | 'intake_customer.looked_up'
+      | 'intake_documents.recorded'
+      | 'intake_request.verified'
+      | 'intake_request.screening_hit'
+      | 'intake_request.overridden'
+      | 'intake_override.confirmed'
+      | 'intake_sheet.exported'
       | 'authoring_document.uploaded'
       | 'authoring_document.read'
       | 'authoring_document.deleted'
@@ -2506,6 +2663,17 @@ export interface components {
     ChangeResponse: 'added' | 'changed' | 'removed' | 'unchanged';
     ChangeRoleRequest: {
       role: components['schemas']['Role'];
+    };
+    /** @description One document a product asks for. */
+    ChecklistItemBody: {
+      /** @description The officer records its expiry date; an expired one counts as missing. */
+      expires?: boolean;
+      /** @description A short name, e.g. `payslip`; 1 to 120 characters, once per product. */
+      key: string;
+      /** @description What the officer reads; 1 to 120 characters. */
+      label: string;
+      /** @description Without it, the request goes to review. */
+      required?: boolean;
     };
     ChecklistProject: {
       key: string;
@@ -2835,6 +3003,13 @@ export interface components {
     };
     /** @enum {string} */
     DeploymentStatusResponse: 'pending' | 'retrying' | 'failed' | 'published' | 'superseded';
+    DocumentCheckBody: {
+      /** Format: date */
+      expiresOn?: string | null;
+      /** @description A key of the product's checklist. */
+      key: string;
+      received: boolean;
+    };
     /** @description A version's sections, in order. */
     DocumentContentResponse: {
       /** Format: uuid */
@@ -3010,6 +3185,19 @@ export interface components {
       /** @description The condition, in the table's expression language (`> 60`). */
       condition: string;
     };
+    GapResponse: {
+      declared: unknown;
+      /** @description Further apart than the product allows. */
+      exceeds: boolean;
+      /** @description The field, as a dotted path. */
+      path: string;
+      /**
+       * Format: double
+       * @description How far apart two numbers are, in percent of the declared one.
+       */
+      percent?: number | null;
+      verified: unknown;
+    };
     ImportedResponse: {
       project: components['schemas']['ProjectResponse'];
       /** @description How the scenarios went on the new project's first versions. */
@@ -3088,6 +3276,8 @@ export interface components {
       /** Format: uuid */
       releaseId: string;
       result?: unknown;
+      /** @description Its verification at the branch, and how its product is verified (DNK-82). */
+      verification: components['schemas']['VerificationResponse'];
     };
     /** @description A request, as fieldkit-server sends it once the Runtime has answered. */
     IntakeSubmission: {
@@ -3242,6 +3432,14 @@ export interface components {
       revokedAt?: string | null;
       revokedBy?: null | components['schemas']['PersonRef'];
     };
+    LookupRequest: {
+      customerNumber: string;
+    };
+    LookupResponse: {
+      /** @description The fields the core banking system answered, shaped like the request's answers. */
+      fields: unknown;
+      found: boolean;
+    };
     /**
      * @description How much of the output a scenario pins down.
      * @enum {string}
@@ -3321,6 +3519,12 @@ export interface components {
     };
     OrganisationRequest: {
       organisation: string;
+    };
+    OverrideRequest: {
+      /** @description The result the officer keeps instead of the verified one. */
+      outcome: components['schemas']['RequestOutcome'];
+      /** @description Why; 1 to 2000 characters. */
+      reason: string;
     };
     PackListResponse: {
       items: components['schemas']['PackResponse'][];
@@ -4278,6 +4482,87 @@ export interface components {
       id: string;
       isAdmin: boolean;
       locale: components['schemas']['Locale'];
+    };
+    /** @description A request's verification: where it stands and what was verified. */
+    VerificationResponse: {
+      customerNumber?: string | null;
+      documents: components['schemas']['DocumentCheckBody'][];
+      gaps: components['schemas']['GapResponse'][];
+      /** @description What the core banking system answered for the customer. */
+      lookup?: unknown;
+      /** @description The documents asked for that are missing or expired. */
+      missingDocuments: string[];
+      /** Format: date-time */
+      overrideAt?: string | null;
+      /** Format: uuid */
+      overrideBy?: string | null;
+      /** Format: date-time */
+      overrideConfirmedAt?: string | null;
+      /** Format: uuid */
+      overrideConfirmedBy?: string | null;
+      overrideOutcome?: null | components['schemas']['RequestOutcome'];
+      overrideReason?: string | null;
+      /** @description The release the Runtime evaluated them with. */
+      releaseId?: string | null;
+      /** @description What the release answered on the verified values. */
+      result?: unknown;
+      /** @description What the screening decision answered. */
+      screening?: unknown;
+      /** @description How the product is verified. */
+      settings: components['schemas']['VerificationSettingsResponse'];
+      state?: null | components['schemas']['VerificationStateName'];
+      verified?: unknown;
+      /** Format: date-time */
+      verifiedAt?: string | null;
+      /** Format: uuid */
+      verifiedBy?: string | null;
+    };
+    VerificationSettingsRequest: {
+      checklist?: components['schemas']['ChecklistItemBody'][];
+      /** @description The product: the decision key the requests are for. */
+      decisionKey: string;
+      /**
+       * Format: int32
+       * @description 0 to 1000; 10 by default.
+       */
+      gapPercent?: number;
+      lookupDecision?: string | null;
+      screeningDecision?: string | null;
+      secondPerson?: boolean;
+    };
+    /** @description How a product's requests are verified. */
+    VerificationSettingsResponse: {
+      checklist: components['schemas']['ChecklistItemBody'][];
+      decisionKey: string;
+      /**
+       * Format: int32
+       * @description A declared number further than this from the verified one, in percent, sends the
+       *     request to review.
+       */
+      gapPercent: number;
+      /** @description The decision that finds a customer in the core banking system by customer number. */
+      lookupDecision?: string | null;
+      /**
+       * @description The decision that screens the applicant before the evaluation; it answers `hit: true`
+       *     on a match.
+       */
+      screeningDecision?: string | null;
+      /** @description An override waits for a second person. */
+      secondPerson: boolean;
+      /**
+       * Format: date-time
+       * @description When an owner last saved them; absent for the defaults.
+       */
+      updatedAt?: string | null;
+    };
+    /**
+     * @description Where a request's verification stands.
+     * @enum {string}
+     */
+    VerificationStateName: 'review' | 'passed' | 'compliance' | 'pending_confirmation' | 'overridden';
+    VerifyRequest: {
+      /** @description The values the officer verified, shaped like the request's answers. */
+      verified: unknown;
     };
     VersionResponse: {
       /**
@@ -9763,6 +10048,356 @@ export interface operations {
       };
     };
   };
+  verify: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+        request_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['VerifyRequest'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['VerificationResponse'];
+        };
+      };
+      /** @description Verified values not an object, or more than 128 KiB (INVALID_REQUEST) */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description Viewers cannot (FORBIDDEN) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description No such request (REQUEST_NOT_FOUND) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description No Runtime address, no token yet, or a decision not served (RUNTIME_NOT_CONFIGURED, VERIFICATION_TOKEN_MISSING, VERIFICATION_TOKEN_REFUSED, DECISION_NOT_SERVED) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description The Runtime refused the values (EVALUATION_REFUSED) */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description The Runtime could not be reached (RUNTIME_UNAVAILABLE) */
+      502: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  confirm: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+        request_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['VerificationResponse'];
+        };
+      };
+      /** @description Viewers cannot (FORBIDDEN) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description No such request (REQUEST_NOT_FOUND) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description No override waits, or the same member (NOTHING_TO_CONFIRM, SECOND_PERSON_NEEDED) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  documents: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+        request_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentCheckBody'][];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['VerificationResponse'];
+        };
+      };
+      /** @description A document not in the checklist, or twice (INVALID_REQUEST) */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description Viewers cannot (FORBIDDEN) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description No such request (REQUEST_NOT_FOUND) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  lookup: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+        request_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['LookupRequest'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['LookupResponse'];
+        };
+      };
+      /** @description No customer number, or longer than 64 characters (INVALID_REQUEST) */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description Viewers cannot (FORBIDDEN) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description No such request (REQUEST_NOT_FOUND) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description No lookup decision, no Runtime address, no token yet, or the decision not served (LOOKUP_NOT_CONFIGURED, RUNTIME_NOT_CONFIGURED, VERIFICATION_TOKEN_MISSING, VERIFICATION_TOKEN_REFUSED, DECISION_NOT_SERVED) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description The Runtime could not be reached (RUNTIME_UNAVAILABLE) */
+      502: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  override_result: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+        request_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['OverrideRequest'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['VerificationResponse'];
+        };
+      };
+      /** @description No reason, or longer than 2000 characters (INVALID_REQUEST) */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description Viewers cannot; only owners override a screening match (FORBIDDEN) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description No such request (REQUEST_NOT_FOUND) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description Not verified yet, or an override already made (NOT_OVERRIDABLE) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  sheet: {
+    parameters: {
+      query?: {
+        /** @description The sheet's language; English by default. */
+        language?: components['schemas']['ExplainLanguage'];
+      };
+      header?: never;
+      path: {
+        project_id: string;
+        request_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The sheet, `pre-assessment-<reference>.pdf` */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/pdf': unknown;
+        };
+      };
+      /** @description No such request (REQUEST_NOT_FOUND) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
   restore: {
     parameters: {
       query?: never;
@@ -10348,6 +10983,70 @@ export interface operations {
       };
       /** @description PROJECT_ARCHIVED */
       409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  settings: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['VerificationSettingsResponse'][];
+        };
+      };
+    };
+  };
+  save_settings: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['VerificationSettingsRequest'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['VerificationSettingsResponse'];
+        };
+      };
+      /** @description Too many documents, a key twice, a gap out of range (INVALID_REQUEST) */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description Owners only (FORBIDDEN) */
+      403: {
         headers: {
           [name: string]: unknown;
         };

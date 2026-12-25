@@ -15,6 +15,7 @@
 | [011](011-fieldkit-portal.md) | A Fieldkit portal per organisation on its own domain; catalogue published from Studio; one question per screen or pages; Fieldkit's own theme and the organisation's brand |
 | [012](012-fieldkit-accounts-on-better-auth.md) | Fieldkit form owners' accounts and workspaces on Better Auth, with Argon2id; session tokens not hashed, unlike Studio |
 | [013](013-ai-authoring-grounded-proposals.md) | AI authoring proposes grounded, engine-checked changes that the owner accepts; Ollama or a paid API on one model setting |
+| [014](014-verification-through-the-runtime.md) | Studio verifies a request at the branch through the environment's Runtime, with a token it issues; every connector call stays in the Runtime |
 
 ## Product decisions (signed off 2026-09-28)
 

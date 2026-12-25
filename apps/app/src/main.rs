@@ -127,7 +127,11 @@ async fn main() -> anyhow::Result<()> {
         Duration::days(config.decision_log_retention_days.into()),
     )
     .with_callback_delay(Duration::days(config.intake_callback_days.into()))
-    .with_contact_target(Duration::hours(config.intake_contact_hours.into()));
+    .with_contact_target(Duration::hours(config.intake_contact_hours.into()))
+    .with_runtimes(donka_decision_log::verification::RuntimeAddresses::new(
+        config.runtime_url_staging.clone(),
+        config.runtime_url_production.clone(),
+    ));
     let library = donka_authoring::Library::new(
         db.clone(),
         clock.clone(),

@@ -170,6 +170,14 @@
           "intake_call.logged",
           "intake_rule.created",
           "intake_rule.removed",
+          "verification_settings.changed",
+          "intake_customer.looked_up",
+          "intake_documents.recorded",
+          "intake_request.verified",
+          "intake_request.screening_hit",
+          "intake_request.overridden",
+          "intake_override.confirmed",
+          "intake_sheet.exported",
           "authoring_document.uploaded",
           "authoring_document.read",
           "authoring_document.deleted",
@@ -645,6 +653,34 @@
         },
         "required": [
           "role"
+        ],
+        "type": "object"
+      },
+      "ChecklistItemBody": {
+        "description": "One document a product asks for.",
+        "properties": {
+          "expires": {
+            "description": "The officer records its expiry date; an expired one counts as missing.",
+            "type": "boolean"
+          },
+          "key": {
+            "description": "A short name, e.g. `payslip`; 1 to 120 characters, once per product.",
+            "maxLength": 120,
+            "type": "string"
+          },
+          "label": {
+            "description": "What the officer reads; 1 to 120 characters.",
+            "maxLength": 120,
+            "type": "string"
+          },
+          "required": {
+            "description": "Without it, the request goes to review.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "label"
         ],
         "type": "object"
       },
@@ -1568,6 +1604,29 @@
         ],
         "type": "string"
       },
+      "DocumentCheckBody": {
+        "properties": {
+          "expiresOn": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "key": {
+            "description": "A key of the product's checklist.",
+            "type": "string"
+          },
+          "received": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "received"
+        ],
+        "type": "object"
+      },
       "DocumentContentResponse": {
         "description": "A version's sections, in order.",
         "properties": {
@@ -2053,6 +2112,35 @@
         ],
         "type": "object"
       },
+      "GapResponse": {
+        "properties": {
+          "declared": {},
+          "exceeds": {
+            "description": "Further apart than the product allows.",
+            "type": "boolean"
+          },
+          "path": {
+            "description": "The field, as a dotted path.",
+            "type": "string"
+          },
+          "percent": {
+            "description": "How far apart two numbers are, in percent of the declared one.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "verified": {}
+        },
+        "required": [
+          "path",
+          "declared",
+          "verified",
+          "exceeds"
+        ],
+        "type": "object"
+      },
       "ImportedResponse": {
         "properties": {
           "project": {
@@ -2210,7 +2298,11 @@
             "format": "uuid",
             "type": "string"
           },
-          "result": {}
+          "result": {},
+          "verification": {
+            "$ref": "#/components/schemas/VerificationResponse",
+            "description": "Its verification at the branch, and how its product is verified (DNK-82)."
+          }
         },
         "required": [
           "id",
@@ -2220,7 +2312,8 @@
           "reference",
           "mode",
           "receivedAt",
-          "answers"
+          "answers",
+          "verification"
         ],
         "type": "object"
       },
@@ -2679,6 +2772,33 @@
         ],
         "type": "object"
       },
+      "LookupRequest": {
+        "properties": {
+          "customerNumber": {
+            "maxLength": 64,
+            "type": "string"
+          }
+        },
+        "required": [
+          "customerNumber"
+        ],
+        "type": "object"
+      },
+      "LookupResponse": {
+        "properties": {
+          "fields": {
+            "description": "The fields the core banking system answered, shaped like the request's answers."
+          },
+          "found": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "found",
+          "fields"
+        ],
+        "type": "object"
+      },
       "MatchMode": {
         "description": "How much of the output a scenario pins down.",
         "enum": [
@@ -2909,6 +3029,24 @@
         },
         "required": [
           "organisation"
+        ],
+        "type": "object"
+      },
+      "OverrideRequest": {
+        "properties": {
+          "outcome": {
+            "$ref": "#/components/schemas/RequestOutcome",
+            "description": "The result the officer keeps instead of the verified one."
+          },
+          "reason": {
+            "description": "Why; 1 to 2000 characters.",
+            "maxLength": 2000,
+            "type": "string"
+          }
+        },
+        "required": [
+          "outcome",
+          "reason"
         ],
         "type": "object"
       },
@@ -5758,6 +5896,248 @@
           "email",
           "isAdmin",
           "locale"
+        ],
+        "type": "object"
+      },
+      "VerificationResponse": {
+        "description": "A request's verification: where it stands and what was verified.",
+        "properties": {
+          "customerNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentCheckBody"
+            },
+            "type": "array"
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/components/schemas/GapResponse"
+            },
+            "type": "array"
+          },
+          "lookup": {
+            "description": "What the core banking system answered for the customer."
+          },
+          "missingDocuments": {
+            "description": "The documents asked for that are missing or expired.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "overrideAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "overrideBy": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "overrideConfirmedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "overrideConfirmedBy": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "overrideOutcome": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RequestOutcome"
+              }
+            ]
+          },
+          "overrideReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "releaseId": {
+            "description": "The release the Runtime evaluated them with.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "result": {
+            "description": "What the release answered on the verified values."
+          },
+          "screening": {
+            "description": "What the screening decision answered."
+          },
+          "settings": {
+            "$ref": "#/components/schemas/VerificationSettingsResponse",
+            "description": "How the product is verified."
+          },
+          "state": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VerificationStateName",
+                "description": "Absent until the release evaluated verified values."
+              }
+            ]
+          },
+          "verified": {},
+          "verifiedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "verifiedBy": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "documents",
+          "missingDocuments",
+          "gaps",
+          "settings"
+        ],
+        "type": "object"
+      },
+      "VerificationSettingsRequest": {
+        "properties": {
+          "checklist": {
+            "items": {
+              "$ref": "#/components/schemas/ChecklistItemBody"
+            },
+            "type": "array"
+          },
+          "decisionKey": {
+            "description": "The product: the decision key the requests are for.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "gapPercent": {
+            "description": "0 to 1000; 10 by default.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "lookupDecision": {
+            "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "screeningDecision": {
+            "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "secondPerson": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "decisionKey"
+        ],
+        "type": "object"
+      },
+      "VerificationSettingsResponse": {
+        "description": "How a product's requests are verified.",
+        "properties": {
+          "checklist": {
+            "items": {
+              "$ref": "#/components/schemas/ChecklistItemBody"
+            },
+            "type": "array"
+          },
+          "decisionKey": {
+            "type": "string"
+          },
+          "gapPercent": {
+            "description": "A declared number further than this from the verified one, in percent, sends the\nrequest to review.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "lookupDecision": {
+            "description": "The decision that finds a customer in the core banking system by customer number.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "screeningDecision": {
+            "description": "The decision that screens the applicant before the evaluation; it answers `hit: true`\non a match.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "secondPerson": {
+            "description": "An override waits for a second person.",
+            "type": "boolean"
+          },
+          "updatedAt": {
+            "description": "When an owner last saved them; absent for the defaults.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "decisionKey",
+          "checklist",
+          "gapPercent",
+          "secondPerson"
+        ],
+        "type": "object"
+      },
+      "VerificationStateName": {
+        "description": "Where a request's verification stands.",
+        "enum": [
+          "review",
+          "passed",
+          "compliance",
+          "pending_confirmation",
+          "overridden"
+        ],
+        "type": "string"
+      },
+      "VerifyRequest": {
+        "properties": {
+          "verified": {
+            "description": "The values the officer verified, shaped like the request's answers."
+          }
+        },
+        "required": [
+          "verified"
         ],
         "type": "object"
       },
@@ -13579,6 +13959,520 @@
         ]
       }
     },
+    "/projects/{project_id}/requests/{request_id}/verification": {
+      "post": {
+        "operationId": "verify",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificationResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Verified values not an object, or more than 128 KiB (INVALID_REQUEST)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Viewers cannot (FORBIDDEN)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No such request (REQUEST_NOT_FOUND)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No Runtime address, no token yet, or a decision not served (RUNTIME_NOT_CONFIGURED, VERIFICATION_TOKEN_MISSING, VERIFICATION_TOKEN_REFUSED, DECISION_NOT_SERVED)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The Runtime refused the values (EVALUATION_REFUSED)"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The Runtime could not be reached (RUNTIME_UNAVAILABLE)"
+          }
+        },
+        "summary": "Screens the applicant and evaluates the verified values on the request's environment's\nRuntime (editors and owners). A screening match sends the request to compliance without\nevaluating it; otherwise gaps above the product's threshold, or documents missing or\nexpired, send it to review. The request moves to in verification. Audited\n(`intake_request.verified`, or `intake_request.screening_hit`).",
+        "tags": [
+          "verification"
+        ]
+      }
+    },
+    "/projects/{project_id}/requests/{request_id}/verification/confirm": {
+      "post": {
+        "operationId": "confirm",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificationResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Viewers cannot (FORBIDDEN)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No such request (REQUEST_NOT_FOUND)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No override waits, or the same member (NOTHING_TO_CONFIRM, SECOND_PERSON_NEEDED)"
+          }
+        },
+        "summary": "Confirms an override that waits for a second person (editors and owners, not the one who\nmade it). Audited (`intake_override.confirmed`).",
+        "tags": [
+          "verification"
+        ]
+      }
+    },
+    "/projects/{project_id}/requests/{request_id}/verification/documents": {
+      "put": {
+        "operationId": "documents",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "items": {
+                  "$ref": "#/components/schemas/DocumentCheckBody"
+                },
+                "type": "array"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificationResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A document not in the checklist, or twice (INVALID_REQUEST)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Viewers cannot (FORBIDDEN)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No such request (REQUEST_NOT_FOUND)"
+          }
+        },
+        "summary": "Records the documents the request has, with their expiry dates (editors and owners).\nAudited (`intake_documents.recorded`).",
+        "tags": [
+          "verification"
+        ]
+      }
+    },
+    "/projects/{project_id}/requests/{request_id}/verification/lookup": {
+      "post": {
+        "operationId": "lookup",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LookupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LookupResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No customer number, or longer than 64 characters (INVALID_REQUEST)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Viewers cannot (FORBIDDEN)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No such request (REQUEST_NOT_FOUND)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No lookup decision, no Runtime address, no token yet, or the decision not served (LOOKUP_NOT_CONFIGURED, RUNTIME_NOT_CONFIGURED, VERIFICATION_TOKEN_MISSING, VERIFICATION_TOKEN_REFUSED, DECISION_NOT_SERVED)"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The Runtime could not be reached (RUNTIME_UNAVAILABLE)"
+          }
+        },
+        "summary": "Finds the applicant in the core banking system by customer number, through the product's\nlookup decision on the request's environment's Runtime (editors and owners). Audited\nwithout the number (`intake_customer.looked_up`).",
+        "tags": [
+          "verification"
+        ]
+      }
+    },
+    "/projects/{project_id}/requests/{request_id}/verification/override": {
+      "post": {
+        "operationId": "override_result",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OverrideRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificationResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No reason, or longer than 2000 characters (INVALID_REQUEST)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Viewers cannot; only owners override a screening match (FORBIDDEN)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No such request (REQUEST_NOT_FOUND)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not verified yet, or an override already made (NOT_OVERRIDABLE)"
+          }
+        },
+        "summary": "Overrides the verified result, with a reason (editors and owners; only owners override a\nscreening match). When the product asks for a second person, it waits for another member\nto confirm it. Audited (`intake_request.overridden`).",
+        "tags": [
+          "verification"
+        ]
+      }
+    },
+    "/projects/{project_id}/requests/{request_id}/verification/sheet": {
+      "get": {
+        "operationId": "sheet",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The sheet's language; English by default.",
+            "in": "query",
+            "name": "language",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ExplainLanguage"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {}
+            },
+            "description": "The sheet, `pre-assessment-<reference>.pdf`"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No such request (REQUEST_NOT_FOUND)"
+          }
+        },
+        "summary": "The request's pre-assessment sheet, as a PDF (any member): the declared and verified data,\nthe gaps, the screening, the result per criterion, the releases and the documents. Audited\n(`intake_sheet.exported`).",
+        "tags": [
+          "verification"
+        ]
+      }
+    },
     "/projects/{project_id}/restore": {
       "post": {
         "operationId": "restore",
@@ -14424,6 +15318,101 @@
         "summary": "Changes a scenario (editors and owners). Results already recorded keep it as it ran.",
         "tags": [
           "scenarios"
+        ]
+      }
+    },
+    "/projects/{project_id}/verification-settings": {
+      "get": {
+        "operationId": "settings",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/VerificationSettingsResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "The products whose verification an owner set (any member).",
+        "tags": [
+          "verification"
+        ]
+      },
+      "put": {
+        "operationId": "save_settings",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerificationSettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificationSettingsResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Too many documents, a key twice, a gap out of range (INVALID_REQUEST)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Owners only (FORBIDDEN)"
+          }
+        },
+        "summary": "Saves how a product's requests are verified (owners). The first save for a project issues\nthe Runtime token Studio calls each configured environment's Runtime with\n(`Studio verification`, listed with the project's tokens), and re-publishes the environment so\nits Runtime accepts it. Audited (`verification_settings.changed`).",
+        "tags": [
+          "verification"
         ]
       }
     },

@@ -114,7 +114,17 @@
     "DOCUMENT_UNREADABLE": "This file could not be read. Use a PDF with text, a Word (DOCX), Markdown or text file.",
     "PROPOSAL_NOT_FOUND": "This project has no such proposal.",
     "PROPOSAL_NOT_READY": "This proposal is no longer waiting: it was accepted, discarded, or it failed.",
-    "ASSISTANT_UNAVAILABLE": "The assistant did not answer. Your question is kept; try again in a moment."
+    "ASSISTANT_UNAVAILABLE": "The assistant did not answer. Your question is kept; try again in a moment.",
+    "RUNTIME_NOT_CONFIGURED": "Studio has no address for this environment's Runtime. An administrator sets DONKA_RUNTIME_URL_STAGING or DONKA_RUNTIME_URL_PRODUCTION.",
+    "VERIFICATION_TOKEN_MISSING": "An owner saves this product's verification settings first, so Studio can call the Runtime.",
+    "VERIFICATION_TOKEN_REFUSED": "The Runtime refused Studio's token. An owner saves the verification settings again to issue a new one.",
+    "DECISION_NOT_SERVED": "The Runtime does not serve a decision these settings name. Publish a release that holds it.",
+    "RUNTIME_UNAVAILABLE": "The Runtime could not be reached. Try again in a moment.",
+    "EVALUATION_REFUSED": "The Runtime refused these values. Check them against the decision's input.",
+    "LOOKUP_NOT_CONFIGURED": "This product has no customer lookup yet. An owner names its decision in the verification settings.",
+    "NOT_OVERRIDABLE": "Only a verified request, to review or passed, can be overridden.",
+    "NOTHING_TO_CONFIRM": "No override is waiting for confirmation.",
+    "SECOND_PERSON_NEEDED": "Another member confirms this override, not the one who made it."
   },
   "validation": {
     "email": "Enter a valid email address.",
@@ -497,7 +507,10 @@
     "intake_request": {
       "viewed": "Intake request opened",
       "assigned": "Request assigned",
-      "status_changed": "Request moved on"
+      "status_changed": "Request moved on",
+      "verified": "Request verified",
+      "screening_hit": "Screening match, sent to compliance",
+      "overridden": "Verified result overridden"
     },
     "intake_callbacks": {
       "erased": "Call-back numbers erased"
@@ -559,6 +572,21 @@
     },
     "authoring_conversation": {
       "asked": "Question asked"
+    },
+    "verification_settings": {
+      "changed": "Verification settings saved"
+    },
+    "intake_customer": {
+      "looked_up": "Customer looked up in core banking"
+    },
+    "intake_documents": {
+      "recorded": "Documents recorded"
+    },
+    "intake_override": {
+      "confirmed": "Override confirmed"
+    },
+    "intake_sheet": {
+      "exported": "Pre-assessment sheet exported"
     }
   },
   "auditSentences": {
@@ -627,7 +655,15 @@
     "proposalRequested": "Asked the assistant to draft “{key}” from {documents}",
     "proposalAccepted": "Took the assistant’s proposal into “{key}”",
     "proposalDiscarded": "Discarded the assistant’s proposal for “{key}”",
-    "conversationAsked": "Asked the assistant about “{key}”"
+    "conversationAsked": "Asked the assistant about “{key}”",
+    "verificationSettingsChanged": "Saved how requests for {key} are verified",
+    "intakeCustomerLookedUp": "Looked the customer of the request {reference} up in the core banking system",
+    "intakeDocumentsRecorded": "Recorded the documents of the request {reference}",
+    "intakeRequestVerified": "Verified the request {reference}: {state}",
+    "intakeScreeningHit": "The screening of the request {reference} found a match: sent to compliance",
+    "intakeRequestOverridden": "Overrode the verified result of the request {reference}",
+    "intakeOverrideConfirmed": "Confirmed the override of the request {reference}",
+    "intakeSheetExported": "Exported the pre-assessment sheet of the request {reference}"
   },
   "ui": {
     "close": "Close",
@@ -1920,5 +1956,78 @@
     "pastTitle": "Past decisions",
     "pastDescription": "Run the draft, or the proposal beside it, against what production decided over a period, and see who it would move.",
     "pastSubject": "Version to run"
+  },
+  "verification": {
+    "title": "Verification at the branch",
+    "description": "Check the documents and each declared value, then have the release decide again on the verified values. A number more than {percent} % away from the declared one goes to review.",
+    "states": {
+      "review": "To review",
+      "passed": "Passed",
+      "compliance": "Sent to compliance",
+      "pending_confirmation": "Awaiting a second person",
+      "overridden": "Overridden"
+    },
+    "complianceNotice": "The screening found a match. The request is with compliance, and the applicant is not told. Only an owner can override it.",
+    "customerNumber": "Customer number",
+    "findCustomer": "Find in core banking",
+    "customerNotFound": "No customer has this number.",
+    "prefilled": "{count, plural, one {# value filled in} other {# values filled in}} from the core banking system",
+    "documents": "Documents",
+    "required": "required",
+    "expiresOn": "Expiry date of {document}",
+    "missing": "Missing or expired",
+    "saveDocuments": "Save documents",
+    "values": "Verified values",
+    "declared": "Declared: {value}",
+    "gap": "gap {percent} %",
+    "differs": "differs",
+    "verify": "Evaluate the verified values",
+    "verifying": "Evaluating…",
+    "verified": "The release evaluated the verified values",
+    "outcome": "Verified result",
+    "verifiedBy": "Verified by",
+    "screening": "Screening",
+    "screeningHit": "Match",
+    "screeningClear": "No match",
+    "release": "Release used",
+    "missingDocuments": "Missing documents",
+    "override": "Override",
+    "overrideTo": "Overridden to: {outcome}",
+    "overrideBy": "By {email}",
+    "confirmedBy": "confirmed by {email}",
+    "confirm": "Confirm the override",
+    "confirmed": "Override confirmed",
+    "awaitingSecond": "Another member confirms this override.",
+    "overrideTitle": "Override the verified result",
+    "overrideHint": "Give the result to keep and why. The reason is kept with the request.",
+    "overrideSecondPerson": "Give the result to keep and why. Another member confirms it before it applies.",
+    "overrideOutcome": "Result to keep",
+    "reason": "Reason",
+    "overrideSubmit": "Override",
+    "outcomes": {
+      "favourable": "Favourable",
+      "review": "To review",
+      "unfavourable": "Unfavourable"
+    },
+    "sheet": "Pre-assessment sheet (PDF)",
+    "saved": "Saved",
+    "settings": "Verification settings",
+    "settingsDescription": "How each product's requests are verified at the branch. Saving issues the token Studio calls the Runtime with.",
+    "product": "Product (decision)",
+    "productNew": "Choose a product",
+    "gapPercent": "Gap that sends to review (%)",
+    "secondPerson": "An override needs a second person",
+    "lookupDecision": "Customer lookup decision",
+    "screeningDecision": "Screening decision",
+    "none": "None",
+    "checklist": "Documents asked for",
+    "documentKey": "Key",
+    "documentLabel": "Label",
+    "documentRequired": "Required",
+    "documentExpires": "Has an expiry date",
+    "addDocument": "Add a document",
+    "removeDocument": "Remove {document}",
+    "saveSettings": "Save settings",
+    "settingsSaved": "Verification settings saved"
   }
 }

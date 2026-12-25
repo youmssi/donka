@@ -41,3 +41,54 @@ export function readFilters(params: URLSearchParams): QueueFilters {
     mine: params.get('mine') === 'true' || undefined,
   };
 }
+
+export type Verification = ApiSchemas['VerificationResponse'];
+export type VerificationSettings = ApiSchemas['VerificationSettingsResponse'];
+export type VerificationSettingsChange = ApiSchemas['VerificationSettingsRequest'];
+export type VerificationState = ApiSchemas['VerificationStateName'];
+export type ChecklistItem = ApiSchemas['ChecklistItemBody'];
+export type DocumentCheck = ApiSchemas['DocumentCheckBody'];
+export type Lookup = ApiSchemas['LookupResponse'];
+
+/** A field of the request's answers, as a dotted path, with its value. */
+export interface Field {
+  path: string;
+  value: unknown;
+}
+
+/** The scalar fields of `value`, as dotted paths; lists count as one field. */
+export function fieldsOf(value: unknown, path = ''): Field[] {
+  if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
+    return Object.entries(value as Record<string, unknown>).flatMap(([key, child]) =>
+      fieldsOf(child, path ? `${path}.${key}` : key),
+    );
+  }
+  return path ? [{ path, value }] : [];
+}
+
+/** The value at a dotted path, or `undefined`. */
+export function valueAt(value: unknown, path: string): unknown {
+  let current: unknown = value;
+  for (const part of path.split('.')) {
+    if (current === null || typeof current !== 'object' || Array.isArray(current)) return undefined;
+    current = (current as Record<string, unknown>)[part];
+  }
+  return current;
+}
+
+/** Fields back into an object, nested by their dotted paths. */
+export function objectOf(fields: Field[]): Record<string, unknown> {
+  const root: Record<string, unknown> = {};
+  for (const { path, value } of fields) {
+    const parts = path.split('.');
+    const last = parts.pop() ?? path;
+    let node = root;
+    for (const part of parts) {
+      const next = node[part];
+      if (next === null || typeof next !== 'object' || Array.isArray(next)) node[part] = {};
+      node = node[part] as Record<string, unknown>;
+    }
+    node[last] = value;
+  }
+  return root;
+}

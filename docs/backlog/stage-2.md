@@ -684,14 +684,21 @@ signal the bank wants to keep.
 
 #### Decisions
 Recorded 2026-10-27 from the pilot requirements (CA-06 to CA-09, CR-01, CR-02, AV-03). Phase 2.
+Built 2026-12-25 ([ADR-014](../adr/014-verification-through-the-runtime.md), proposed): Studio asks
+the request's environment's Runtime for the lookup, the screening and the verified evaluation,
+with a token it issues when an owner saves a product's settings, so every connector call stays in
+the Runtime. The lookup and the screening are decisions of the project; the screening answers
+`hit: true` on a match. The gap is in percent of the declared number (10 by default); any other
+value that differs counts as a gap. What was verified is sealed with the request. Guide:
+[verification.md](../verification.md).
 
 #### Acceptance criteria
-- [ ] The officer finds a customer in the core banking system by customer number and the known fields prefill
-- [ ] A product checklist records each document with its expiry date
-- [ ] The release evaluates the verified values; declared and verified values show side by side and gaps above a configurable threshold send the request to review
-- [ ] A screening step (sanctions, politically exposed persons) through the bank's connector runs before the evaluation; a hit blocks it and routes to compliance without telling the applicant
-- [ ] An override needs a reason and, when configured, a second person
-- [ ] A pre-assessment sheet (data, result per criterion, release, documents) exports to PDF
+- [x] The officer finds a customer in the core banking system by customer number and the known fields prefill
+- [x] A product checklist records each document with its expiry date
+- [x] The release evaluates the verified values; declared and verified values show side by side and gaps above a configurable threshold send the request to review
+- [x] A screening step (sanctions, politically exposed persons) through the bank's connector runs before the evaluation; a hit blocks it and routes to compliance without telling the applicant
+- [x] An override needs a reason and, when configured, a second person
+- [x] A pre-assessment sheet (data, result per criterion, release, documents) exports to PDF
 
 ---
 

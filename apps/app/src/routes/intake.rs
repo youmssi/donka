@@ -130,6 +130,7 @@ pub async fn receive(
                     consent: req.consent,
                     agent: req.agent,
                     callback: None,
+                    verification: None,
                 },
                 outcome: req.outcome.map(Into::into),
                 branch: req.branch,
@@ -235,6 +236,8 @@ pub struct IntakeRequestResponse {
     pub callback_erase_at: Option<DateTime<Utc>>,
     /// When it was erased.
     pub callback_erased_at: Option<DateTime<Utc>>,
+    /// Its verification at the branch, and how its product is verified (DNK-82).
+    pub verification: crate::routes::verification::VerificationResponse,
 }
 
 /// One request sent from Fieldkit (any member). Audited (`intake_request.viewed`): it holds
@@ -255,6 +258,11 @@ pub async fn get(
     RequestId(id): RequestId,
 ) -> Result<Json<IntakeRequestResponse>, ApiError> {
     let request = state.decision_log.view_request(&access, id).await?;
+    let verification = state.decision_log.verification(&access, id).await?;
+    let settings = state
+        .decision_log
+        .verification_settings(&access, &request.summary.decision_key)
+        .await?;
     let summary = request.summary;
     Ok(Json(IntakeRequestResponse {
         id: summary.id,
@@ -273,5 +281,6 @@ pub async fn get(
         callback_at: summary.callback_at,
         callback_erase_at: summary.callback_erase_at,
         callback_erased_at: summary.callback_erased_at,
+        verification: crate::routes::verification::response(verification, settings),
     }))
 }

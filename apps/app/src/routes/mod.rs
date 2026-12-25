@@ -25,4 +25,5 @@ pub mod second_step;
 pub mod simulate;
 pub mod updates;
 pub mod users;
+pub mod verification;
 pub mod versions;
