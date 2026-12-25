@@ -1,6 +1,6 @@
 # ADR-015: How authoring turns a company's documents into rules, and what it plugs in
 
-- **Status:** proposed
+- **Status:** accepted (2026-12-25)
 - **Date:** 2026-12-25
 - **Story:** DNK-120
 - **Amends:** ADR-013 (the drafting loop), with DNK-109 to DNK-114
@@ -136,5 +136,4 @@ Each stage is checkable and leaves something an editor can correct before the ne
   is where accuracy is won.
 - A bank that wants none of the optional services keeps today's behaviour.
 - Each stage is a story with its own acceptance criteria and its own measured effect: DNK-119
-  (streaming, agreed) and DNK-121 to DNK-124 (proposed, waiting for the owner's agreement) in the
-  stage 2 backlog.
+  to DNK-124 in the stage 2 backlog, agreed with the owner on 2026-12-25.

@@ -1109,9 +1109,9 @@ the drafting path to be as good as it can be.
 
 #### Acceptance criteria
 - [x] An ADR lists today's limits, what research and other projects show, each tool with a verdict, and the pipeline proposed (ADR-015)
-- [ ] The owner agrees, amends or refuses the stories it proposes (DNK-121 to DNK-124)
+- [x] The owner agrees, amends or refuses the stories it proposes (DNK-121 to DNK-124): agreed on 2026-12-25
 
-### DNK-121 — Scanned procedures and tables read as they are (proposed)
+### DNK-121 — Scanned procedures and tables read as they are
 
 **Type:** feature · **Repos:** S · **Dependencies:** DNK-110, DNK-120 · **Size:** M
 
@@ -1120,7 +1120,7 @@ Many procedures exist only as scans, and credit policies keep their thresholds i
 scan is refused and a table reaches the model as a run of numbers.
 
 #### Decisions
-Proposed 2026-12-25 (ADR-015), waiting for the owner's agreement: a reader interface with the
+Agreed with the owner on 2026-12-25 (ADR-015): a reader interface with the
 built-in reader as default, a Docling service in a `documents` Compose profile that Studio uses
 when it answers, and pages sent as images to the configured vision model.
 
@@ -1130,7 +1130,7 @@ when it answers, and pages sent as images to the configured vision model.
 - [ ] Without either service, behaviour is today's, and the library says which reader read each document
 - [ ] The evaluation set gains a scanned procedure and a table-heavy policy, measured per reader
 
-### DNK-122 — Rules found section by section, and the data agreed before drafting (proposed)
+### DNK-122 — Rules found section by section, and the data agreed before drafting
 
 **Type:** feature · **Repos:** S · **Dependencies:** DNK-121 · **Size:** L
 
@@ -1139,7 +1139,7 @@ A request holds about 25 pages, and asking for a whole decision at once is where
 giving the model the agreed inputs first is the largest gain measured (ADR-015).
 
 #### Decisions
-Proposed 2026-12-25 (ADR-015), waiting for the owner's agreement.
+Agreed with the owner on 2026-12-25 (ADR-015).
 
 #### Acceptance criteria
 - [ ] Each section is read alone and returns its rules (condition, action, source) and the data they use; a section with no rule is recorded
@@ -1147,12 +1147,12 @@ Proposed 2026-12-25 (ADR-015), waiting for the owner's agreement.
 - [ ] A manual of any length is read whole; the calls and tokens it took are shown
 - [ ] The evaluation set scores rules found and data agreed, per model
 
-### DNK-123 — Decisions found across documents, drafted one by one, with coverage (proposed)
+### DNK-123 — Decisions found across documents, drafted one by one, with coverage
 
 **Type:** feature · **Repos:** S · **Dependencies:** DNK-122 · **Size:** L
 
 #### Decisions
-Proposed 2026-12-25 (ADR-015), waiting for the owner's agreement.
+Agreed with the owner on 2026-12-25 (ADR-015).
 
 #### Acceptance criteria
 - [ ] The rules are grouped into decisions with the conflicts and gaps between documents listed, using the table checks (DNK-76)
@@ -1160,12 +1160,12 @@ Proposed 2026-12-25 (ADR-015), waiting for the owner's agreement.
 - [ ] A coverage report shows which sections became which rules, which gave none, and the open questions
 - [ ] The evaluation set scores scenarios passed and coverage, per model
 
-### DNK-124 — Model calls traced in OpenTelemetry, and hidden instructions measured (proposed)
+### DNK-124 — Model calls traced in OpenTelemetry, and hidden instructions measured
 
 **Type:** quality · **Repos:** S, docs · **Dependencies:** DNK-113 · **Size:** S
 
 #### Decisions
-Proposed 2026-12-25 (ADR-015), waiting for the owner's agreement: no observability stack is
+Agreed with the owner on 2026-12-25 (ADR-015): no observability stack is
 bundled.
 
 #### Acceptance criteria
