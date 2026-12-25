@@ -26,6 +26,8 @@
 //! arrives, so a person sees an answer being written; [`streamed_field`] reads a string field of
 //! the JSON written so far. An endpoint that answers in one piece instead is read as one piece.
 
+pub mod trace;
+
 use reqwest::Url;
 use serde_json::{json, Value};
 use std::str::FromStr;
@@ -400,6 +402,28 @@ impl Client {
     }
 
     async fn send(
+        &self,
+        system: &str,
+        messages: &[Message],
+        limit: Option<u32>,
+        json_schema: Option<(&str, &Value)>,
+        on: &mut OnStream<'_>,
+    ) -> Result<Answer, ModelError> {
+        use tracing::Instrument;
+        let span = trace::start(
+            self.settings.protocol,
+            &self.settings.model,
+            &self.settings.url,
+        );
+        let outcome = self
+            .send_untraced(system, messages, limit, json_schema, on)
+            .instrument(span.clone())
+            .await;
+        trace::finish(&span, system, messages, outcome.as_ref());
+        outcome
+    }
+
+    async fn send_untraced(
         &self,
         system: &str,
         messages: &[Message],

@@ -30,7 +30,9 @@ use tracing_subscriber::{EnvFilter, Layer};
 /// Span attribute holding the request id; the same value as the `x-request-id` header.
 pub const REQUEST_ID: &str = "donka.request_id";
 
-const DEFAULT_FILTER: &str = "warn,donka_app=info,donka_identity=info,tower_http=info";
+/// `donka_model` at info: its calls' spans (DNK-124) and the retries it logs.
+const DEFAULT_FILTER: &str =
+    "warn,donka_app=info,donka_identity=info,donka_model=info,tower_http=info";
 
 /// Exporters to flush on shutdown; empty when telemetry is off.
 #[derive(Default)]
@@ -94,15 +96,7 @@ pub fn init(otel_enabled: bool, readable_logs: bool) -> Result<Telemetry, String
     let resource = Resource::builder()
         .with_service_name("donka-studio")
         .build();
-    let spans = opentelemetry_otlp::SpanExporter::builder()
-        .with_http()
-        .build()
-        .map_err(|error| format!("OTLP traces: {error}"))?;
-    let tracer = SdkTracerProvider::builder()
-        .with_resource(resource.clone())
-        .with_span_processor(RequestIdProcessor)
-        .with_batch_exporter(spans)
-        .build();
+    let tracer = tracer(resource.clone())?;
     let metrics = opentelemetry_otlp::MetricExporter::builder()
         .with_http()
         .build()
@@ -122,6 +116,37 @@ pub fn init(otel_enabled: bool, readable_logs: bool) -> Result<Telemetry, String
     Ok(Telemetry {
         tracer: Some(tracer),
         meter: Some(meter),
+    })
+}
+
+fn tracer(resource: Resource) -> Result<SdkTracerProvider, String> {
+    let spans = opentelemetry_otlp::SpanExporter::builder()
+        .with_http()
+        .build()
+        .map_err(|error| format!("OTLP traces: {error}"))?;
+    Ok(SdkTracerProvider::builder()
+        .with_resource(resource)
+        .with_span_processor(RequestIdProcessor)
+        .with_batch_exporter(spans)
+        .build())
+}
+
+/// Readable logs and OTLP traces, no metrics: for `donka-admin authoring-eval`, whose model calls
+/// are the spans worth following (DNK-124), under the service `donka-admin`.
+pub fn init_traces() -> Result<Telemetry, String> {
+    let filter =
+        EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new(DEFAULT_FILTER));
+    let resource = Resource::builder().with_service_name("donka-admin").build();
+    let tracer = tracer(resource)?;
+    let traces = tracing_opentelemetry::layer().with_tracer(tracer.tracer("donka-admin"));
+    tracing_subscriber::registry()
+        .with(filter)
+        .with(log_layer(true, std::io::stderr))
+        .with(traces)
+        .init();
+    Ok(Telemetry {
+        tracer: Some(tracer),
+        meter: None,
     })
 }
 

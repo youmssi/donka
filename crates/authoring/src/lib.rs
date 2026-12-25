@@ -6,6 +6,7 @@ pub mod conversation;
 pub mod decisions;
 pub mod documents;
 pub mod eval;
+pub mod injection;
 pub mod proposal;
 pub mod proposals;
 pub mod reader;

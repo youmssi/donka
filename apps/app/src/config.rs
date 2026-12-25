@@ -27,6 +27,9 @@ pub struct Config {
     pub publish_address: Option<std::net::IpAddr>,
     /// Export traces and request metrics over OTLP (`DONKA_OTEL_ENABLED`); off by default.
     pub otel_enabled: bool,
+    /// Put the prompts and answers on the model calls' spans (`DONKA_MODEL_TRACE_CONTENT`,
+    /// DNK-124): they quote the documents and decisions, so off by default.
+    pub model_trace_content: bool,
     /// Readable log lines instead of one JSON object per line (`DONKA_LOG_FORMAT=text`,
     /// DNK-116); JSON unless set.
     pub readable_logs: bool,
@@ -453,6 +456,7 @@ impl Config {
             cookie_secure: boolean(&get, "DONKA_COOKIE_SECURE", true)?,
             publish_address: publish_address(&get)?,
             otel_enabled: boolean(&get, "DONKA_OTEL_ENABLED", false)?,
+            model_trace_content: boolean(&get, "DONKA_MODEL_TRACE_CONTENT", false)?,
             readable_logs: readable_logs(&get)?,
             doctor_services: doctor_services(&get)?,
             session_idle_minutes: positive(&get, "DONKA_SESSION_IDLE_MINUTES")?.unwrap_or(480),
@@ -1132,6 +1136,7 @@ mod tests {
         assert_eq!(config.db_max_connections, 10);
         assert!(config.cookie_secure);
         assert!(!config.otel_enabled);
+        assert!(!config.model_trace_content);
         assert_eq!(config.session_idle_minutes, 480);
         assert_eq!(config.sign_in_max_failures, 5);
         assert_eq!(config.sign_in_lock_minutes, 15);

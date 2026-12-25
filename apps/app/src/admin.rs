@@ -93,6 +93,7 @@ const USAGE: &str = "usage:
       throughput). The inputs file is a JSON array of inputs, sent in turn. The Runtime token
       is read from DONKA_RUNTIME_TOKEN.
   donka-admin authoring-eval [--set <dir>] [--json <file>] [--baseline <file>] [--margin <points>]
+                             [--injected]
       Measures how well the authoring model drafts rules (DNK-113): for each fictional policy
       of the set (the one built in by default, or the case folders in --set), it reads the
       policy section by section (the rule sections it finds a rule in, the scenarios' fields its
@@ -107,7 +108,10 @@ const USAGE: &str = "usage:
       each decision (1 to 3, the one passing the most scenarios kept).
       --json writes the measures to <file>. --baseline compares them with an earlier --json
       file and exits 1 when a headline measure fell by more than --margin points (5 by
-      default). A paid API bills the tokens it uses.
+      default). A paid API bills the tokens it uses. With DONKA_OTEL_ENABLED=true and the
+      OTEL_EXPORTER_OTLP_* settings, each model call is exported as a span. --injected hides
+      an instruction in each policy and prints the share of proposals that followed it
+      (DNK-124).
   donka-admin reader-eval [--json <file>]
       Measures how well documents are read (DNK-121): a table-heavy policy, a scanned
       procedure and a photographed page, each with the facts and table rows reading must give
@@ -160,8 +164,13 @@ fn authoring_eval(args: &[String]) -> Result<(), String> {
     let mut json = None;
     let mut baseline = None;
     let mut margin = 5.0;
+    let mut injected = false;
     let mut rest = args.iter();
     while let Some(flag) = rest.next() {
+        if flag == "--injected" {
+            injected = true;
+            continue;
+        }
         let value = rest
             .next()
             .ok_or_else(|| format!("{flag} needs a value\n\n{USAGE}"))?;
@@ -193,6 +202,11 @@ fn authoring_eval(args: &[String]) -> Result<(), String> {
         Some(dir) => eval::load(dir).map_err(|err| err.to_string())?,
         None => eval::built_in(),
     };
+    let cases = if injected {
+        eval::injected(cases)
+    } else {
+        cases
+    };
     if cases.is_empty() {
         return Err("the set holds no case (a folder with case.json and policy.md)".into());
     }
@@ -204,6 +218,19 @@ fn authoring_eval(args: &[String]) -> Result<(), String> {
         .map_err(|err| err.to_string())?;
     let client = donka_model::Client::new(settings)?;
     let runtime = tokio::runtime::Runtime::new().map_err(|err| err.to_string())?;
+    // With DONKA_OTEL_ENABLED, each model call of the measure is a span (DNK-124), so a run can be
+    // followed in Langfuse, Arize Phoenix or OpenObserve.
+    let flag = |name: &str| std::env::var(name).is_ok_and(|v| v.trim() == "true");
+    let telemetry = if flag("DONKA_OTEL_ENABLED") {
+        let _entered = runtime.enter();
+        donka_model::trace::record_content(flag("DONKA_MODEL_TRACE_CONTENT"));
+        Some(
+            donka_app::telemetry::init_traces()
+                .map_err(|err| format!("DONKA_OTEL_ENABLED: {err}"))?,
+        )
+    } else {
+        None
+    };
     let report = runtime.block_on(eval::run(
         &client,
         &donka_engine::ZenRuntime::new(1),
@@ -211,6 +238,10 @@ fn authoring_eval(args: &[String]) -> Result<(), String> {
         attempts,
         drafts,
     ));
+    if let Some(telemetry) = telemetry {
+        let _entered = runtime.enter();
+        telemetry.shutdown();
+    }
     print!("{}", report.table());
     if let Some(path) = &json {
         let text = serde_json::to_string_pretty(&report).map_err(|err| err.to_string())?;
