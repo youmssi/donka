@@ -50,6 +50,8 @@ export function ConversationPanel({ project, decisionKey, editable, onOpenPropos
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<ActionError | null>(null);
   const [reloaded, setReloaded] = useState(0);
+  // The kept answer can arrive before the stream ends: from then on it replaces the draft.
+  const [answered, setAnswered] = useState(false);
   const transport = useMemo(() => conversationTransport(project.id), [project.id]);
   const chat = useChat<ConversationUIMessage>({
     transport,
@@ -61,6 +63,7 @@ export function ConversationPanel({ project, decisionKey, editable, onOpenPropos
       } else if (part.type === 'data-exchange') {
         const { answer, changeNotStarted } = part.data;
         setMessages((list) => [...(list ?? []), answer]);
+        setAnswered(true);
         if (changeNotStarted === 'viewer') setNotice(t('changeViewer'));
         if (changeNotStarted === 'no_documents') setNotice(t('changeNoDocuments'));
       }
@@ -104,6 +107,7 @@ export function ConversationPanel({ project, decisionKey, editable, onOpenPropos
     if (text === '' || busy) return;
     setError(null);
     setNotice(null);
+    setAnswered(false);
     void chat.sendMessage({ text }, { body: { decisionKey, documents: chosen } satisfies Asking });
   }
 
@@ -128,7 +132,7 @@ export function ConversationPanel({ project, decisionKey, editable, onOpenPropos
         ) : (
           messages.map((message) => <MessageItem key={message.id} message={message} onOpenProposal={onOpenProposal} />)
         )}
-        {busy ? (
+        {busy && !answered ? (
           written === '' ? (
             <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
               <Spinner /> {t('thinking')}
