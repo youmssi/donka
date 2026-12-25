@@ -1206,7 +1206,7 @@ it is accepted. Findings that need the owner (repository settings, accounts) are
 - [ ] No unused dependency, export or function remains in Studio, the Runtime or the CLI
 - [ ] The guide on drafting with the assistant covers reading section by section, scanned pages, decisions drafted one by one and streamed answers; the assistant, playground and follow-up guides have screens
 - [ ] Every repository's README has Studio's layout, and each repository has a code of conduct, issue templates, code owners, a security policy and dependency updates
-- [ ] Coverage is measured on Studio's routes and the Runtime's routes, and Fieldkit and donka-scorecard have a coverage threshold
+- [ ] Every business module is in the coverage policy (the model crate was missing), and Fieldkit and donka-scorecard have a coverage threshold
 
 ---
 
