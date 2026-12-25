@@ -1079,6 +1079,100 @@ queued job's error becomes a function error, a `Proxy` reads as `"[Proxy]"`); th
 Studio pin its commit. The npm advisories published the same week (parse5, probe-image-size) are
 overridden to their patched releases.
 
+### DNK-119 — The assistant's answers appear as they are written
+
+**Type:** feature · **Repos:** S · **Dependencies:** DNK-112 · **Size:** M
+
+#### Why
+On a local model and an ordinary processor an answer takes 30 to 60 seconds; a person who sees
+the first words in a second or two waits without wondering whether it works, and can stop it.
+
+#### Decisions
+Agreed with the owner on 2026-12-25 (ADR-015): the web app uses the AI SDK's `useChat` with
+shadcn/ui's chat components; Studio streams the model's answer and sends the AI SDK's UI message
+stream (server-sent events), so the web app needs no AI code of its own.
+
+#### Acceptance criteria
+- [ ] `donka-model` reads both protocols' streamed answers, checks the whole answer as today and reports each piece as it arrives
+- [ ] The conversation route streams the answer's text, then the kept question and answer with their sources; a request to change starts its proposal as today
+- [ ] The assistant shows the words as they arrive, a stop button, and the stored answer once it is checked; a retry replaces what was shown
+- [ ] Strings in English and French; 390 px; tests cover each criterion, and the browser journey runs on a streamed answer
+
+### DNK-120 — How authoring turns documents into rules, and the tools weighed
+
+**Type:** docs · **Repos:** S · **Dependencies:** DNK-113 · **Size:** S
+
+#### Why
+The owner asked on 2026-12-25 for the tools other projects built for document reading, model
+tracing, gateways and prompt-injection testing to be weighed before more is built by hand, and for
+the drafting path to be as good as it can be.
+
+#### Acceptance criteria
+- [x] An ADR lists today's limits, what research and other projects show, each tool with a verdict, and the pipeline proposed (ADR-015)
+- [ ] The owner agrees, amends or refuses the stories it proposes (DNK-121 to DNK-124)
+
+### DNK-121 — Scanned procedures and tables read as they are (proposed)
+
+**Type:** feature · **Repos:** S · **Dependencies:** DNK-110, DNK-120 · **Size:** M
+
+#### Why
+Many procedures exist only as scans, and credit policies keep their thresholds in tables; today a
+scan is refused and a table reaches the model as a run of numbers.
+
+#### Decisions
+Proposed 2026-12-25 (ADR-015), waiting for the owner's agreement: a reader interface with the
+built-in reader as default, a Docling service in a `documents` Compose profile that Studio uses
+when it answers, and pages sent as images to the configured vision model.
+
+#### Acceptance criteria
+- [ ] A scanned PDF and an image are read into sections with page numbers and an OCR confidence per page, through Docling or the vision model
+- [ ] Tables come out as Markdown tables the model and the editor read as tables
+- [ ] Without either service, behaviour is today's, and the library says which reader read each document
+- [ ] The evaluation set gains a scanned procedure and a table-heavy policy, measured per reader
+
+### DNK-122 — Rules found section by section, and the data agreed before drafting (proposed)
+
+**Type:** feature · **Repos:** S · **Dependencies:** DNK-121 · **Size:** L
+
+#### Why
+A request holds about 25 pages, and asking for a whole decision at once is where accuracy is lost;
+giving the model the agreed inputs first is the largest gain measured (ADR-015).
+
+#### Decisions
+Proposed 2026-12-25 (ADR-015), waiting for the owner's agreement.
+
+#### Acceptance criteria
+- [ ] Each section is read alone and returns its rules (condition, action, source) and the data they use; a section with no rule is recorded
+- [ ] The data across all rules is merged into one list (name, type, unit, values, sections) that an editor confirms and that becomes the input contract
+- [ ] A manual of any length is read whole; the calls and tokens it took are shown
+- [ ] The evaluation set scores rules found and data agreed, per model
+
+### DNK-123 — Decisions found across documents, drafted one by one, with coverage (proposed)
+
+**Type:** feature · **Repos:** S · **Dependencies:** DNK-122 · **Size:** L
+
+#### Decisions
+Proposed 2026-12-25 (ADR-015), waiting for the owner's agreement.
+
+#### Acceptance criteria
+- [ ] The rules are grouped into decisions with the conflicts and gaps between documents listed, using the table checks (DNK-76)
+- [ ] Each decision is drafted from its rules against the confirmed contract, with scenarios at each rule's boundaries; with the model's agreement, three drafts and the one passing the most scenarios is kept
+- [ ] A coverage report shows which sections became which rules, which gave none, and the open questions
+- [ ] The evaluation set scores scenarios passed and coverage, per model
+
+### DNK-124 — Model calls traced in OpenTelemetry, and hidden instructions measured (proposed)
+
+**Type:** quality · **Repos:** S, docs · **Dependencies:** DNK-113 · **Size:** S
+
+#### Decisions
+Proposed 2026-12-25 (ADR-015), waiting for the owner's agreement: no observability stack is
+bundled.
+
+#### Acceptance criteria
+- [ ] Each model call is an OpenTelemetry GenAI span (model, tokens, time, outcome, never the text unless the installation asks)
+- [ ] The documentation shows Langfuse, Arize Phoenix and OpenObserve receiving them
+- [ ] The evaluation set holds documents with hidden instructions, and CI reports per model how often a proposal followed one
+
 ---
 
 ## Later candidates (not agreed)
