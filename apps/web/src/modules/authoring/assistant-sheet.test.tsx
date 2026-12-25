@@ -28,7 +28,6 @@ vi.mock('./authoring.service', () => ({
   acceptProposal: vi.fn(),
   discardProposal: vi.fn(),
   readConversation: vi.fn(),
-  askAssistant: vi.fn(),
   startReading: vi.fn(),
   getReading: vi.fn(),
   confirmFields: vi.fn(),

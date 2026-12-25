@@ -1,13 +1,6 @@
 import { attempt, failure, http, success, type ActionResult } from '@/components/shared/api';
 
-import type {
-  ConversationExchange,
-  ConversationMessage,
-  Proposal,
-  ProposalSummary,
-  Reading,
-  ReadingField,
-} from './schema';
+import type { ConversationMessage, Proposal, ProposalSummary, Reading, ReadingField } from './schema';
 
 const proposals = (projectId: string) => `projects/${encodeURIComponent(projectId)}/proposals`;
 const one = (projectId: string, id: string) => `${proposals(projectId)}/${encodeURIComponent(id)}`;
@@ -63,17 +56,6 @@ export function readConversation(projectId: string, decisionKey: string): Promis
   return attempt(async () => {
     const response = await http.get(`${conversation(projectId)}?decisionKey=${encodeURIComponent(decisionKey)}`);
     return response.ok ? success(await response.json<ConversationMessage[]>()) : failure(response);
-  });
-}
-
-/** Asks the assistant; the answer comes with the question as it was kept. */
-export function askAssistant(
-  projectId: string,
-  body: { decisionKey: string; question: string; documents: string[] },
-): Promise<ActionResult<ConversationExchange>> {
-  return attempt(async () => {
-    const response = await http.post(conversation(projectId), { json: body });
-    return response.ok ? success(await response.json<ConversationExchange>()) : failure(response);
   });
 }
 

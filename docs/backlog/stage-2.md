@@ -1185,6 +1185,31 @@ bundled.
 
 ---
 
+### DNK-125 — Everything ready for a stable release, after a review of every repository
+
+**Type:** quality · **Repos:** S, R, CLI, F, docs, scorecard · **Dependencies:** none · **Size:** M
+
+#### Why
+Before a stable release the owner asked for every repository to be reviewed end to end (2026-12-25):
+bugs, dead code, untested paths, departures from the architecture and the patterns, the
+documentation and its screens, and READMEs and repositories kept like well-run open-source
+projects.
+
+#### Decisions
+Each finding is fixed in its own repository's pull request, or recorded here with its reason when
+it is accepted. Findings that need the owner (repository settings, accounts) are listed for them.
+
+#### Acceptance criteria
+- [ ] A request whose evaluation panics answers `500` with an error body and a decision log record, never a closed connection (Runtime)
+- [ ] Owners manage the intake assignment rules in Studio, not only through the API (DNK-81)
+- [ ] The decision-log module reads other modules' data through their public APIs, not their tables
+- [ ] No unused dependency, export or function remains in Studio, the Runtime or the CLI
+- [ ] The guide on drafting with the assistant covers reading section by section, scanned pages, decisions drafted one by one and streamed answers; the assistant, playground and follow-up guides have screens
+- [ ] Every repository's README has Studio's layout, and each repository has a code of conduct, issue templates, code owners, a security policy and dependency updates
+- [ ] Every business module is in the coverage policy (the model crate was missing), and Fieldkit and donka-scorecard have a coverage threshold
+
+---
+
 ## Later candidates (not agreed)
 
 Kept for the phase-entry discussion; each needs its own story and the owner's agreement.
