@@ -891,3 +891,25 @@ fn connector_destinations_are_known_only_when_the_allowed_hosts_are_given() {
         "DONKA_CONNECTOR_HOSTS"
     );
 }
+
+#[test]
+fn the_measures_read_the_tracing_flags_as_studio_does() {
+    let lookup = |pairs: &'static [(&'static str, &'static str)]| {
+        move |key: &str| {
+            pairs
+                .iter()
+                .find(|(k, _)| *k == key)
+                .map(|(_, v)| (*v).to_owned())
+        }
+    };
+    assert_eq!(tracing_from_lookup(lookup(&[])), Ok((false, false)));
+    assert_eq!(
+        tracing_from_lookup(lookup(&[
+            ("DONKA_OTEL_ENABLED", "true"),
+            ("DONKA_MODEL_TRACE_CONTENT", "true")
+        ])),
+        Ok((true, true))
+    );
+    let err = tracing_from_lookup(lookup(&[("DONKA_OTEL_ENABLED", "yes")])).unwrap_err();
+    assert_eq!(err.var, "DONKA_OTEL_ENABLED");
+}
