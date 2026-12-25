@@ -1,10 +1,11 @@
 'use client';
 
-import { FileText, Paperclip, Send, Sparkles, Workflow } from 'lucide-react';
+import { useChat } from '@ai-sdk/react';
+import { FileText, Paperclip, Send, Sparkles, Square, Workflow } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
-import type { ActionError } from '@/components/shared/api';
+import { errorFromText, type ActionError } from '@/components/shared/api';
 import { ErrorAlert } from '@/components/shared/error-alert';
 import { When } from '@/components/shared/format';
 import { Attachment, Attachments } from '@/components/ui/attachment';
@@ -16,7 +17,8 @@ import { Spinner } from '@/components/ui/spinner';
 import { listDocuments, type LibraryDocument } from '@/modules/documents';
 import type { Project } from '@/modules/project';
 
-import { askAssistant, readConversation } from './authoring.service';
+import { readConversation } from './authoring.service';
+import { conversationTransport, writtenSoFar, type Asking, type ConversationUIMessage } from './conversation-stream';
 import type { ConversationMessage, ConversationSource } from './schema';
 
 /** The longest question the server takes. */
@@ -34,7 +36,9 @@ export interface ConversationPanelProps {
 /**
  * The conversation about one decision (DNK-112): every member asks about its rules, form and
  * mappings and reads the answers with their sources. A change asked becomes a proposal, checked
- * and shown like any other; nothing is edited from here.
+ * and shown like any other; nothing is edited from here. The answer is shown as the model writes
+ * it (DNK-119, the AI SDK's `useChat` on Studio's UI message stream), then replaced by the answer
+ * Studio checked and kept; the person can stop it.
  */
 export function ConversationPanel({ project, decisionKey, editable, onOpenProposal }: ConversationPanelProps) {
   const t = useTranslations('conversation');
@@ -43,10 +47,34 @@ export function ConversationPanel({ project, decisionKey, editable, onOpenPropos
   const [chosen, setChosen] = useState<string[]>([]);
   const [picking, setPicking] = useState(false);
   const [question, setQuestion] = useState('');
-  const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<ActionError | null>(null);
   const [reloaded, setReloaded] = useState(0);
+  const transport = useMemo(() => conversationTransport(project.id), [project.id]);
+  const chat = useChat<ConversationUIMessage>({
+    transport,
+    onData: (part) => {
+      if (part.type === 'data-question') {
+        const kept = part.data;
+        setMessages((list) => [...(list ?? []), kept]);
+        setQuestion('');
+      } else if (part.type === 'data-exchange') {
+        const { answer, changeNotStarted } = part.data;
+        setMessages((list) => [...(list ?? []), answer]);
+        if (changeNotStarted === 'viewer') setNotice(t('changeViewer'));
+        if (changeNotStarted === 'no_documents') setNotice(t('changeNoDocuments'));
+      }
+    },
+    onFinish: () => chat.setMessages([]),
+    onError: (failed) => {
+      setError(errorFromText(failed.message));
+      chat.setMessages([]);
+      // The question is kept even when the model did not answer.
+      setReloaded((n) => n + 1);
+    },
+  });
+  const busy = chat.status === 'submitted' || chat.status === 'streaming';
+  const written = writtenSoFar(chat.messages.findLast((m) => m.role === 'assistant'));
 
   useEffect(() => {
     let cancelled = false;
@@ -70,25 +98,20 @@ export function ConversationPanel({ project, decisionKey, editable, onOpenPropos
     };
   }, [project.id]);
 
-  async function send(event: React.FormEvent) {
+  function send(event: React.FormEvent) {
     event.preventDefault();
     const text = question.trim();
     if (text === '' || busy) return;
-    setBusy(true);
     setError(null);
     setNotice(null);
-    const result = await askAssistant(project.id, { decisionKey, question: text, documents: chosen });
-    setBusy(false);
-    if (result.ok) {
-      setMessages((list) => [...(list ?? []), result.data.question, result.data.answer]);
-      setQuestion('');
-      if (result.data.changeNotStarted === 'viewer') setNotice(t('changeViewer'));
-      if (result.data.changeNotStarted === 'no_documents') setNotice(t('changeNoDocuments'));
-    } else {
-      setError(result.error);
-      // The question is kept even when the model did not answer.
-      setReloaded((n) => n + 1);
-    }
+    void chat.sendMessage({ text }, { body: { decisionKey, documents: chosen } satisfies Asking });
+  }
+
+  function stopAnswer() {
+    void chat.stop();
+    chat.setMessages([]);
+    // The question was kept; the answer was not.
+    setReloaded((n) => n + 1);
   }
 
   const named = (id: string) => documents?.find((d) => d.id === id)?.name ?? id;
@@ -106,12 +129,23 @@ export function ConversationPanel({ project, decisionKey, editable, onOpenPropos
           messages.map((message) => <MessageItem key={message.id} message={message} onOpenProposal={onOpenProposal} />)
         )}
         {busy ? (
-          <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
-            <Spinner /> {t('thinking')}
-          </p>
+          written === '' ? (
+            <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
+              <Spinner /> {t('thinking')}
+            </p>
+          ) : (
+            <Message from="assistant" aria-busy="true">
+              <MessageContent>
+                <MessageMeta>{t('writing')}</MessageMeta>
+                <p className="whitespace-pre-wrap" aria-live="polite">
+                  {written}
+                </p>
+              </MessageContent>
+            </Message>
+          )
         ) : null}
       </ChatMessages>
-      <ChatForm aria-label={t('ask')} onSubmit={(event) => void send(event)} className="sticky bottom-0 bg-background">
+      <ChatForm aria-label={t('ask')} onSubmit={send} className="sticky bottom-0 bg-background">
         {notice ? (
           <p className="text-sm text-muted-foreground" role="status">
             {notice}
@@ -173,10 +207,17 @@ export function ConversationPanel({ project, decisionKey, editable, onOpenPropos
             <Paperclip aria-hidden />
             {chosen.length > 0 ? t('attachedCount', { count: chosen.length }) : t('attach')}
           </Button>
-          <Button type="submit" size="sm" disabled={busy || question.trim() === ''}>
-            {busy ? <Spinner /> : <Send aria-hidden />}
-            {t('send')}
-          </Button>
+          {busy ? (
+            <Button type="button" size="sm" variant="outline" onClick={stopAnswer}>
+              <Square aria-hidden />
+              {t('stop')}
+            </Button>
+          ) : (
+            <Button type="submit" size="sm" disabled={question.trim() === ''}>
+              <Send aria-hidden />
+              {t('send')}
+            </Button>
+          )}
         </div>
         <p className="text-xs text-muted-foreground">{t('sentToModel')}</p>
       </ChatForm>

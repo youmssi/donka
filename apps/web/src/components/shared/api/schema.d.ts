@@ -1009,6 +1009,31 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/projects/{project_id}/conversation/stream': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * [`ask`], with the answer written as the model writes it (DNK-119): the body is the AI SDK's UI
+     *     message stream (server-sent events), which `useChat` reads. It sends the kept question as a
+     *     `data-question` part, the answer's text as `text-delta` parts (a model that starts again ends
+     *     the text and starts a new one, after a `data-restart` part), then the exchange as a
+     *     `data-exchange` part, exactly what the JSON route returns. A problem found before the model is
+     *     asked is the JSON route's error and status; one after is an `error` part. Closing the
+     *     connection stops the model; the question stays, as when the model does not answer.
+     */
+    post: operations['ask_stream'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/projects/{project_id}/decision-log': {
     parameters: {
       query?: never;
@@ -7592,6 +7617,59 @@ export interface operations {
       };
       /** @description The model did not answer (ASSISTANT_UNAVAILABLE); the question is kept */
       502: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  ask_stream: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ConversationQuestion'];
+      };
+    };
+    responses: {
+      /** @description The AI SDK UI message stream (text/event-stream): start, data-question, text-start, text-delta…, text-end, data-exchange (a ConversationExchange), finish, then [DONE]; or an error part whose errorText is an error body */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'text/event-stream': string;
+        };
+      };
+      /** @description An empty or long question, an invalid key, more than 10 documents (INVALID_REQUEST) */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description Authoring is off (MODULE_NOT_LICENSED, MODULE_OFF) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description A document is not in the library (DOCUMENT_NOT_FOUND) */
+      404: {
         headers: {
           [name: string]: unknown;
         };
