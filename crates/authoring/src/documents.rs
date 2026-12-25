@@ -4,7 +4,8 @@
 //! owners delete. A version holds the file and its sections, sealed together; the library keeps
 //! no copy elsewhere.
 
-use crate::split::{self, Format, Section, SplitError};
+use crate::reader::{PageRead, ReadBy, Readers};
+use crate::split::{Format, Section, SplitError};
 use base64::Engine;
 use chrono::{DateTime, Utc};
 use donka_audit::{Action, Event};
@@ -29,7 +30,7 @@ pub enum LibraryError {
     Project(#[from] ProjectError),
     #[error("a document name is 1 to {MAX_NAME_CHARS} characters")]
     InvalidName,
-    #[error("only PDF, Word (DOCX), Markdown and text files are read")]
+    #[error("only PDF, Word (DOCX), Markdown, text and PNG or JPEG pictures are read")]
     UnknownFormat,
     #[error("the file is larger than {0} bytes")]
     TooLarge(usize),
@@ -59,6 +60,11 @@ pub struct DocumentSummary {
     pub sections: i32,
     pub updated_at: DateTime<Utc>,
     pub updated_by: Uuid,
+    /// Who read the latest version (DNK-121).
+    #[sqlx(try_from = "String")]
+    pub read_by: ReadBy,
+    /// The latest version's pages a person should check.
+    pub flagged_pages: i32,
 }
 
 /// One version, without its content.
@@ -73,6 +79,12 @@ pub struct VersionSummary {
     pub sections: i32,
     pub uploaded_by: Uuid,
     pub uploaded_at: DateTime<Utc>,
+    /// Who read it (DNK-121).
+    #[sqlx(try_from = "String")]
+    pub read_by: ReadBy,
+    /// Per page, the letters read and whether a person should check it.
+    #[sqlx(json)]
+    pub pages: Vec<PageRead>,
 }
 
 /// A version as a member reads it: its sections, in order.
@@ -100,8 +112,8 @@ struct StoredVersion {
     payload: Vec<u8>,
 }
 
-const VERSION_COLUMNS: &str =
-    "v.id, v.number, v.format, v.size_bytes, v.sha256, v.sections, v.uploaded_by, v.uploaded_at";
+const VERSION_COLUMNS: &str = "v.id, v.number, v.format, v.size_bytes, v.sha256, v.sections, \
+     v.uploaded_by, v.uploaded_at, v.read_by, v.pages";
 
 #[derive(Clone)]
 pub struct Library {
@@ -109,6 +121,7 @@ pub struct Library {
     clock: Arc<dyn Clock>,
     cipher: Arc<Cipher>,
     max_bytes: usize,
+    readers: Readers,
 }
 
 impl Library {
@@ -118,7 +131,20 @@ impl Library {
             clock,
             cipher,
             max_bytes,
+            readers: Readers::default(),
         }
+    }
+
+    /// The readers that take scans, pictures and tables (DNK-121).
+    #[must_use]
+    pub fn with_readers(mut self, readers: Readers) -> Self {
+        self.readers = readers;
+        self
+    }
+
+    /// Whether this installation reads scans and pictures.
+    pub fn reads_scans(&self) -> bool {
+        self.readers.reads_scans()
     }
 
     /// The largest file this installation takes.
@@ -132,7 +158,9 @@ impl Library {
             "SELECT d.id, d.name, d.created_at, \
              (SELECT count(*) FROM authoring_document_versions c WHERE c.document_id = d.id) AS versions, \
              v.number AS latest, v.format, v.size_bytes, v.sections, \
-             v.uploaded_at AS updated_at, v.uploaded_by AS updated_by \
+             v.uploaded_at AS updated_at, v.uploaded_by AS updated_by, v.read_by, \
+             (SELECT count(*)::int FROM jsonb_array_elements(v.pages) p \
+              WHERE (p->>'flagged')::boolean) AS flagged_pages \
              FROM authoring_documents d \
              JOIN LATERAL (SELECT * FROM authoring_document_versions x WHERE x.document_id = d.id \
                            ORDER BY x.number DESC LIMIT 1) v ON true \
@@ -164,11 +192,8 @@ impl Library {
             return Err(LibraryError::TooLarge(self.max_bytes));
         }
         let format = Format::detect(name, bytes).ok_or(LibraryError::UnknownFormat)?;
-        let owned = bytes.to_vec();
-        // Reading a PDF is CPU work: off the request threads.
-        let sections = tokio::task::spawn_blocking(move || split::split(format, &owned))
-            .await
-            .map_err(|_| SplitError::Unreadable("the document could not be read".into()))??;
+        let reading = self.readers.read(format, name, bytes).await?;
+        let sections = reading.sections;
         let sha256 = format!("{:x}", Sha256::digest(bytes));
         let now = self.clock.now();
         let mut tx = self.pool.begin().await?;
@@ -211,11 +236,13 @@ impl Library {
             sections: i32::try_from(sections.len()).unwrap_or(i32::MAX),
             uploaded_by: access.user_id(),
             uploaded_at: now,
+            read_by: reading.read_by,
+            pages: reading.pages,
         };
         sqlx::query(
             "INSERT INTO authoring_document_versions (id, document_id, number, format, size_bytes, \
-             sha256, sections, uploaded_by, uploaded_at, key_id, nonce, payload) \
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)",
+             sha256, sections, uploaded_by, uploaded_at, key_id, nonce, payload, read_by, pages) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)",
         )
         .bind(id)
         .bind(document_id)
@@ -229,6 +256,8 @@ impl Library {
         .bind(&sealed.key_id)
         .bind(&sealed.nonce)
         .bind(&sealed.ciphertext)
+        .bind(summary.read_by.as_str())
+        .bind(sqlx::types::Json(&summary.pages))
         .execute(&mut *tx)
         .await?;
         donka_audit::record(
@@ -242,6 +271,8 @@ impl Library {
                     "format": format.as_str(),
                     "sizeBytes": summary.size_bytes,
                     "sections": summary.sections,
+                    "readBy": summary.read_by.as_str(),
+                    "flaggedPages": summary.pages.iter().filter(|p| p.flagged).count(),
                 })),
         )
         .await?;

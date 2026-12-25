@@ -641,3 +641,33 @@ fn a_string_field_is_read_from_json_still_being_written() {
     assert_eq!(field("<think>still thinking"), None);
     assert_eq!(field("{\"kind\": \"answer\"}"), None);
 }
+
+#[tokio::test]
+async fn a_picture_goes_with_the_text_in_each_protocols_format() {
+    let image = Image {
+        media_type: "image/jpeg".into(),
+        data: vec![0xFF, 0xD8, 0xFF],
+    };
+    let (url, seen) = serve(vec![ollama("# Page 1\\n\\n| Tenor | Rate |")]).await;
+    let answer = client(&url, Protocol::OpenAi)
+        .ask_image("Transcribe.", "Page 1", image.clone(), None)
+        .await
+        .unwrap();
+    assert!(answer.text.starts_with("# Page 1"));
+    let body = seen.lock().unwrap().pop().unwrap();
+    let parts = &body["messages"][1]["content"];
+    assert_eq!(parts[0]["type"], "image_url");
+    assert_eq!(parts[0]["image_url"]["url"], "data:image/jpeg;base64,/9j/");
+    assert_eq!(parts[1], json!({ "type": "text", "text": "Page 1" }));
+
+    let (url, seen) = serve(vec![anthropic("Page text")]).await;
+    client(&url, Protocol::Anthropic)
+        .ask_image("Transcribe.", "Page 1", image, None)
+        .await
+        .unwrap();
+    let body = seen.lock().unwrap().pop().unwrap();
+    let parts = &body["messages"][0]["content"];
+    assert_eq!(parts[0]["source"]["media_type"], "image/jpeg");
+    assert_eq!(parts[0]["source"]["data"], "/9j/");
+    assert_eq!(parts[1]["text"], "Page 1");
+}

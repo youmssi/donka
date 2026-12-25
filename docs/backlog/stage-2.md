@@ -1126,12 +1126,16 @@ scan is refused and a table reaches the model as a run of numbers.
 Agreed with the owner on 2026-12-25 (ADR-015): a reader interface with the
 built-in reader as default, a Docling service in a `documents` Compose profile that Studio uses
 when it answers, and pages sent as images to the configured vision model.
+Built 2026-12-25: `donka_authoring::reader` (Docling's `/v1/convert/file`, then Studio, then the
+vision model page by page, 60 pages at most); `donka-admin init --document-reader`;
+`donka-admin reader-eval` and the Document readers workflow. Docling's API gives no OCR
+confidence, so each page records the letters read and is flagged below 20.
 
 #### Acceptance criteria
-- [ ] A scanned PDF and an image are read into sections with page numbers and an OCR confidence per page, through Docling or the vision model
-- [ ] Tables come out as Markdown tables the model and the editor read as tables
-- [ ] Without either service, behaviour is today's, and the library says which reader read each document
-- [ ] The evaluation set gains a scanned procedure and a table-heavy policy, measured per reader
+- [x] A scanned PDF and an image are read into sections with page numbers and, per page, how much text was read (flagged when almost none: Docling gives no OCR confidence), through Docling or the vision model
+- [x] Tables come out as Markdown tables the model and the editor read as tables
+- [x] Without either service, behaviour is today's, and the library says which reader read each document
+- [x] The evaluation set gains a scanned procedure and a table-heavy policy, measured per reader
 
 ### DNK-122 — Rules found section by section, and the data agreed before drafting
 

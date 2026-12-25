@@ -445,6 +445,34 @@ L'export est journalisé (`release.document_exported`) avec la version, les envi
 était en service et la langue, et le document porte l'instant qui a été enregistré, pour qu'un
 fichier retrouvé plus tard puisse être rattaché à l'export qui l'a produit.
 
+### Procédures scannées, photos et tableaux (DNK-121)
+
+L'assistant de rédaction tire les règles de la bibliothèque de documents du projet. Studio lit
+lui-même un PDF avec du texte, un fichier Word, du Markdown et du texte brut. Les procédures d'une
+banque sont souvent des scans, des photos de pages ou de longs tableaux, et Studio seul refuse un
+fichier sans texte plutôt que de deviner. Deux lecteurs, tous deux facultatifs et tous deux sur vos
+propres serveurs, prennent ces fichiers :
+
+- **Docling** (`donka-admin init --document-reader`, ou le profil Compose `documents` et
+  `DONKA_DOCUMENT_READER_URL`) : un lecteur de documents libre (IBM Research, Linux Foundation AI
+  & Data) qui lit tous les formats avec sa propre reconnaissance de texte, en français et en
+  anglais, et garde les tableaux en tableaux. Son image pèse environ 4,4 Go et n'est pas dans le
+  paquet hors ligne : chargez-la depuis votre propre miroir et réglez `DONKA_DOCLING_IMAGE`.
+  Docling répond avec le document entier ; Studio l'attend `DONKA_DOCUMENT_READER_TIMEOUT_SECONDS`
+  (300) secondes et lit le fichier lui-même quand Docling échoue ou ne répond pas.
+- **Un modèle de vision** (`DONKA_DOCUMENT_VISION_MODEL`, sur le service des explications) : pour
+  un scan ou une photo qui n'a donné aucun texte, Studio envoie au modèle une page à la fois,
+  60 pages au plus, et lui demande le texte de la page en Markdown, tableaux compris. Avec Ollama en
+  local, `qwen2.5vl:7b` est un choix gratuit ; avec une API payante, le scan quitte votre réseau :
+  choisissez-le en connaissance de cause.
+
+Chaque version note qui l'a lue (Studio, Docling ou le modèle de vision) et combien de texte chaque
+page a donné. Une page qui n'a presque rien donné est **signalée** : la bibliothèque indique combien
+de pages vérifier et les nomme, car une règle tirée d'une page que personne n'a pu lire aurait l'air
+aussi fondée que les autres. Docling ne dit pas à quel point sa reconnaissance est sûre : le
+signalement se fonde sur le texte obtenu, pas sur un score de confiance. Les documents restent
+scellés et audités comme avant ; l'audit nomme le lecteur et les pages signalées.
+
 ### Les réponses de l'assistant au fil de l'eau (DNK-119)
 
 L'assistant affiche sa réponse à mesure que le modèle l'écrit : avec un modèle local sur un

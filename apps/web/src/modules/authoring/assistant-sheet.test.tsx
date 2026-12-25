@@ -43,6 +43,8 @@ const policy: LibraryDocument = {
   sections: 7,
   updatedAt: '2026-12-01T09:00:00Z',
   updatedBy: 'u-1',
+  readBy: 'studio',
+  flaggedPages: 0,
 };
 vi.mock('@/modules/documents', () => ({ listDocuments: () => Promise.resolve({ ok: true, data: [policy] }) }));
 const licensed = { authoring: true };

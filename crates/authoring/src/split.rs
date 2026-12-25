@@ -4,7 +4,8 @@
 //! PDF text is read page by page; a PDF without text (a scan) is refused rather than read
 //! wrong. DOCX paragraphs styled as headings start a section, and page breaks count pages.
 //! Markdown headings start a section. Plain text is split at its blank-line paragraphs, with
-//! numbered lines ("3.2 Income") read as headings.
+//! numbered lines ("3.2 Income") read as headings. A picture (PNG, JPEG) has no text of its own:
+//! a document reader reads it (DNK-121, [`crate::reader`]).
 
 use std::io::{Cursor, Read};
 
@@ -21,6 +22,8 @@ pub enum Format {
     Docx,
     Markdown,
     Text,
+    /// A photographed or scanned page (PNG or JPEG).
+    Image,
 }
 
 impl Format {
@@ -30,13 +33,32 @@ impl Format {
             Self::Docx => "docx",
             Self::Markdown => "markdown",
             Self::Text => "text",
+            Self::Image => "image",
+        }
+    }
+
+    /// The picture's media type, for an image.
+    pub fn media_type(name: &str, bytes: &[u8]) -> Option<&'static str> {
+        let _ = name;
+        if bytes.starts_with(&[0x89, b'P', b'N', b'G']) {
+            Some("image/png")
+        } else if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
+            Some("image/jpeg")
+        } else {
+            None
         }
     }
 
     pub fn parse(text: &str) -> Option<Self> {
-        [Self::Pdf, Self::Docx, Self::Markdown, Self::Text]
-            .into_iter()
-            .find(|format| format.as_str() == text)
+        [
+            Self::Pdf,
+            Self::Docx,
+            Self::Markdown,
+            Self::Text,
+            Self::Image,
+        ]
+        .into_iter()
+        .find(|format| format.as_str() == text)
     }
 
     /// The format a file's name and first bytes say; `None` for anything else.
@@ -48,6 +70,7 @@ impl Format {
             "docx" if bytes.starts_with(b"PK\x03\x04") => Some(Self::Docx),
             "md" | "markdown" if std::str::from_utf8(bytes).is_ok() => Some(Self::Markdown),
             "txt" if std::str::from_utf8(bytes).is_ok() => Some(Self::Text),
+            "png" | "jpg" | "jpeg" if Self::media_type(name, bytes).is_some() => Some(Self::Image),
             _ => None,
         }
     }
@@ -75,7 +98,7 @@ pub struct Section {
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum SplitError {
-    #[error("this PDF holds no text: it looks like a scan, which is not read")]
+    #[error("this document holds no text: it looks like a scan, which only a document reader (Docling or a vision model) reads")]
     NoText,
     #[error("the document could not be read: {0}")]
     Unreadable(String),
@@ -90,7 +113,14 @@ pub fn split(format: Format, bytes: &[u8]) -> Result<Vec<Section>, SplitError> {
         Format::Docx => docx(bytes)?,
         Format::Markdown => markdown(utf8(bytes)?),
         Format::Text => text(utf8(bytes)?, None),
+        Format::Image => return Err(SplitError::NoText),
     };
+    check_length(&sections)?;
+    Ok(sections)
+}
+
+/// Fails when the sections hold more text than a document may.
+pub(crate) fn check_length(sections: &[Section]) -> Result<(), SplitError> {
     let total: usize = sections
         .iter()
         .map(|section| section.text.chars().count())
@@ -98,7 +128,7 @@ pub fn split(format: Format, bytes: &[u8]) -> Result<Vec<Section>, SplitError> {
     if total > MAX_TEXT_CHARS {
         return Err(SplitError::TooLong);
     }
-    Ok(sections)
+    Ok(())
 }
 
 fn utf8(bytes: &[u8]) -> Result<&str, SplitError> {
@@ -199,9 +229,23 @@ fn text(content: &str, page: Option<u32>) -> Vec<Section> {
 }
 
 fn markdown(content: &str) -> Vec<Section> {
+    markdown_pages(content, None)
+}
+
+/// Markdown split at its headings; with `page_break`, a line holding only that marker starts the
+/// next page (a document reader marks pages this way), and each section keeps the page it starts
+/// on. Table rows stay whole lines, so a table reaches the model as a table.
+pub fn markdown_pages(content: &str, page_break: Option<&str>) -> Vec<Section> {
     let mut builder = Builder::default();
     let mut fenced = false;
+    let mut page = page_break.map(|_| 1u32);
     for line in content.lines() {
+        if let (Some(marker), Some(number)) = (page_break, page.as_mut()) {
+            if line.trim() == marker {
+                *number += 1;
+                continue;
+            }
+        }
         if line.trim_start().starts_with("```") {
             fenced = !fenced;
         }
@@ -209,11 +253,11 @@ fn markdown(content: &str) -> Vec<Section> {
         if !fenced && trimmed.starts_with('#') {
             let heading = trimmed.trim_start_matches('#');
             if heading.starts_with(' ') || heading.is_empty() {
-                builder.heading(heading, None);
+                builder.heading(heading, page);
                 continue;
             }
         }
-        builder.line(line, None);
+        builder.line(line, page);
     }
     builder.finish()
 }

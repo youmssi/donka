@@ -165,7 +165,14 @@ fn only_known_formats_are_taken() {
         Some(Format::Markdown)
     );
     assert_eq!(Format::detect("notes.txt", b"plain"), Some(Format::Text));
-    assert_eq!(Format::detect("scan.png", b"\x89PNG"), None);
+    // A picture is taken, for a document reader to read (DNK-121); its bytes must say so.
+    assert_eq!(Format::detect("scan.png", b"\x89PNG"), Some(Format::Image));
+    assert_eq!(
+        Format::detect("scan.JPG", b"\xff\xd8\xff\xe0"),
+        Some(Format::Image)
+    );
+    assert_eq!(Format::detect("scan.png", b"not a picture"), None);
+    assert_eq!(split(Format::Image, b"\x89PNG"), Err(SplitError::NoText));
     assert_eq!(Format::detect("fake.pdf", b"PK\x03\x04"), None);
     assert_eq!(Format::detect("noextension", b"text"), None);
     assert_eq!(Format::detect("latin1.txt", b"\xff\xfe"), None);

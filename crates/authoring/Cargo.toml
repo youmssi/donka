@@ -16,8 +16,11 @@ donka-engine = { workspace = true }
 donka-model = { workspace = true }
 donka-project = { workspace = true }
 donka-shared = { workspace = true }
+lopdf = "0.42"
 pdf-extract = "0.12"
+png = "0.18"
 quick-xml = "0.42"
+reqwest = { workspace = true, features = ["multipart"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
 sha2 = { workspace = true }
@@ -32,5 +35,5 @@ zip = { workspace = true }
 workspace = true
 
 [dev-dependencies]
-lopdf = "0.42"
+flate2 = "1"
 axum = { workspace = true }
