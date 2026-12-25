@@ -83,21 +83,21 @@ test('a policy becomes a decision through the assistant, then is questioned and 
   await page.keyboard.press('Escape');
   await expect(assistant).toBeHidden();
 
-  // 4. The playground asks the decision's own form and runs the draft: 20 is declined.
+  // 4. The playground asks the decision's own form and runs the draft: 20 is declined. A required
+  // field's label ends with an asterisk.
   await page.getByRole('button', { name: m.playground.open, exact: true }).click();
   const playground = page.getByRole('dialog', { name: m.playground.title, exact: true });
+  const field = (label: string) => playground.getByLabel(new RegExp(`^${label}(?: \\*)?$`));
   await expect(playground.getByText(m.playground.formTitle, { exact: true })).toBeVisible();
-  await playground.getByLabel(appLocale === 'fr' ? 'Âge' : 'Age', { exact: true }).fill('20');
-  await playground
-    .getByLabel(appLocale === 'fr' ? 'Revenu mensuel net' : 'Net monthly income', { exact: true })
-    .fill('2000000');
-  await playground.getByLabel('loan.amount', { exact: true }).fill('5000000');
-  await playground.getByLabel('loan.months', { exact: true }).fill('24');
+  await field(appLocale === 'fr' ? 'Âge' : 'Age').fill('20');
+  await field(appLocale === 'fr' ? 'Revenu mensuel net' : 'Net monthly income').fill('2000000');
+  await field('loan\\.amount').fill('5000000');
+  await field('loan\\.months').fill('24');
   await playground.getByRole('button', { name: m.playground.run, exact: true }).click();
   const draft = playground.getByRole('region', { name: m.playground.draft, exact: true });
   await expect(draft).toContainText('"decline"');
   // The same form at 35 is approved.
-  await playground.getByLabel(appLocale === 'fr' ? 'Âge' : 'Age', { exact: true }).fill('35');
+  await field(appLocale === 'fr' ? 'Âge' : 'Age').fill('35');
   await playground.getByRole('button', { name: m.playground.run, exact: true }).click();
   await expect(draft).toContainText('"approve"');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
