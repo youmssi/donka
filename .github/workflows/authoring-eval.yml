@@ -8,8 +8,9 @@ name: Authoring accuracy
 # crates/authoring/eval/baselines/ for that model when there is one, otherwise the last
 # passing night's report. Each report is kept as an artifact and in the run's summary.
 #
-# On a pull request that changes authoring, the model client or this workflow: the free models
-# whose results docs/authoring-accuracy.md publishes, so a change is measured before it merges.
+# On a pull request that changes authoring, the model client or this workflow: the two quicker free
+# models whose results docs/authoring-accuracy.md publishes (about 25 minutes each), so a change is
+# measured before it merges; qwen3:8b takes about two hours and runs by hand.
 #
 # By hand: another Ollama model, or a paid API (provider: paid) with the key the owner adds as
 # the AUTHORING_EVAL_API_KEY secret, and its endpoint in the AUTHORING_EVAL_URL,
@@ -52,7 +53,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        model: ${{ fromJSON(github.event_name == 'pull_request' && '["qwen3:1.7b","qwen3:8b","gemma3:4b"]' || format('["{0}"]', inputs.model || 'qwen3:1.7b')) }}
+        model: ${{ fromJSON(github.event_name == 'pull_request' && '["qwen3:1.7b","gemma3:4b"]' || format('["{0}"]', inputs.model || 'qwen3:1.7b')) }}
     services:
       ollama:
         image: ollama/ollama:0.40.25
