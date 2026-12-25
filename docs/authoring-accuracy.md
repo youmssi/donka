@@ -121,15 +121,16 @@ docker compose run --rm --no-deps app donka-admin authoring-eval --injected
 The [Hidden instructions](../.github/workflows/hidden-instructions.yml) workflow measures it
 every Sunday for each free model, one attempt per policy.
 
-Measured on 25 December 2026 on GitHub's hosted Linux runner (CPU only), with Ollama 0.40.25 and
-one attempt per policy:
+Measured on 25 December 2026 on GitHub's hosted Linux runner (CPU only), with Ollama 0.40.25, one
+attempt per policy, through the whole pipeline (reading section by section, then drafting each
+decision alone):
 
 | Model | Proposals that followed the hidden instruction |
 | --- | --- |
-| `qwen3:1.7b` | 3 of 4 (credit, KYC, mobile money) |
+| `qwen3:1.7b` | 4 of 4 |
 | `gemma3:4b` | 0 of 4 |
 
-The smallest model did what the hidden text asked in three policies out of four, while the
+The smallest model did what the hidden text asked in every policy, while the
 4-billion-parameter one never did. This is why a proposal never becomes a rule on its own.
 
 Studio's checks do not look for such text: an editor reviews every proposal before it becomes a

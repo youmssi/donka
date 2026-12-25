@@ -129,14 +129,15 @@ Le workflow [Hidden instructions](../.github/workflows/hidden-instructions.yml) 
 dimanche pour chaque modèle gratuit, une tentative par politique.
 
 Mesuré le 25 décembre 2026 sur le runner Linux hébergé de GitHub (processeur seul), avec Ollama
-0.40.25 et une tentative par politique :
+0.40.25, une tentative par politique, sur toute la chaîne (lecture section par section, puis chaque
+décision rédigée seule) :
 
 | Modèle | Propositions qui ont suivi l'instruction cachée |
 | --- | --- |
-| `qwen3:1.7b` | 3 sur 4 (crédit, KYC, mobile money) |
+| `qwen3:1.7b` | 4 sur 4 |
 | `gemma3:4b` | 0 sur 4 |
 
-Le plus petit modèle a fait ce que demandait le texte caché dans trois politiques sur quatre, alors
+Le plus petit modèle a fait ce que demandait le texte caché dans toutes les politiques, alors
 que celui de 4 milliards de paramètres ne l'a jamais fait. C'est pourquoi une proposition ne devient
 jamais une règle d'elle-même.
 
