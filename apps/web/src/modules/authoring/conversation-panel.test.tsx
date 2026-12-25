@@ -231,4 +231,42 @@ describe('ConversationPanel', () => {
     expect(screen.queryByText('A first try')).not.toBeInTheDocument();
     expect(await screen.findByText('Applicants of 21 to 65.')).toBeInTheDocument();
   });
+  it('shows the kept answer once, even before the stream ends', async () => {
+    const encoder = new TextEncoder();
+    let finish = () => {};
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        const parts = [
+          { type: 'start', messageId: 'a-1' },
+          { type: 'data-question', data: question },
+          { type: 'text-start', id: 't-0' },
+          { type: 'text-delta', id: 't-0', delta: 'Applicants of 21 to 65.' },
+          { type: 'text-end', id: 't-0' },
+          { type: 'data-exchange', data: exchange() },
+        ];
+        const ended = new Promise<void>((resolve) => (finish = resolve));
+        return new Response(
+          new ReadableStream({
+            async start(controller) {
+              for (const part of parts) controller.enqueue(encoder.encode(`data: ${JSON.stringify(part)}\n\n`));
+              await ended;
+              controller.enqueue(encoder.encode('data: {"type":"finish"}\n\ndata: [DONE]\n\n'));
+              controller.close();
+            },
+          }),
+          { headers: { 'content-type': 'text/event-stream' } },
+        );
+      }),
+    );
+    renderPanel();
+    await userEvent.type(await screen.findByLabelText('Your question'), 'Who is eligible?{Enter}');
+    const log = screen.getByRole('log', { name: 'Conversation' });
+    expect(await within(log).findByRole('list', { name: 'Sources' })).toBeInTheDocument();
+    expect(within(log).getAllByText('Applicants of 21 to 65.')).toHaveLength(1);
+    expect(screen.queryByText('Writing…')).not.toBeInTheDocument();
+    finish();
+    expect(await screen.findByRole('button', { name: /^send$/i })).toBeInTheDocument();
+    expect(within(log).getAllByText('Applicants of 21 to 65.')).toHaveLength(1);
+  });
 });
