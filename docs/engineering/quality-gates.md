@@ -9,7 +9,7 @@ exclude a source file to make it pass.
 
 | Repository | Measured business logic | Gate |
 | --- | --- | --- |
-| Studio Rust | The twelve business crates listed in `scripts/rust-coverage.json`: analysis, audit, decision, decision-log, engine, explain, identity, installation, licence, pack, project and release, and the document layout `crates/shared/src/pdf.rs` that two of them share | Each entry independently reaches 70% |
+| Studio Rust | The fifteen crates listed in `scripts/rust-coverage.json`: the business crates analysis, audit, authoring, decision, decision-log, engine, explain, identity, installation, licence, model, pack, project and release, and the shared crate (document layout, encryption, secrets) that several of them use | Each entry independently reaches 70% |
 | Studio web | All `.ts` files under `src/modules` and `src/components/shared/api`, including service responses, schemas, hooks and transformations | Combined executable lines reach 70% |
 | Runtime | Connectors, contracts, release/access data, immutable loading, engine access, decision records, throttling, rule specifications, schema derivation, secret-file resolution, ZIP publication and prefix handling, listed in its `scripts/rust-coverage.json` | Each listed file or module independently reaches 70% |
 | CLI | All executable `src/**/*.ts`, including commands, artifact handling, forms and the MCP bridge | Combined executable lines reach 70% |
