@@ -193,3 +193,21 @@ async fn the_reading_is_scored_by_the_rule_sections_and_the_scenarios_fields() {
     assert_eq!(result.reading_calls, reading.calls);
     assert!(result.input_tokens > 0);
 }
+
+#[test]
+fn a_report_kept_to_some_cases_measures_only_those() {
+    let result = |case: &str, passed: usize| CaseResult {
+        case: case.to_owned(),
+        scenarios: 2,
+        scenarios_passed: passed,
+        ..CaseResult::default()
+    };
+    let report = Report {
+        model: "m".to_owned(),
+        cases: vec![result("credit", 2), result("kyc", 0)],
+    };
+    let credit = report.only(&["credit".to_owned()]);
+    assert_eq!(credit.cases.len(), 1);
+    assert!((credit.scenario_accuracy() - 1.0).abs() < f64::EPSILON);
+    assert!((report.scenario_accuracy() - 0.5).abs() < f64::EPSILON);
+}

@@ -3,14 +3,16 @@ name: Authoring accuracy
 # Measures how well the authoring model drafts rules (DNK-113) with `donka-admin authoring-eval`
 # on the built-in set of fictional policies (crates/authoring/eval).
 #
-# Every night: a small Ollama model, on the runner's CPU. The run fails when a headline measure
+# Every night: the two quicker free models whose results docs/authoring-accuracy.md publishes,
+# on every case, on the runner's CPU. The run fails when a headline measure
 # falls more than MARGIN points below the baseline: the file committed in
 # crates/authoring/eval/baselines/ for that model when there is one, otherwise the last
 # passing night's report. Each report is kept as an artifact and in the run's summary.
 #
-# On a pull request that changes authoring, the model client or this workflow: the two quicker free
-# models whose results docs/authoring-accuracy.md publishes (about 25 minutes each), so a change is
-# measured before it merges; qwen3:8b takes about two hours and runs by hand.
+# On a pull request that changes authoring's code or cases, the model client's code or this
+# workflow: qwen3:1.7b on the credit case, compared with the same case of the baseline, so a change
+# is measured before it merges in about half an hour rather than two (every case takes about two
+# hours on the runner's CPU). qwen3:8b runs by hand.
 #
 # By hand: another Ollama model, or a paid API (provider: paid) with the key the owner adds as
 # the AUTHORING_EVAL_API_KEY secret, and its endpoint in the AUTHORING_EVAL_URL,
@@ -20,8 +22,9 @@ name: Authoring accuracy
 on:
   pull_request:
     paths:
-      - crates/authoring/**
-      - crates/model/**
+      - crates/authoring/src/**
+      - crates/authoring/eval/**
+      - crates/model/src/**
       - .github/workflows/authoring-eval.yml
   schedule:
     - cron: '41 2 * * *'
@@ -53,7 +56,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        model: ${{ fromJSON(github.event_name == 'pull_request' && '["qwen3:1.7b","gemma3:4b"]' || format('["{0}"]', inputs.model || 'qwen3:1.7b')) }}
+        # A pull request measures the credit case with one model, in about half an hour on the
+        # runner's CPU; the nightly run measures every case with both models, and keeps the baseline.
+        model: ${{ fromJSON(github.event_name == 'pull_request' && '["qwen3:1.7b"]' || github.event_name == 'schedule' && '["qwen3:1.7b","gemma3:4b"]' || format('["{0}"]', inputs.model)) }}
     services:
       ollama:
         image: ollama/ollama:0.40.25
@@ -65,6 +70,7 @@ jobs:
       DONKA_EXPLAIN_API_KEY: ollama
       DONKA_EXPLAIN_TIMEOUT_SECONDS: '1200'
       DONKA_AUTHORING_ATTEMPTS: '2'
+      CASES: ${{ github.event_name == 'pull_request' && 'credit' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
@@ -95,8 +101,10 @@ jobs:
           baseline=()
           if [ -f "$BASELINE_FILE" ]; then baseline=(--baseline "$BASELINE_FILE");
           elif [ -f last-report.json ]; then baseline=(--baseline last-report.json); fi
+          cases=()
+          if [ -n "$CASES" ]; then cases=(--cases "$CASES"); fi
           DONKA_EXPLAIN_MODEL="$MODEL" target/debug/donka-admin authoring-eval \
-            --json report.json --margin "$MARGIN" "${baseline[@]}" | tee table.md
+            --json report.json --margin "$MARGIN" "${baseline[@]}" "${cases[@]}" | tee table.md
       - name: Summary
         if: always()
         run: |

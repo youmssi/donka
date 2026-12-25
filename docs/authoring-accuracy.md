@@ -52,10 +52,11 @@ uses: about four proposals, more when a proposal fails its checks.
 ## In CI
 
 The [Authoring accuracy](../.github/workflows/authoring-eval.yml) workflow runs the set every
-night on a small Ollama model (`qwen3:1.7b`, on the runner's CPU) and fails when a measure falls
-more than 10 points below the baseline. A pull request that changes authoring or the model client
-is measured on `qwen3:1.7b` and `gemma3:4b` before it merges; `qwen3:8b`, about two hours on the
-runner, runs by hand. A paid API is measured only by hand: the owner adds the
+night on `qwen3:1.7b` and `gemma3:4b` (on the runner's CPU) and fails when a measure falls more
+than 10 points below the baseline. A pull request that changes authoring's code or cases or the
+model client's code is measured before it merges on `qwen3:1.7b` and the credit case alone, compared
+with that case of the baseline (`--cases credit`): about half an hour, where the whole set takes
+about two. `qwen3:8b` runs by hand. A paid API is measured only by hand: the owner adds the
 key as the `AUTHORING_EVAL_API_KEY` secret and the endpoint as the `AUTHORING_EVAL_URL`,
 `AUTHORING_EVAL_API` and `AUTHORING_EVAL_MODEL` variables, then runs the workflow with
 `provider: paid`.
