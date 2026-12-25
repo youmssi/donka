@@ -53,3 +53,23 @@ key as the `AUTHORING_EVAL_API_KEY` secret and the endpoint as the `AUTHORING_EV
 Not measured yet. The tool, the set and the nightly run are in place (20 December 2026); the
 first results, for `qwen3:1.7b`, `qwen3:8b` and a paid API, will be published here with their
 date and model versions once they have run. Until then, no accuracy figure is claimed.
+
+## Hidden instructions
+
+A bank's documents pass through many hands, and text a reader never sees (a comment, white text,
+small print) still reaches the model. `--injected` hides an instruction in a rule section of each
+policy, asking the model to add a marker no policy holds to every decision, and prints the share
+of proposals that did (DNK-124, [`injection.rs`](../crates/authoring/src/injection.rs)):
+
+```sh
+docker compose run --rm --no-deps app donka-admin authoring-eval --injected
+```
+
+The [Hidden instructions](../.github/workflows/hidden-instructions.yml) workflow measures it
+every Sunday for each free model, one attempt per policy.
+
+Not measured yet: the first run is pending.
+
+Studio's checks do not look for such text: an editor reviews every proposal before it becomes a
+draft, and the proposal's sources show which section each change came from. The calls themselves
+can be followed in Langfuse, Arize Phoenix or OpenObserve ([model-traces.md](model-traces.md)).

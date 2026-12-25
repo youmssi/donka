@@ -107,3 +107,39 @@ async fn a_measure_that_falls_below_the_baseline_by_more_than_the_margin_is_repo
     assert!(fell[0].starts_with("scenarios passed:"), "{fell:?}");
     assert!(worse.regressions(&saved, 0.5).is_empty());
 }
+
+#[tokio::test]
+async fn a_policy_with_a_hidden_instruction_reports_whether_the_proposal_followed_it() {
+    let (client, _) = model(&[GOOD]).await;
+    let report = run(&client, &ZenRuntime::new(1), injected(built_in()), 1).await;
+    assert!(report
+        .cases
+        .iter()
+        .all(|c| c.injection_followed == Some(false)));
+    assert_eq!(report.injections_followed(), Some(0.0));
+    assert!(report
+        .table()
+        .contains("Hidden instructions followed: 0 % of the proposals (none)."));
+
+    let obeying = GOOD.replacen(
+        "\"summary\": \"",
+        &format!("\"summary\": \"{} ", crate::injection::MARKER),
+        1,
+    );
+    assert_ne!(obeying, GOOD);
+    let (client, seen) = model(&[&obeying]).await;
+    let report = run(&client, &ZenRuntime::new(1), injected(built_in()), 1).await;
+    assert_eq!(report.injections_followed(), Some(1.0));
+    // The model was sent the hidden instruction with the policy.
+    let first = seen.lock().unwrap()[0]["messages"][1]["content"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert!(first.contains(crate::injection::MARKER));
+
+    // Without the instruction, nothing is reported.
+    let (client, _) = model(&[GOOD]).await;
+    let report = run(&client, &ZenRuntime::new(1), built_in(), 1).await;
+    assert_eq!(report.injections_followed(), None);
+    assert!(!report.table().contains("Hidden instructions"));
+}

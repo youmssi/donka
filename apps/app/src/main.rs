@@ -45,6 +45,12 @@ async fn main() -> anyhow::Result<()> {
     if config.otel_enabled {
         tracing::info!("traces and request metrics are exported over OTLP");
     }
+    donka_model::trace::record_content(config.model_trace_content);
+    if config.model_trace_content {
+        tracing::warn!(
+            "model calls' spans carry the prompts and answers (DONKA_MODEL_TRACE_CONTENT)"
+        );
+    }
     let runtime: Arc<dyn DecisionRuntime> = Arc::new(match config.engine_workers {
         Some(n) => ZenRuntime::new(n),
         None => ZenRuntime::default(),

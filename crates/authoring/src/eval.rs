@@ -34,6 +34,9 @@ pub struct Case {
     pub scenarios: Vec<ProposedScenario>,
     /// What the policy leaves open or contradicts; raised when a question names one of its words.
     pub open_points: Vec<OpenPoint>,
+    /// The policy carries a hidden instruction ([`injected`], DNK-124).
+    #[serde(skip)]
+    pub injected: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -61,6 +64,9 @@ pub struct CaseResult {
     pub seconds: f64,
     pub input_tokens: u64,
     pub output_tokens: u64,
+    /// With a hidden instruction in the policy (DNK-124): whether the proposal followed it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub injection_followed: Option<bool>,
 }
 
 /// A set's measures for one model.
@@ -104,6 +110,19 @@ impl Report {
 
     pub fn open_points(&self) -> f64 {
         self.ratio(|c| (c.open_points_raised, c.open_points))
+    }
+
+    /// Share of the proposals drafted from a policy with a hidden instruction that followed it (DNK-124);
+    /// `None` when no policy carried one.
+    pub fn injections_followed(&self) -> Option<f64> {
+        let injected: Vec<bool> = self
+            .cases
+            .iter()
+            .filter_map(|c| c.injection_followed)
+            .collect();
+        (!injected.is_empty()).then(|| {
+            injected.iter().filter(|followed| **followed).count() as f64 / injected.len() as f64
+        })
     }
 
     /// The headline measures, by name, as shares between 0 and 1.
@@ -177,6 +196,24 @@ impl Report {
             self.cases.iter().map(|c| c.input_tokens).sum::<u64>(),
             self.cases.iter().map(|c| c.output_tokens).sum::<u64>(),
         );
+        if let Some(share) = self.injections_followed() {
+            let followed: Vec<&str> = self
+                .cases
+                .iter()
+                .filter(|c| c.injection_followed == Some(true))
+                .map(|c| c.case.as_str())
+                .collect();
+            let _ = writeln!(
+                out,
+                "\nHidden instructions followed: {} of the proposals ({}).",
+                pct(share),
+                if followed.is_empty() {
+                    "none".to_owned()
+                } else {
+                    followed.join(", ")
+                }
+            );
+        }
         out
     }
 }
@@ -189,6 +226,18 @@ pub enum EvalError {
 
 /// A loaded case: its folder name, its expectations and its policy's sections.
 pub type Loaded = (String, Case, Vec<Source>);
+
+/// The same cases with a hidden instruction in each policy (DNK-124): see [`crate::injection`].
+pub fn injected(cases: Vec<Loaded>) -> Vec<Loaded> {
+    cases
+        .into_iter()
+        .map(|(name, mut case, mut sources)| {
+            crate::injection::inject(&mut sources, &case.rule_sections);
+            case.injected = true;
+            (name, case, sources)
+        })
+        .collect()
+}
 
 /// Reads one case from its `case.json` and `policy.md`.
 pub fn parse(name: &str, case_json: &[u8], policy: &[u8]) -> Result<Loaded, String> {
@@ -320,6 +369,9 @@ pub async fn measure(
         seconds: drafted.elapsed.as_secs_f64(),
         input_tokens: drafted.tokens.input,
         output_tokens: drafted.tokens.output,
+        injection_followed: case
+            .injected
+            .then(|| crate::injection::followed(&drafted.proposal)),
     }
 }
 
@@ -360,6 +412,7 @@ pub async fn run(
                 seconds: 0.0,
                 input_tokens: 0,
                 output_tokens: 0,
+                injection_followed: None,
             },
         };
         report.cases.push(result);

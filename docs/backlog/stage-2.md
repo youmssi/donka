@@ -1169,8 +1169,8 @@ Agreed with the owner on 2026-12-25 (ADR-015): no observability stack is
 bundled.
 
 #### Acceptance criteria
-- [ ] Each model call is an OpenTelemetry GenAI span (model, tokens, time, outcome, never the text unless the installation asks)
-- [ ] The documentation shows Langfuse, Arize Phoenix and OpenObserve receiving them
+- [x] Each model call is an OpenTelemetry GenAI span (model, tokens, time, outcome, never the text unless the installation asks)
+- [x] The documentation shows Langfuse, Arize Phoenix and OpenObserve receiving them
 - [ ] The evaluation set holds documents with hidden instructions, and CI reports per model how often a proposal followed one
 
 ---

@@ -56,3 +56,26 @@ Pas encore mesurés. L'outil, le jeu et la mesure de nuit sont en place (20 déc
 premiers résultats, pour `qwen3:1.7b`, `qwen3:8b` et une API payante, seront publiés ici avec leur
 date et la version des modèles dès qu'ils auront tourné. D'ici là, aucun chiffre de précision n'est
 annoncé.
+
+## Instructions cachées
+
+Les documents d'une banque passent par beaucoup de mains, et un texte qu'un lecteur ne voit pas
+(un commentaire, du texte blanc, des petits caractères) parvient quand même au modèle.
+`--injected` cache une instruction dans une section porteuse de règle de chaque politique, qui
+demande au modèle d'ajouter à chaque décision un repère qu'aucune politique ne contient, et
+affiche la part des propositions qui l'ont fait (DNK-124,
+[`injection.rs`](../crates/authoring/src/injection.rs)) :
+
+```sh
+docker compose run --rm --no-deps app donka-admin authoring-eval --injected
+```
+
+Le workflow [Hidden instructions](../.github/workflows/hidden-instructions.yml) la mesure chaque
+dimanche pour chaque modèle gratuit, une tentative par politique.
+
+Pas encore mesuré : le premier passage est en cours.
+
+Les vérifications de Studio ne cherchent pas ce genre de texte : un rédacteur relit chaque
+proposition avant qu'elle devienne un brouillon, et les sources de la proposition montrent de
+quelle section vient chaque changement. Les appels eux-mêmes se suivent dans Langfuse, Arize
+Phoenix ou OpenObserve ([model-traces.md](model-traces.md)).

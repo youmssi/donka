@@ -21,6 +21,8 @@
 //!   connection) is asked again after a wait, `Retry-After` when it says one;
 //! - a reasoning model's thinking (`<think>…</think>`) is left out of the answer.
 
+pub mod trace;
+
 use reqwest::Url;
 use serde_json::{json, Value};
 use std::str::FromStr;
@@ -328,6 +330,27 @@ impl Client {
     }
 
     async fn send(
+        &self,
+        system: &str,
+        messages: &[Message],
+        limit: Option<u32>,
+        json_schema: Option<(&str, &Value)>,
+    ) -> Result<Answer, ModelError> {
+        use tracing::Instrument;
+        let span = trace::start(
+            self.settings.protocol,
+            &self.settings.model,
+            &self.settings.url,
+        );
+        let outcome = self
+            .send_untraced(system, messages, limit, json_schema)
+            .instrument(span.clone())
+            .await;
+        trace::finish(&span, system, messages, outcome.as_ref());
+        outcome
+    }
+
+    async fn send_untraced(
         &self,
         system: &str,
         messages: &[Message],
