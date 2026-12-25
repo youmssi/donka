@@ -242,12 +242,15 @@ pub fn prompt(ask: &Ask, sources: &[Source], problems: &[String]) -> String {
         let _ = writeln!(text, "\nThe current graph, to change:\n{current}");
     }
     if let Some(agreed) = &ask.agreed {
-        let _ = writeln!(
-            text,
-            "\nThe input contract an editor agreed: the input node's schema is exactly this, with \
-             these field names and types:\n{}",
-            agreed.contract
-        );
+        // A plan drafted before any data was agreed (DNK-123) passes its rules without a contract.
+        if !agreed.contract.is_null() {
+            let _ = writeln!(
+                text,
+                "\nThe input contract an editor agreed: the input node's schema is exactly this, \
+                 with these field names and types:\n{}",
+                agreed.contract
+            );
+        }
         if !agreed.rules.is_empty() {
             text.push_str(
                 "\nThe rules found in the documents, section by section; implement each:\n",

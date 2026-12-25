@@ -17,10 +17,13 @@ noms qu'elles contiennent sont inventés.
 Pour chaque politique, le modèle lit d'abord la politique section par section, comme le fait la
 lecture d'un éditeur (DNK-122) : chaque section seule donne les règles qu'elle énonce et les
 données qu'elles utilisent, et les données sont fusionnées en une liste. La mesure prend cette
-liste comme confirmée, là où un éditeur la corrigerait, et le modèle rédige la décision avec elle
-comme contrat d'entrée, comme un éditeur la recevrait : la politique découpée en sections, la réponse du modèle vérifiée par Studio (le graphe JDM, le moteur, les
-scénarios de la proposition, ses sources) et les échecs renvoyés au modèle, au plus
-`DONKA_AUTHORING_ATTEMPTS` fois. Ensuite :
+liste comme confirmée, là où un éditeur la corrigerait. Les règles sont ensuite regroupées en
+décisions, et chaque décision est rédigée seule à partir de ses règles avec cette liste comme
+contrat d'entrée (DNK-123), comme le fait le plan d'un éditeur : la réponse du modèle vérifiée par
+Studio (le graphe JDM, le moteur, les scénarios de la proposition, ses sources) et les échecs
+renvoyés au modèle, au plus `DONKA_AUTHORING_ATTEMPTS` fois, `DONKA_AUTHORING_DRAFTS` brouillons
+de chaque décision dont on garde celui qui réussit le plus de leurs scénarios. Les mesures du cas
+sont prises sur la décision qui réussit le plus de scénarios du cas. Ensuite :
 
 | Mesure | Sens |
 | --- | --- |
@@ -31,6 +34,8 @@ scénarios de la proposition, ses sources) et les échecs renvoyés au modèle, 
 | Sections de règles lues | Les sections énonçant une règle dans lesquelles la lecture en a trouvé une |
 | Données convenues | Les champs d'entrée des scénarios que nomment les données de la lecture, casse et séparateurs mis à part |
 | Appels de lecture | Les appels faits par la lecture section par section |
+| Décisions | Les décisions dans lesquelles les règles ont été regroupées puis rédigées |
+| Sections de règles couvertes | Les sections énonçant une règle que citent les changements d'un brouillon gardé : la couverture |
 | Secondes, jetons | Le temps et les jetons indiqués par le service, en entrée et en sortie, lecture comprise |
 
 ## Lancer la mesure

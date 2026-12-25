@@ -15,6 +15,7 @@ import {
   listProposals,
   confirmFields,
   getReading,
+  planDecisions,
   readConversation,
   startReading,
 } from './authoring.service';
@@ -31,6 +32,7 @@ vi.mock('./authoring.service', () => ({
   startReading: vi.fn(),
   getReading: vi.fn(),
   confirmFields: vi.fn(),
+  planDecisions: vi.fn(),
 }));
 const policy: LibraryDocument = {
   id: 'd-1',
@@ -407,6 +409,34 @@ describe('AssistantSheet', () => {
       expect.objectContaining({ name: 'applicant.monthlyIncome', type: 'string' }),
     ]);
     expect(await within(panel).findByRole('button', { name: 'Data confirmed' })).toBeDisabled();
+
+    // Or the rules grouped into decisions, each drafted alone (DNK-123).
+    vi.mocked(planDecisions).mockResolvedValue({
+      ok: true,
+      data: {
+        ...read,
+        status: 'confirmed',
+        plan: {
+          status: 'failed',
+          requestedAt: '2026-12-25T10:00:00Z',
+          drafts: 1,
+          decisionsTotal: 0,
+          decisionsDrafted: 0,
+          inputTokens: 0,
+          outputTokens: 0,
+          seconds: 0,
+          error: 'no rule to draft from',
+        },
+      },
+    });
+    await userEvent.click(within(sheet).getByRole('button', { name: /group into decisions and draft each/i }));
+    expect(planDecisions).toHaveBeenCalledWith('p-1', 'r-1', {
+      request: 'The salary loan eligibility.',
+      decisionKey: 'credit/salary-loan',
+    });
+    expect(
+      await within(sheet).findByRole('region', { name: 'Decisions found across the documents' }),
+    ).toBeInTheDocument();
 
     await userEvent.click(within(sheet).getByRole('button', { name: /ask for a proposal/i }));
     expect(ask).toHaveBeenCalledWith('p-1', {

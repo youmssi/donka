@@ -498,6 +498,7 @@ fn assemble_full(
                 .as_ref()
                 .map(|explainer| explainer.client().clone()),
             authoring_attempts: 3,
+            authoring_drafts: 1,
             library,
             readings,
             proposals,

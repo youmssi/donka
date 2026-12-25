@@ -1163,10 +1163,10 @@ data as confirmed, where an editor would correct them.
 Agreed with the owner on 2026-12-25 (ADR-015).
 
 #### Acceptance criteria
-- [ ] The rules are grouped into decisions with the conflicts and gaps between documents listed, using the table checks (DNK-76)
-- [ ] Each decision is drafted from its rules against the confirmed contract, with scenarios at each rule's boundaries; with the model's agreement, three drafts and the one passing the most scenarios is kept
-- [ ] A coverage report shows which sections became which rules, which gave none, and the open questions
-- [ ] The evaluation set scores scenarios passed and coverage, per model
+- [x] The rules are grouped into decisions with the conflicts and gaps between documents listed, using the table checks (DNK-76)
+- [x] Each decision is drafted from its rules against the confirmed contract, with scenarios at each rule's boundaries; with the model's agreement, three drafts and the one passing the most scenarios is kept: `DONKA_AUTHORING_DRAFTS=3`
+- [x] A coverage report shows which sections became which rules, which gave none, and the open questions
+- [x] The evaluation set scores scenarios passed and coverage, per model
 
 ### DNK-124 — Model calls traced in OpenTelemetry, and hidden instructions measured
 

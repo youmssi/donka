@@ -639,6 +639,14 @@ impl From<donka_authoring::ReadingsError> for ApiError {
             },
             ReadingsError::NotFound => Self::ReadingNotFound,
             ReadingsError::NotReady(status) => Self::ReadingNotReady(status.as_str()),
+            ReadingsError::Planning => Self::ReadingNotReady("drafting"),
+            ReadingsError::InvalidRequest => Self::InvalidField {
+                field: "request",
+                message: format!(
+                    "Say what to draft in 1 to {} characters.",
+                    donka_authoring::proposals::MAX_REQUEST_CHARS
+                ),
+            },
             ReadingsError::Cipher(err) => Self::Internal(err.to_string()),
             ReadingsError::Database(err) => Self::Internal(err.to_string()),
         }
