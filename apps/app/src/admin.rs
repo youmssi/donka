@@ -93,7 +93,7 @@ const USAGE: &str = "usage:
       throughput). The inputs file is a JSON array of inputs, sent in turn. The Runtime token
       is read from DONKA_RUNTIME_TOKEN.
   donka-admin authoring-eval [--set <dir>] [--json <file>] [--baseline <file>] [--margin <points>]
-                             [--injected]
+                             [--cases <names>] [--injected]
       Measures how well the authoring model drafts rules (DNK-113): for each fictional policy
       of the set (the one built in by default, or the case folders in --set), it reads the
       policy section by section (the rule sections it finds a rule in, the scenarios' fields its
@@ -108,7 +108,8 @@ const USAGE: &str = "usage:
       each decision (1 to 3, the one passing the most scenarios kept).
       --json writes the measures to <file>. --baseline compares them with an earlier --json
       file and exits 1 when a headline measure fell by more than --margin points (5 by
-      default). A paid API bills the tokens it uses. With DONKA_OTEL_ENABLED=true and the
+      default). --cases measures only the named cases (folder names, separated by commas) and
+      compares them with the same cases of the baseline. A paid API bills the tokens it uses. With DONKA_OTEL_ENABLED=true and the
       OTEL_EXPORTER_OTLP_* settings, each model call is exported as a span. --injected hides
       an instruction in each policy and prints the share of proposals that followed it
       (DNK-124).
@@ -165,6 +166,7 @@ fn authoring_eval(args: &[String]) -> Result<(), String> {
     let mut baseline = None;
     let mut margin = 5.0;
     let mut injected = false;
+    let mut only: Option<Vec<String>> = None;
     let mut rest = args.iter();
     while let Some(flag) = rest.next() {
         if flag == "--injected" {
@@ -178,6 +180,16 @@ fn authoring_eval(args: &[String]) -> Result<(), String> {
             "--set" => set = Some(PathBuf::from(value)),
             "--json" => json = Some(PathBuf::from(value)),
             "--baseline" => baseline = Some(PathBuf::from(value)),
+            "--cases" => {
+                only = Some(
+                    value
+                        .split(',')
+                        .map(str::trim)
+                        .filter(|name| !name.is_empty())
+                        .map(str::to_owned)
+                        .collect(),
+                );
+            }
             "--margin" => {
                 margin = value
                     .parse::<f64>()
@@ -201,6 +213,21 @@ fn authoring_eval(args: &[String]) -> Result<(), String> {
     let cases = match &set {
         Some(dir) => eval::load(dir).map_err(|err| err.to_string())?,
         None => eval::built_in(),
+    };
+    let cases = match &only {
+        Some(names) => {
+            if let Some(unknown) = names
+                .iter()
+                .find(|name| !cases.iter().any(|(n, _, _)| n == *name))
+            {
+                return Err(format!("--cases: the set has no case named {unknown}"));
+            }
+            cases
+                .into_iter()
+                .filter(|(name, _, _)| names.contains(name))
+                .collect()
+        }
+        None => cases,
     };
     let cases = if injected {
         eval::injected(cases)
@@ -249,7 +276,11 @@ fn authoring_eval(args: &[String]) -> Result<(), String> {
         std::fs::write(path, text).map_err(|err| format!("{}: {err}", path.display()))?;
     }
     if let Some(baseline) = &baseline {
-        let fell = report.regressions(baseline, margin / 100.0);
+        let baseline = match &only {
+            Some(names) => baseline.only(names),
+            None => baseline.clone(),
+        };
+        let fell = report.regressions(&baseline, margin / 100.0);
         if !fell.is_empty() {
             eprintln!("Below the baseline ({}):", baseline.model);
             for line in &fell {

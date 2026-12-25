@@ -48,7 +48,7 @@ pub struct OpenPoint {
 }
 
 /// One case's measures.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CaseResult {
     pub case: String,
@@ -173,6 +173,20 @@ impl Report {
             ("data agreed", self.data_agreed()),
             ("rule sections covered", self.coverage()),
         ]
+    }
+
+    /// The same report kept to the named cases, so that a measure of a few cases is compared with
+    /// the same cases of a full baseline.
+    pub fn only(&self, names: &[String]) -> Report {
+        Report {
+            model: self.model.clone(),
+            cases: self
+                .cases
+                .iter()
+                .filter(|result| names.contains(&result.case))
+                .cloned()
+                .collect(),
+        }
     }
 
     /// Each headline measure that fell more than `margin` below `baseline`'s, said in a line.
