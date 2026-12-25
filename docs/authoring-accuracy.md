@@ -43,13 +43,30 @@ uses: about four proposals, more when a proposal fails its checks.
 
 The [Authoring accuracy](../.github/workflows/authoring-eval.yml) workflow runs the set every
 night on a small Ollama model (`qwen3:1.7b`, on the runner's CPU) and fails when a measure falls
-more than 10 points below the baseline. A paid API is measured only by hand: the owner adds the
+more than 10 points below the baseline. A pull request that changes authoring or the model client
+is measured on `qwen3:1.7b` and `gemma3:4b` before it merges; `qwen3:8b`, about two hours on the
+runner, runs by hand. A paid API is measured only by hand: the owner adds the
 key as the `AUTHORING_EVAL_API_KEY` secret and the endpoint as the `AUTHORING_EVAL_URL`,
 `AUTHORING_EVAL_API` and `AUTHORING_EVAL_MODEL` variables, then runs the workflow with
 `provider: paid`.
 
 ## Results
 
-Not measured yet. The tool, the set and the nightly run are in place (20 December 2026); the
-first results, for `qwen3:1.7b`, `qwen3:8b` and a paid API, will be published here with their
-date and model versions once they have run. Until then, no accuracy figure is claimed.
+Measured on 25 December 2026 on GitHub's hosted Linux runner (CPU only, no GPU), with Ollama
+0.40.25 and `DONKA_AUTHORING_ATTEMPTS=2`, one run each. The owner chose free models only, so no
+paid API is measured; the `paid` run of the workflow measures one when a key is added.
+
+| Model | Valid first / last | Scenarios passed | Changes with a correct source | Open points asked | Seconds (4 cases) | Tokens out |
+| --- | --- | --- | --- | --- | --- | --- |
+| `qwen3:1.7b` | 0 % / 0 % | 0 % | 44 % | 12 % | 1,361 | 12,581 |
+| `gemma3:4b` | 0 % / 0 % | 0 % | 75 % | 25 % | 1,168 | 11,323 |
+| `qwen3:8b` | 0 % / 0 % | 0 % | 42 % | 12 % | 6,341 | 36,161 |
+
+No free model of this size drafts a whole decision that passes Studio's checks in one request:
+every graph was refused or failed its scenarios, so no proposal reaches an editor as ready. They do
+cite the right sections for about half of their changes, and ask about some of the points the
+policies leave open. This is the limit ADR-015 sets out to remove: reading section by section and
+agreeing the data before drafting (DNK-122), then drafting one decision at a time (DNK-123). The
+measure is run again as those land, and the next figures replace these. Until a free model passes,
+use a larger local model on a GPU, or a paid API, for drafting; the conversation (DNK-112) and the
+document readers (DNK-121) do not depend on it.
