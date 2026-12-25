@@ -24,3 +24,16 @@ overrides:
   # Storybook's Next.js plugin reads image sizes with probe-image-size; 7.4.0 blocks on a
   # crafted EXIF block (high, 2026-12). Development only.
   probe-image-size: 7.5.0
+  # Babel's compilation targets pin semver ^6.3.1; 6.3.1 can be made to backtrack on a crafted
+  # range (GHSA-rfgr-cjwv-66j6). Same major. Development only (Storybook's docgen).
+  'semver@>=6.0.0 <6.3.2': 6.3.2
+  # Storybook's React docgen plugin pins glob ^13; 13.0.5 to 14.0.5 and the minimatch they bring
+  # (to 11.0.7) are open to crafted patterns (GHSA-qxr8-q827-836c, GHSA-c859-jr93-m5j4). The
+  # plugin calls globSync only, which glob 14 keeps. Development only.
+  '@joshwooding/vite-plugin-react-docgen-typescript>glob': 14.0.9
+  # exceljs (through jdm-editor) asks uuid ^8.3.0; before 11.1.1 a buffer passed to v4 can be
+  # overrun (GHSA-w5hq-g745-h8pq). exceljs only calls v4(), which uuid 11 keeps in CommonJS.
+  'exceljs>uuid': 11.1.1
+  # Scalar's agent chat pins @ai-sdk/provider-utils 4.0.5, which can be made to use unbounded
+  # memory on a crafted stream (low, GHSA-866g-f22w-33x8). Same major.
+  '@ai-sdk/provider-utils@>=4.0.0 <4.0.33': 4.0.69

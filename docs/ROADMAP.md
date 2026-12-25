@@ -103,7 +103,7 @@ DNK-61 the open-source `donka-scorecard` package, with DNK-70 batch evaluation, 
 protected characteristics and DNK-72 Fieldkit on its own with XLSForm. From the first bank
 pilot's requirements: DNK-93 Fieldkit Web (ADR-009) with DNK-95 to DNK-103, Fieldkit on its own like Tally (ADR-010) with a portal on the organisation's domain (ADR-011), then DNK-80 pre-qualification on the lender's website without documents, DNK-81
 the intake queue for branch staff and DNK-82 verified evaluation with declared-versus-verified
-gaps. DNK-108 (owner request, 2026-12-20) runs everything on one machine in two commands. AI authoring is DNK-109 to DNK-114 on ADR-013 (Ollama or a paid API, confirmed 2026-12-20). DNK-115 to DNK-117 (owner request, 2026-12-20) add how-to guides found by keyword with screenshots, one standard across the services, then each service's measured limits. Define and agree the detailed
+gaps. DNK-108 (owner request, 2026-12-20) runs everything on one machine in two commands. AI authoring is DNK-109 to DNK-114 on ADR-013 (Ollama or a paid API, confirmed 2026-12-20). DNK-115 to DNK-117 (owner request, 2026-12-20) add how-to guides found by keyword with screenshots, one standard across the services, then each service's measured limits. DNK-118 patches the rules' JavaScript sandbox. DNK-119 (owner agreement, 2026-12-25) streams the assistant's answers; DNK-120 weighs the tools for document reading, tracing, gateways and prompt-injection testing in ADR-015 and DNK-121 to DNK-124 build the staged drafting pipeline it sets out (agreed 2026-12-25). Define and agree the detailed
 story order at phase entry; see the [approved scope](delivery-plan.md#phase-2--assisted-creation-fieldkit-and-governance).
 
 ## Stage 3: enterprise
