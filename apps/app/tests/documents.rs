@@ -273,6 +273,15 @@ async fn files_that_cannot_be_read_are_refused_before_anything_is_kept(db: PgPoo
         StatusCode::UNPROCESSABLE_ENTITY,
         "DOCUMENT_UNREADABLE",
     );
+    // A picture needs a document reader, and this installation has none.
+    assert_eq!(refused.body["details"]["reason"], "no_text");
+
+    let refused = upload(&app, &p, "notes.bin", &[0, 1, 2, 3, 0xff], &eddie).await;
+    assert_error(
+        &refused,
+        StatusCode::UNPROCESSABLE_ENTITY,
+        "DOCUMENT_UNREADABLE",
+    );
     assert_eq!(refused.body["details"]["reason"], "unknown_format");
 
     let refused = upload(&app, &p, "   ", POLICY_V1.as_bytes(), &eddie).await;
@@ -310,4 +319,104 @@ async fn the_library_is_part_of_authoring(db: PgPool) {
     )
     .await;
     assert_error(&refused, StatusCode::FORBIDDEN, "MODULE_OFF");
+}
+
+/// A fake vision model on the OpenAI protocol: answers every request with `text`, and counts
+/// the pictures it is sent.
+async fn vision_model(
+    text: &'static str,
+) -> (String, std::sync::Arc<std::sync::Mutex<Vec<Value>>>) {
+    use axum::routing::post;
+    let sent: std::sync::Arc<std::sync::Mutex<Vec<Value>>> = Default::default();
+    let kept = sent.clone();
+    let app = axum::Router::new().route(
+        "/v1/chat/completions",
+        post(move |axum::Json(body): axum::Json<Value>| {
+            let kept = kept.clone();
+            async move {
+                kept.lock().unwrap().push(body);
+                axum::Json(json!({
+                    "model": "qwen2.5vl:7b",
+                    "choices": [{ "index": 0, "finish_reason": "stop",
+                        "message": { "role": "assistant", "content": text } }],
+                    "usage": { "prompt_tokens": 900, "completion_tokens": 120 }
+                }))
+            }
+        }),
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!(
+        "http://{}/v1/chat/completions",
+        listener.local_addr().unwrap()
+    );
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    (url, sent)
+}
+
+#[sqlx::test(migrator = "donka_db::MIGRATOR")]
+async fn a_photographed_page_is_read_by_the_vision_model_and_says_who_read_it(db: PgPool) {
+    let (url, sent) = vision_model(
+        "# Credit policy\n\n## Article 1 - Income\n\nThe applicant earns at least 150 000 GNF a month.\n",
+    )
+    .await;
+    let app = with_explainer(
+        db.clone(),
+        donka_explain::Settings {
+            url,
+            api_key: "ollama".into(),
+            protocol: donka_explain::Protocol::OpenAi,
+            model: "qwen2.5vl:7b".into(),
+            timeout: std::time::Duration::from_secs(10),
+            fallbacks: false,
+        },
+    );
+    let (_, eddie, vera, p) = project(&app).await;
+
+    let picture = [0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13];
+    let read = upload(&app, &p, "policy-page.png", &picture, &eddie).await;
+    assert_eq!(read.status, StatusCode::CREATED, "{}", read.body);
+    assert_eq!(read.body["version"]["format"], "image");
+    assert_eq!(read.body["version"]["readBy"], "vision");
+    assert_eq!(read.body["version"]["pages"][0]["page"], 1);
+    assert_eq!(read.body["version"]["pages"][0]["flagged"], false);
+    let headings: Vec<_> = read.body["sections"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s["heading"].clone())
+        .collect();
+    assert!(
+        headings.contains(&json!("Article 1 - Income")),
+        "{headings:?}"
+    );
+
+    // The picture went to the model as a picture, in the protocol's form.
+    let sent = sent.lock().unwrap().clone();
+    assert_eq!(sent.len(), 1);
+    let parts = sent[0]["messages"][1]["content"].as_array().unwrap();
+    assert!(
+        parts.iter().any(|part| part["type"] == "image_url"
+            && part["image_url"]["url"]
+                .as_str()
+                .unwrap()
+                .starts_with("data:image/png;base64,")),
+        "{parts:?}"
+    );
+
+    let listed = call(
+        &app,
+        "GET",
+        &format!("/projects/{p}/documents"),
+        None,
+        &vera,
+    )
+    .await;
+    assert_eq!(listed.status, StatusCode::OK, "{}", listed.body);
+    assert_eq!(listed.body[0]["readBy"], "vision");
+    assert_eq!(listed.body[0]["flaggedPages"], 0);
+
+    // Markdown is still read by Studio itself.
+    let text = upload(&app, &p, "credit-policy.md", POLICY_V1.as_bytes(), &eddie).await;
+    assert_eq!(text.body["version"]["readBy"], "studio");
+    assert_eq!(text.body["version"]["pages"], json!([]));
 }

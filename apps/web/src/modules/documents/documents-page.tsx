@@ -1,6 +1,6 @@
 'use client';
 
-import { FileText, Trash2, Upload } from 'lucide-react';
+import { FileText, TriangleAlert, Trash2, Upload } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
@@ -30,8 +30,9 @@ import { ProjectFrame, type Project } from '@/modules/project';
 import { deleteDocument, listDocuments, listVersions, readDocument, uploadDocument } from './documents.service';
 import type { DocumentContent, DocumentVersion, LibraryDocument } from './schema';
 
-/** The files the library reads; the server checks again. */
-const ACCEPT = '.pdf,.docx,.md,.markdown,.txt,application/pdf,text/markdown,text/plain';
+/** The files the library reads; the server checks again. Pictures need a document reader. */
+const ACCEPT =
+  '.pdf,.docx,.md,.markdown,.txt,.png,.jpg,.jpeg,application/pdf,text/markdown,text/plain,image/png,image/jpeg';
 
 export function DocumentsPage() {
   return <ProjectFrame section="documents">{(project) => <Documents project={project} />}</ProjectFrame>;
@@ -207,9 +208,18 @@ function DocumentRow({ document, open, onToggle }: { document: LibraryDocument; 
           })}
         </span>
       </span>
-      <Badge variant="secondary" className="shrink-0 uppercase">
-        {document.format}
-      </Badge>
+      <span className="flex shrink-0 flex-col items-end gap-1">
+        <Badge variant="secondary" className="uppercase">
+          {document.format}
+        </Badge>
+        {document.readBy !== 'studio' ? <Badge variant="outline">{t(`readBy.${document.readBy}`)}</Badge> : null}
+        {document.flaggedPages > 0 ? (
+          <Badge variant="destructive">
+            <TriangleAlert aria-hidden />
+            {t('flaggedPages', { count: document.flaggedPages })}
+          </Badge>
+        ) : null}
+      </span>
     </button>
   );
 }
@@ -292,6 +302,7 @@ function DocumentViewer({
       ) : null}
       {error ? <ErrorAlert error={error} /> : null}
       {content === null && !error ? <Spinner /> : null}
+      {content ? <FlaggedPages version={content.version} /> : null}
       {content ? (
         <ol className="grid gap-3" aria-label={t('sections')}>
           {content.sections.map((section) => (
@@ -331,5 +342,21 @@ function DocumentViewer({
         </AlertDialog>
       ) : null}
     </div>
+  );
+}
+
+/** The pages that gave almost no text, for a person to check against the original (DNK-121). */
+function FlaggedPages({ version }: { version: DocumentVersion }) {
+  const t = useTranslations('documents');
+  const format = useFormatter();
+  const flagged = version.pages.filter((page) => page.flagged).map((page) => String(page.page));
+  if (flagged.length === 0) return null;
+  return (
+    <Alert variant="destructive">
+      <TriangleAlert aria-hidden />
+      <AlertDescription>
+        {t('flaggedNote', { count: flagged.length, pages: format.list(flagged, { type: 'conjunction' }) })}
+      </AlertDescription>
+    </Alert>
   );
 }

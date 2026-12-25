@@ -1321,8 +1321,10 @@ export interface paths {
     put?: never;
     /**
      * Adds a document to the library, or a new version of one (editors and owners). The body is
-     *     the file: PDF with text, Word (DOCX), Markdown or plain text. It is split into sections
-     *     and kept sealed.
+     *     the file: PDF, Word (DOCX), Markdown, plain text, or a PNG or JPEG picture. It is read into
+     *     sections, by Docling or the vision model when the installation has them (scans, pictures and
+     *     tables) or by Studio, and kept sealed; the answer says who read it and which pages gave
+     *     almost no text.
      */
     post: operations['upload'];
     delete?: never;
@@ -3022,11 +3024,36 @@ export interface components {
      * @description A file's kind, as the library read it.
      * @enum {string}
      */
-    DocumentFormat: 'pdf' | 'docx' | 'markdown' | 'text';
+    DocumentFormat: 'pdf' | 'docx' | 'markdown' | 'text' | 'image';
+    /** @description How much text one page gave. */
+    DocumentPageResponse: {
+      /** @description Almost no text came out: blank, illegible or not read; a person should check it. */
+      flagged: boolean;
+      /**
+       * Format: int32
+       * @description Letters and digits read on it.
+       */
+      letters: number;
+      /**
+       * Format: int32
+       * @description From 1.
+       */
+      page: number;
+    };
+    /**
+     * @description Who read a document (DNK-121): Studio itself, a Docling service, or the vision model.
+     * @enum {string}
+     */
+    DocumentReader: 'studio' | 'docling' | 'vision';
     /** @description A document, as its latest version stands. */
     DocumentResponse: {
       /** Format: date-time */
       createdAt: string;
+      /**
+       * Format: int32
+       * @description The latest version's pages a person should check.
+       */
+      flaggedPages: number;
       format: components['schemas']['DocumentFormat'];
       /** Format: uuid */
       id: string;
@@ -3036,6 +3063,8 @@ export interface components {
        */
       latest: number;
       name: string;
+      /** @description Who read the latest version. */
+      readBy: components['schemas']['DocumentReader'];
       /**
        * Format: int32
        * @description How many sections the latest version was split into.
@@ -3075,6 +3104,10 @@ export interface components {
       id: string;
       /** Format: int32 */
       number: number;
+      /** @description Per page, where the format has pages. */
+      pages: components['schemas']['DocumentPageResponse'][];
+      /** @description Who read it. */
+      readBy: components['schemas']['DocumentReader'];
       /** Format: int32 */
       sections: number;
       /** @description The file's SHA-256, in hexadecimal: the same file uploaded twice has the same. */
@@ -8317,7 +8350,7 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody'];
         };
       };
-      /** @description Not read; details.reason is unknown_format, no_text, unreadable or too_long (DOCUMENT_UNREADABLE) */
+      /** @description Not read; details.reason is unknown_format, no_text (a scan or a picture, and no document reader is set), unreadable or too_long (DOCUMENT_UNREADABLE) */
       422: {
         headers: {
           [name: string]: unknown;

@@ -1818,7 +1818,7 @@
     "upload": "Ajouter un document",
     "uploading": "Lecture du document…",
     "chooseFile": "Document à ajouter",
-    "formats": "PDF avec du texte, Word (DOCX), Markdown ou texte.",
+    "formats": "PDF, Word (DOCX), Markdown, texte, ou photo d’une page (PNG, JPEG).",
     "newVersion": "Un fichier du même nom qu’un document déjà présent en devient la nouvelle version ; les versions précédentes restent lisibles.",
     "readOnly": "Les lecteurs lisent les documents ; les éditeurs et les propriétaires les ajoutent.",
     "uploaded": "« {name} » version {version} ajouté, en {sections, plural, one {# section} other {# sections}}.",
@@ -1827,6 +1827,13 @@
     "emptyDescription": "Ajoutez la politique de crédit ou la procédure que suivent vos règles.",
     "listLabel": "Documents",
     "summary": "Version {version} · {sections, plural, one {# section} other {# sections}} · {size} Ko · {date}",
+    "readBy": {
+      "studio": "Lu par Studio",
+      "docling": "Lu par Docling",
+      "vision": "Lu par le modèle de vision"
+    },
+    "flaggedPages": "{count, plural, one {# page à vérifier} other {# pages à vérifier}}",
+    "flaggedNote": "Presque aucun texte n’est sorti {count, plural, one {de la page {pages}} other {des pages {pages}}} : vide, illisible ou non lue. Vérifiez-{count, plural, one {la} other {les}} sur l’original avant de vous fier aux règles tirées de ce document.",
     "auditedNote": "Chaque lecture est inscrite au journal d’audit : ces documents peuvent être confidentiels.",
     "versions": "Versions",
     "versionLabel": "v{version} · {date}",
@@ -1840,7 +1847,7 @@
     "deleted": "« {name} » supprimé.",
     "unreadable": {
       "unknown_format": "Ce type de fichier n’est pas lu. Utilisez un PDF avec du texte, un Word (DOCX), un Markdown ou un fichier texte.",
-      "no_text": "Ce PDF ne contient pas de texte : il ressemble à un scan. Exportez-le depuis le document d’origine, ou passez-le d’abord en reconnaissance de texte.",
+      "no_text": "Ce fichier ne contient pas de texte : il ressemble à un scan ou à une photo, et cette installation n’a pas de lecteur de documents. Un administrateur peut activer Docling ou un modèle de vision ; en attendant, exportez-le depuis le document d’origine.",
       "too_long": "Ce document contient trop de texte. Découpez-le en plusieurs documents.",
       "unreadable": "Ce fichier n’a pas pu être lu. Vérifiez qu’il s’ouvre, puis réessayez."
     }

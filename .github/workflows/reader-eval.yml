@@ -1,0 +1,98 @@
+name: Document readers
+
+# Measures how well documents are read (DNK-121, ADR-015) with `donka-admin reader-eval`: a
+# table-heavy policy, a scanned procedure and a photographed page (crates/authoring/eval/documents),
+# read by Studio alone, by Docling (docling-serve, CPU image) and by a free vision model on Ollama,
+# all on the runner. It prints the facts, table rows and tables found and the pages flagged; no
+# rule is drafted. It runs when the readers or the documents change, every Monday, and by hand.
+
+on:
+  pull_request:
+    paths:
+      - crates/authoring/src/reader.rs
+      - crates/authoring/src/reader/**
+      - crates/authoring/src/reader_eval.rs
+      - crates/authoring/src/reader_eval/**
+      - crates/authoring/eval/documents/**
+      - crates/model/**
+      - .github/workflows/reader-eval.yml
+  schedule:
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+    inputs:
+      vision_model:
+        description: The Ollama vision model
+        required: true
+        default: qwen2.5vl:3b
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  readers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    services:
+      docling:
+        image: ghcr.io/docling-project/docling-serve-cpu:v1.42.0
+        ports: ['5001:5001']
+        env:
+          DOCLING_SERVE_ENABLE_UI: 'false'
+          DOCLING_SERVE_MAX_SYNC_WAIT: '600'
+      ollama:
+        image: ollama/ollama:0.40.25
+        ports: ['11434:11434']
+    env:
+      VISION_MODEL: ${{ inputs.vision_model || 'qwen2.5vl:3b' }}
+      DONKA_DOCUMENT_READER_URL: http://localhost:5001
+      DONKA_DOCUMENT_READER_TIMEOUT_SECONDS: '900'
+      DONKA_EXPLAIN_URL: http://localhost:11434/v1/chat/completions
+      DONKA_EXPLAIN_API: openai
+      DONKA_EXPLAIN_API_KEY: ollama
+      DONKA_EXPLAIN_MODEL: qwen3:1.7b
+      DONKA_EXPLAIN_TIMEOUT_SECONDS: '900'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - run: cargo build --locked -p donka-app --bin donka-admin
+      - name: Pull the vision model
+        run: docker exec ${{ job.services.ollama.id }} ollama pull "$VISION_MODEL"
+      - name: Wait for Docling
+        run: |
+          for _ in $(seq 60); do
+            curl -fsS http://localhost:5001/health && exit 0
+            sleep 5
+          done
+          echo "::error::Docling did not start"; exit 1
+      - name: Measure
+        run: |
+          {
+            echo "docling-serve-cpu v1.42.0, $VISION_MODEL on Ollama 0.40.25, $(nproc) CPUs"
+            echo
+          } > versions.txt
+          DONKA_DOCUMENT_VISION_MODEL="$VISION_MODEL" target/debug/donka-admin reader-eval \
+            --json report.json | tee table.txt
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "## Document readers, $(date -u +%F)"
+            echo
+            cat versions.txt 2>/dev/null
+            echo '```'
+            cat table.txt 2>/dev/null
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: reader-eval
+          path: |
+            report.json
+            table.txt
+            versions.txt
+          if-no-files-found: ignore

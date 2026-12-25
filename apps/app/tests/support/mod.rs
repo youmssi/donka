@@ -441,8 +441,16 @@ fn assemble_full(
         chrono::Duration::days(RETENTION_DAYS),
     )
     .with_runtimes(runtimes.unwrap_or_default());
+    // A test with a model reads scans and pictures with it, as an installation with
+    // `DONKA_DOCUMENT_VISION_MODEL` does (DNK-121).
     let library =
-        donka_authoring::Library::new(db.clone(), clock.clone(), cipher.clone(), LIBRARY_MAX_BYTES);
+        donka_authoring::Library::new(db.clone(), clock.clone(), cipher.clone(), LIBRARY_MAX_BYTES)
+            .with_readers(donka_authoring::reader::Readers::new(
+                None,
+                explainer
+                    .as_ref()
+                    .map(|explainer| explainer.client().clone()),
+            ));
     let proposals = donka_authoring::Proposals::new(db.clone(), clock.clone(), cipher.clone());
     let conversations =
         donka_authoring::Conversations::new(db.clone(), clock.clone(), cipher.clone());

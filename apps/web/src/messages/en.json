@@ -1818,7 +1818,7 @@
     "upload": "Upload a document",
     "uploading": "Reading the document…",
     "chooseFile": "Document to upload",
-    "formats": "PDF with text, Word (DOCX), Markdown or text.",
+    "formats": "PDF, Word (DOCX), Markdown, text, or a picture of a page (PNG, JPEG).",
     "newVersion": "A file with the same name as a document already here becomes its new version; earlier versions stay readable.",
     "readOnly": "Viewers read the documents; editors and owners upload them.",
     "uploaded": "“{name}” version {version} added, in {sections, plural, one {# section} other {# sections}}.",
@@ -1827,6 +1827,13 @@
     "emptyDescription": "Upload the credit policy or the procedure your rules follow.",
     "listLabel": "Documents",
     "summary": "Version {version} · {sections, plural, one {# section} other {# sections}} · {size} KB · {date}",
+    "readBy": {
+      "studio": "Read by Studio",
+      "docling": "Read by Docling",
+      "vision": "Read by the vision model"
+    },
+    "flaggedPages": "{count, plural, one {# page to check} other {# pages to check}}",
+    "flaggedNote": "Almost no text came out of {count, plural, one {page {pages}} other {pages {pages}}}: blank, illegible or not read. Check {count, plural, one {it} other {them}} against the original before relying on rules drafted from this document.",
     "auditedNote": "Each reading is recorded in the audit log: these documents can be confidential.",
     "versions": "Versions",
     "versionLabel": "v{version} · {date}",
@@ -1840,7 +1847,7 @@
     "deleted": "“{name}” deleted.",
     "unreadable": {
       "unknown_format": "This kind of file is not read. Use a PDF with text, a Word (DOCX), Markdown or text file.",
-      "no_text": "This PDF holds no text: it looks like a scan. Export it from the original document, or run it through text recognition first.",
+      "no_text": "This file holds no text: it looks like a scan or a picture, and this installation has no document reader. An administrator can turn on Docling or a vision model; meanwhile, export it from the original document.",
       "too_long": "This document holds too much text. Split it into several documents.",
       "unreadable": "This file could not be read. Check that it opens, then try again."
     }

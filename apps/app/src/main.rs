@@ -260,6 +260,14 @@ async fn main() -> anyhow::Result<()> {
             .unwrap_or_else(|err| exit_with(&format!("DONKA_EXPLAIN_URL {err}")))
     });
 
+    let library = library.with_readers(document_readers(
+        config.document_reader_url.as_deref(),
+        config.document_reader_api_key.clone(),
+        config.document_reader_timeout_seconds,
+        config.document_vision_model.as_deref(),
+        explainer.as_ref(),
+    ));
+
     if let Some(dir) = &config.web_dir {
         donka_app::web::check_export(dir).unwrap_or_else(|err| exit_with(&err));
     }
@@ -505,4 +513,26 @@ async fn warn_about_previous_keys(decision_log: &DecisionLog) {
             );
         }
     }
+}
+
+/// The readers that take scans, pictures and tables (DNK-121): a Docling service and a vision
+/// model on the explanations' endpoint, each when configured.
+fn document_readers(
+    url: Option<&str>,
+    api_key: Option<String>,
+    timeout_seconds: u64,
+    vision_model: Option<&str>,
+    explainer: Option<&donka_explain::Explainer>,
+) -> donka_authoring::reader::Readers {
+    let timeout = std::time::Duration::from_secs(timeout_seconds);
+    let docling = url.map(|url| {
+        tracing::info!(%url, "documents are read by Docling when it answers");
+        donka_authoring::reader::Docling::new(url, api_key, timeout)
+            .unwrap_or_else(|err| exit_with(&format!("DONKA_DOCUMENT_READER_URL {err}")))
+    });
+    let vision = vision_model.zip(explainer).map(|(model, explainer)| {
+        tracing::info!(%model, "scanned pages and pictures are read by the vision model");
+        explainer.client().with_model(model)
+    });
+    donka_authoring::reader::Readers::new(docling, vision)
 }
