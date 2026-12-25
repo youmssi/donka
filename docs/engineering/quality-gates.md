@@ -109,6 +109,13 @@ keeps the upstream MIT source and resolves Zod 4 instead of the vulnerable Zod 3
 The web lockfile verifies the released tarball's integrity. Return to a compatible upstream
 release when it carries the same security fix and passes the editor's live feature checks.
 
+Advisories below the threshold are still read, and the ones that stay are named here with
+their reason:
+
+| Advisory | Crate | Why it stays |
+| --- | --- | --- |
+| [RUSTSEC-2023-0071](https://rustsec.org/advisories/RUSTSEC-2023-0071) (medium) | `rsa` 0.9, through `openidconnect` and Zen's `reqsign-azure-storage` | No fixed release exists. The flaw is a timing leak when a private RSA key decrypts or signs. Studio and the Runtime only verify signatures with public keys (OIDC ID tokens), and neither signs with an Azure client certificate. Revisit when `rsa` 0.10 is released and the parents adopt it. |
+
 Same-major package overrides must name the cause and be removed when the parent dependency
 adopts the patched range. A clean audit describes the advisory database at execution time;
 it is not a promise that future advisories cannot appear.
