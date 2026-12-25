@@ -1833,7 +1833,7 @@
       "vision": "Read by the vision model"
     },
     "flaggedPages": "{count, plural, one {# page to check} other {# pages to check}}",
-    "flaggedNote": "Almost no text came out of {count, plural, one {page {pages}} other {pages {pages}}}: blank, illegible or not read. Check {count, plural, one {it} other {them}} against the original before relying on rules drafted from this document.",
+    "flaggedNote": "{count, plural, one {# page} other {# pages}} gave almost no text ({pages}): blank, illegible or not read. Check against the original before relying on rules drafted from this document.",
     "auditedNote": "Each reading is recorded in the audit log: these documents can be confidential.",
     "versions": "Versions",
     "versionLabel": "v{version} · {date}",

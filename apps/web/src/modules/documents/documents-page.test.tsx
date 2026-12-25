@@ -184,5 +184,5 @@ test('a scan read by Docling says so and names the pages to check', async () => 
   expect(within(row).getByText('Read by Docling')).toBeInTheDocument();
   expect(within(row).getByText('2 pages to check')).toBeInTheDocument();
   await user.click(row);
-  expect(await screen.findByText(/Almost no text came out of pages 2 and 3/)).toBeInTheDocument();
+  expect(await screen.findByText(/2 pages gave almost no text \(2 and 3\)/)).toBeInTheDocument();
 });

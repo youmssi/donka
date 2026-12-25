@@ -1833,7 +1833,7 @@
       "vision": "Lu par le modèle de vision"
     },
     "flaggedPages": "{count, plural, one {# page à vérifier} other {# pages à vérifier}}",
-    "flaggedNote": "Presque aucun texte n’est sorti {count, plural, one {de la page {pages}} other {des pages {pages}}} : vide, illisible ou non lue. Vérifiez-{count, plural, one {la} other {les}} sur l’original avant de vous fier aux règles tirées de ce document.",
+    "flaggedNote": "{count, plural, one {# page n’a} other {# pages n’ont}} donné presque aucun texte ({pages}) : vide, illisible ou non lue. Vérifiez sur l’original avant de vous fier aux règles tirées de ce document.",
     "auditedNote": "Chaque lecture est inscrite au journal d’audit : ces documents peuvent être confidentiels.",
     "versions": "Versions",
     "versionLabel": "v{version} · {date}",
