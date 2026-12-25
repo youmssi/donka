@@ -64,6 +64,22 @@ it. It is self-hosted, one installation per customer, and built on the open-sour
 - **Audit log**: every change, by whom and when, filterable and exportable to CSV
 - **CI/CD**: pipelines pull release artifacts with read-only CI tokens and the
   [Donka CLI](https://github.com/youmssi/donka-cli)
+- **Drafting from documents**: a document library per project, scanned pages included; the
+  assistant reads a policy section by section, agrees the data with you, groups the rules into
+  decisions and drafts each one, checked by the engine before you accept any of it (Ollama or a
+  paid API, [measured per model](docs/authoring-accuracy.md))
+- **Playground**: a form, the rules and a proposal side by side, with the applicants a change
+  swaps in or out
+- **Packs**: start a project from a ready-made decision (retail credit, KYC risk rating,
+  mobile-money limits, SME treasury) or from a scorecard built with
+  [donka-scorecard](https://github.com/youmssi/donka-scorecard)
+- **Effective dates and impact**: schedule a policy for a date, see which past applicants a
+  change affects, and watch the decision mix and population stability after release
+- **Requests and follow-up**: pre-qualification from a [Fieldkit](https://github.com/youmssi/fieldkit)
+  form, assigned to branch staff, verified, with every call logged
+- **People's rights**: find, report on and anonymise one person's decisions, and review a
+  contested decision
+- **Sign-in**: the organisation's identity provider (OIDC) or a password with a second step
 
 ## How the pieces fit
 

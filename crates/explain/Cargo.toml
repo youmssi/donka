@@ -8,10 +8,8 @@ publish = false
 
 [dependencies]
 donka-model = { workspace = true }
-serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
-tracing = { workspace = true }
 
 [dev-dependencies]
 axum = { workspace = true }

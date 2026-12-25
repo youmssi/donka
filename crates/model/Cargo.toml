@@ -10,7 +10,6 @@ publish = false
 base64 = { workspace = true }
 jsonschema = "0.49"
 reqwest = { workspace = true }
-serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
 tokio = { workspace = true, features = ["time"] }
