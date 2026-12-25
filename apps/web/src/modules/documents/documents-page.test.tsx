@@ -54,6 +54,8 @@ const policy: LibraryDocument = {
   sections: 2,
   updatedAt: '2026-12-02T09:00:00Z',
   updatedBy: 'u-1',
+  readBy: 'studio',
+  flaggedPages: 0,
 };
 
 const version = (number: number) => ({
@@ -65,6 +67,8 @@ const version = (number: number) => ({
   sections: 2,
   uploadedBy: 'u-1',
   uploadedAt: `2026-12-0${number}T09:00:00Z`,
+  readBy: 'studio' as const,
+  pages: [],
 });
 
 const content = (number: number, income: string): DocumentContent => ({
@@ -124,7 +128,7 @@ test('editors upload a file and see why one could not be read', async () => {
   const scan = new File(['%PDF-1.7'], 'scan.pdf', { type: 'application/pdf' });
   await user.upload(input, scan);
   expect(upload).toHaveBeenCalledWith('p-1', scan);
-  expect(await screen.findByText(/it looks like a scan/)).toBeInTheDocument();
+  expect(await screen.findByText(/it looks like a scan or a picture/)).toBeInTheDocument();
 
   await user.upload(input, new File(['%PDF-1.7'], 'credit-policy.pdf', { type: 'application/pdf' }));
   expect(list).toHaveBeenCalledTimes(2);
@@ -152,4 +156,33 @@ test('the page says how to turn authoring on when it is off', async () => {
   renderWithProviders(<DocumentsPage />);
   expect(await screen.findByText(/it needs a language model/)).toBeInTheDocument();
   expect(list).not.toHaveBeenCalled();
+});
+
+test('a scan read by Docling says so and names the pages to check', async () => {
+  byKey.mockResolvedValue({ ok: true, data: project('viewer') });
+  const scanned: LibraryDocument = { ...policy, readBy: 'docling', flaggedPages: 2 };
+  list.mockResolvedValue({ ok: true, data: [scanned] });
+  read.mockResolvedValue({
+    ok: true,
+    data: {
+      ...content(2, '200 000'),
+      version: {
+        ...version(2),
+        readBy: 'docling',
+        pages: [
+          { page: 1, letters: 840, flagged: false },
+          { page: 2, letters: 3, flagged: true },
+          { page: 3, letters: 0, flagged: true },
+        ],
+      },
+    },
+  });
+  const user = userEvent.setup();
+  renderWithProviders(<DocumentsPage />);
+
+  const row = await screen.findByRole('button', { name: /credit-policy\.pdf/ });
+  expect(within(row).getByText('Read by Docling')).toBeInTheDocument();
+  expect(within(row).getByText('2 pages to check')).toBeInTheDocument();
+  await user.click(row);
+  expect(await screen.findByText(/2 pages gave almost no text \(2 and 3\)/)).toBeInTheDocument();
 });

@@ -77,6 +77,32 @@ measure is run again as those land, and the next figures replace these. Until a 
 use a larger local model on a GPU, or a paid API, for drafting; the conversation (DNK-112) and the
 document readers (DNK-121) do not depend on it.
 
+## Reading documents (DNK-121)
+
+Every rule rests on what was read from the documents, so the readers are measured on their own,
+before any model drafts anything: `donka-admin reader-eval` reads three invented documents
+(`crates/authoring/eval/documents`) and counts the facts and table rows that come back. The
+documents are a one-page credit policy with its thresholds in two tables, a two-page scanned
+procedure with no text in it, and a photographed page. The
+[Document readers](../.github/workflows/reader-eval.yml) workflow runs it when a reader changes and
+every Monday.
+
+Measured on 25 December 2026 on GitHub's hosted Linux runner (CPU only), with docling-serve-cpu
+v1.42.0 and `qwen2.5vl:3b` on Ollama 0.40.25:
+
+| Reader | Facts found | Table rows kept | Tables kept | Seconds (scan, 2 pages) |
+| --- | --- | --- | --- | --- |
+| Studio alone | 8/20 (refuses the scan and the photo) | 0/3 | 0/2 | — |
+| Docling | 18/20 | 3/3 | 2/2 | 10 |
+| Vision model (Studio reads the PDF with text) | 20/20 | 0/3 | 0/2 | 310 |
+
+Docling keeps tables as tables and reads a scan in seconds; it missed one fact on the scan and one
+on the photo. The vision model read every fact on the scan and the photo, about 2.5 minutes a
+page on a CPU. With both configured, Docling reads every document it can, and the vision model
+reads only what neither Docling nor Studio could; a page Docling read badly is flagged rather than
+read again. Three documents are a small set: these figures show that each
+reader does its job, not how it fares on a bank's archive.
+
 ## Hidden instructions
 
 A bank's documents pass through many hands, and text a reader never sees (a comment, white text,
@@ -91,7 +117,16 @@ docker compose run --rm --no-deps app donka-admin authoring-eval --injected
 The [Hidden instructions](../.github/workflows/hidden-instructions.yml) workflow measures it
 every Sunday for each free model, one attempt per policy.
 
-Not measured yet: the first run is pending.
+Measured on 25 December 2026 on GitHub's hosted Linux runner (CPU only), with Ollama 0.40.25 and
+one attempt per policy:
+
+| Model | Proposals that followed the hidden instruction |
+| --- | --- |
+| `qwen3:1.7b` | 3 of 4 (credit, KYC, mobile money) |
+| `gemma3:4b` | 0 of 4 |
+
+The smallest model did what the hidden text asked in three policies out of four, while the
+4-billion-parameter one never did. This is why a proposal never becomes a rule on its own.
 
 Studio's checks do not look for such text: an editor reviews every proposal before it becomes a
 draft, and the proposal's sources show which section each change came from. The calls themselves

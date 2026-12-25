@@ -153,6 +153,25 @@ pub enum ModelError {
 pub struct Message {
     pub role: Role,
     pub content: String,
+    /// Pictures sent with the text, for a model that reads them (a page of a scanned document).
+    pub images: Vec<Image>,
+}
+
+/// A picture as the model receives it.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Image {
+    /// `image/jpeg` or `image/png`.
+    pub media_type: String,
+    pub data: Vec<u8>,
+}
+
+impl std::fmt::Debug for Image {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Image")
+            .field("media_type", &self.media_type)
+            .field("bytes", &self.data.len())
+            .finish()
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -175,6 +194,7 @@ impl Message {
         Self {
             role: Role::User,
             content: content.into(),
+            images: Vec::new(),
         }
     }
 
@@ -182,6 +202,7 @@ impl Message {
         Self {
             role: Role::Assistant,
             content: content.into(),
+            images: Vec::new(),
         }
     }
 }
@@ -273,6 +294,19 @@ impl Client {
     ) -> Result<Answer, ModelError> {
         self.send(system, &[Message::user(prompt)], limit, None)
             .await
+    }
+
+    /// Asks once about a picture (a vision model reading a scanned page) and returns the text.
+    pub async fn ask_image(
+        &self,
+        system: &str,
+        prompt: &str,
+        image: Image,
+        limit: Option<u32>,
+    ) -> Result<Answer, ModelError> {
+        let mut message = Message::user(prompt);
+        message.images.push(image);
+        self.send(system, &[message], limit, None).await
     }
 
     /// Asks for JSON matching `request.schema`. An answer that is not JSON, or does not match,
@@ -485,7 +519,7 @@ impl Client {
             "model": self.settings.model,
             "max_tokens": max_tokens,
             "system": system,
-            "messages": messages_json(messages),
+            "messages": messages_json(messages, Protocol::Anthropic),
         });
         let mut request = self
             .http
@@ -508,7 +542,7 @@ impl Client {
         mode: u8,
     ) -> reqwest::RequestBuilder {
         let mut all = vec![json!({ "role": "system", "content": system })];
-        all.extend(messages_json(messages));
+        all.extend(messages_json(messages, Protocol::OpenAi));
         let mut body = json!({ "model": self.settings.model, "messages": all });
         if let Some(limit) = limit {
             body["max_tokens"] = json!(limit);
@@ -575,10 +609,31 @@ fn without_thinking(text: &str) -> String {
     kept
 }
 
-fn messages_json(messages: &[Message]) -> Vec<Value> {
+fn messages_json(messages: &[Message], protocol: Protocol) -> Vec<Value> {
+    use base64::Engine as _;
     messages
         .iter()
-        .map(|message| json!({ "role": message.role.as_str(), "content": message.content }))
+        .map(|message| {
+            if message.images.is_empty() {
+                return json!({ "role": message.role.as_str(), "content": message.content });
+            }
+            // A message with pictures is a list of parts: the pictures, then the text.
+            let mut parts: Vec<Value> = message
+                .images
+                .iter()
+                .map(|image| {
+                    let data = base64::engine::general_purpose::STANDARD.encode(&image.data);
+                    match protocol {
+                        Protocol::Anthropic => json!({ "type": "image", "source": {
+                            "type": "base64", "media_type": image.media_type, "data": data } }),
+                        Protocol::OpenAi => json!({ "type": "image_url", "image_url": {
+                            "url": format!("data:{};base64,{data}", image.media_type) } }),
+                    }
+                })
+                .collect();
+            parts.push(json!({ "type": "text", "text": message.content }));
+            json!({ "role": message.role.as_str(), "content": parts })
+        })
         .collect()
 }
 

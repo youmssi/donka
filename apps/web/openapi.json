@@ -1678,7 +1678,44 @@
           "pdf",
           "docx",
           "markdown",
-          "text"
+          "text",
+          "image"
+        ],
+        "type": "string"
+      },
+      "DocumentPageResponse": {
+        "description": "How much text one page gave.",
+        "properties": {
+          "flagged": {
+            "description": "Almost no text came out: blank, illegible or not read; a person should check it.",
+            "type": "boolean"
+          },
+          "letters": {
+            "description": "Letters and digits read on it.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "page": {
+            "description": "From 1.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "page",
+          "letters",
+          "flagged"
+        ],
+        "type": "object"
+      },
+      "DocumentReader": {
+        "description": "Who read a document (DNK-121): Studio itself, a Docling service, or the vision model.",
+        "enum": [
+          "studio",
+          "docling",
+          "vision"
         ],
         "type": "string"
       },
@@ -1688,6 +1725,11 @@
           "createdAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "flaggedPages": {
+            "description": "The latest version's pages a person should check.",
+            "format": "int32",
+            "type": "integer"
           },
           "format": {
             "$ref": "#/components/schemas/DocumentFormat"
@@ -1703,6 +1745,10 @@
           },
           "name": {
             "type": "string"
+          },
+          "readBy": {
+            "$ref": "#/components/schemas/DocumentReader",
+            "description": "Who read the latest version."
           },
           "sections": {
             "description": "How many sections the latest version was split into.",
@@ -1737,7 +1783,9 @@
           "sizeBytes",
           "sections",
           "updatedAt",
-          "updatedBy"
+          "updatedBy",
+          "readBy",
+          "flaggedPages"
         ],
         "type": "object"
       },
@@ -1789,6 +1837,17 @@
             "format": "int32",
             "type": "integer"
           },
+          "pages": {
+            "description": "Per page, where the format has pages.",
+            "items": {
+              "$ref": "#/components/schemas/DocumentPageResponse"
+            },
+            "type": "array"
+          },
+          "readBy": {
+            "$ref": "#/components/schemas/DocumentReader",
+            "description": "Who read it."
+          },
           "sections": {
             "format": "int32",
             "type": "integer"
@@ -1818,7 +1877,9 @@
           "sha256",
           "sections",
           "uploadedBy",
-          "uploadedAt"
+          "uploadedAt",
+          "readBy",
+          "pages"
         ],
         "type": "object"
       },
@@ -11694,10 +11755,10 @@
                 }
               }
             },
-            "description": "Not read; details.reason is unknown_format, no_text, unreadable or too_long (DOCUMENT_UNREADABLE)"
+            "description": "Not read; details.reason is unknown_format, no_text (a scan or a picture, and no document reader is set), unreadable or too_long (DOCUMENT_UNREADABLE)"
           }
         },
-        "summary": "Adds a document to the library, or a new version of one (editors and owners). The body is\nthe file: PDF with text, Word (DOCX), Markdown or plain text. It is split into sections\nand kept sealed.",
+        "summary": "Adds a document to the library, or a new version of one (editors and owners). The body is\nthe file: PDF, Word (DOCX), Markdown, plain text, or a PNG or JPEG picture. It is read into\nsections, by Docling or the vision model when the installation has them (scans, pictures and\ntables) or by Studio, and kept sealed; the answer says who read it and which pages gave\nalmost no text.",
         "tags": [
           "documents"
         ]

@@ -8,6 +8,8 @@ pub mod eval;
 pub mod injection;
 pub mod proposal;
 pub mod proposals;
+pub mod reader;
+pub mod reader_eval;
 pub mod reading;
 pub mod readings;
 pub mod split;

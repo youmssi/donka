@@ -7,6 +7,7 @@ license-file.workspace = true
 publish = false
 
 [dependencies]
+base64 = { workspace = true }
 jsonschema = "0.49"
 reqwest = { workspace = true }
 serde = { workspace = true }

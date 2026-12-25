@@ -128,6 +128,17 @@ pub struct Config {
     /// The largest document the library takes (`DONKA_DOCUMENT_MAX_BYTES`, DNK-110): 10 MB
     /// unless set, at most 15 MB (requests are capped at 16 MB).
     pub document_max_bytes: usize,
+    /// A Docling service that reads scans, pictures and tables (`DONKA_DOCUMENT_READER_URL`,
+    /// DNK-121); Studio reads documents itself when it is unset or does not answer.
+    pub document_reader_url: Option<String>,
+    /// Its `X-Api-Key` (`DONKA_DOCUMENT_READER_API_KEY` or its `_FILE`). A secret.
+    pub document_reader_api_key: Option<String>,
+    /// How long a document reader is waited for (`DONKA_DOCUMENT_READER_TIMEOUT_SECONDS`): 300
+    /// unless set.
+    pub document_reader_timeout_seconds: u64,
+    /// A vision model on the explanations' endpoint that reads scanned pages and pictures
+    /// (`DONKA_DOCUMENT_VISION_MODEL`, DNK-121).
+    pub document_vision_model: Option<String>,
     /// Folder of the packs offered when a project is created (DNK-43), one folder per
     /// pack; none are offered when unset. Projects can still be made from a pack file.
     pub packs_dir: Option<PathBuf>,
@@ -211,7 +222,7 @@ pub enum MfaRequired {
 
 /// Settings that hold a secret, each with the setting naming a file that holds it instead
 /// (`X_FILE`): Docker and Kubernetes secrets, and vault agents, deliver secrets as files.
-pub const SECRET_SETTINGS: [(&str, &str); 13] = [
+pub const SECRET_SETTINGS: [(&str, &str); 14] = [
     ("DATABASE_URL", "DATABASE_URL_FILE"),
     ("DONKA_SMTP_URL", "DONKA_SMTP_URL_FILE"),
     (
@@ -235,6 +246,10 @@ pub const SECRET_SETTINGS: [(&str, &str); 13] = [
         "DONKA_SECOND_STEP_PREVIOUS_KEYS_FILE",
     ),
     ("DONKA_EXPLAIN_API_KEY", "DONKA_EXPLAIN_API_KEY_FILE"),
+    (
+        "DONKA_DOCUMENT_READER_API_KEY",
+        "DONKA_DOCUMENT_READER_API_KEY_FILE",
+    ),
     ("DONKA_DEMO_BUREAU_KEY", "DONKA_DEMO_BUREAU_KEY_FILE"),
     (
         "DONKA_ARTIFACT_SIGNING_KEY",
@@ -385,6 +400,15 @@ impl Config {
                 "names a model on the explanations' endpoint: set DONKA_EXPLAIN_URL first",
             ));
         }
+        let document_vision_model = get("DONKA_DOCUMENT_VISION_MODEL")
+            .map(|model| model.trim().to_owned())
+            .filter(|model| !model.is_empty());
+        if document_vision_model.is_some() && explain.is_none() {
+            return Err(invalid(
+                "DONKA_DOCUMENT_VISION_MODEL",
+                "names a model on the explanations' endpoint: set DONKA_EXPLAIN_URL first",
+            ));
+        }
         let oidc = oidc_settings(&get)?;
         let demo = boolean(&get, "DONKA_DEMO", false)?;
         let demo_visitors = boolean(&get, "DONKA_DEMO_VISITORS", false)?;
@@ -478,6 +502,16 @@ impl Config {
             authoring_model,
             authoring_attempts: positive(&get, "DONKA_AUTHORING_ATTEMPTS")?.unwrap_or(3),
             document_max_bytes: document_max_bytes(&get)?,
+            document_reader_url: http_url(&get, "DONKA_DOCUMENT_READER_URL")?,
+            document_reader_api_key: get("DONKA_DOCUMENT_READER_API_KEY")
+                .map(|key| key.trim().to_owned())
+                .filter(|key| !key.is_empty()),
+            document_reader_timeout_seconds: positive(
+                &get,
+                "DONKA_DOCUMENT_READER_TIMEOUT_SECONDS",
+            )?
+            .unwrap_or(300),
+            document_vision_model,
             packs_dir: get("DONKA_PACKS_DIR")
                 .filter(|v| !v.trim().is_empty())
                 .map(PathBuf::from),
@@ -605,6 +639,43 @@ fn previous_keys(
             .map_err(|err| invalid(var, &err.to_string()))?;
     }
     Ok(keys)
+}
+
+/// What reads documents, alone (`donka-admin reader-eval`, DNK-121): the Docling service's
+/// address, key and timeout, and the explanations' endpoint with `DONKA_DOCUMENT_VISION_MODEL` in
+/// place of its model, each when configured.
+pub struct DocumentReaderSettings {
+    pub docling: Option<(String, Option<String>, u64)>,
+    pub vision: Option<donka_explain::Settings>,
+}
+
+/// Reads [`DocumentReaderSettings`] as `Config::from_lookup` reads them, secret files included.
+pub fn document_readers_from_lookup(
+    get: impl Fn(&str) -> Option<String>,
+) -> Result<DocumentReaderSettings, ConfigError> {
+    let files = secret_files(&get)?;
+    let get = |key: &str| files.get(key).cloned().or_else(|| get(key));
+    let timeout = positive(&get, "DONKA_DOCUMENT_READER_TIMEOUT_SECONDS")?.unwrap_or(300);
+    let docling = http_url(&get, "DONKA_DOCUMENT_READER_URL")?.map(|url| {
+        let key = get("DONKA_DOCUMENT_READER_API_KEY")
+            .map(|key| key.trim().to_owned())
+            .filter(|key| !key.is_empty());
+        (url, key, timeout)
+    });
+    let model = get("DONKA_DOCUMENT_VISION_MODEL")
+        .map(|model| model.trim().to_owned())
+        .filter(|model| !model.is_empty());
+    let vision = match (model, explain_settings(&get)?) {
+        (Some(model), Some(settings)) => Some(donka_explain::Settings { model, ..settings }),
+        (Some(_), None) => {
+            return Err(invalid(
+                "DONKA_DOCUMENT_VISION_MODEL",
+                "names a model on the explanations' endpoint: set DONKA_EXPLAIN_URL first",
+            ))
+        }
+        (None, _) => None,
+    };
+    Ok(DocumentReaderSettings { docling, vision })
 }
 
 /// The authoring model alone, without the rest of Studio's settings (`donka-admin
@@ -1433,6 +1504,50 @@ mod tests {
                 .unwrap_err()
                 .var,
             "DONKA_AUTHORING_MODEL"
+        );
+    }
+
+    #[test]
+    fn documents_can_be_read_by_docling_and_a_vision_model() {
+        let config = load(&[]).unwrap();
+        assert_eq!(config.document_reader_url, None);
+        assert_eq!(config.document_reader_timeout_seconds, 300);
+        assert_eq!(config.document_vision_model, None);
+        let config = load(&[
+            ("DONKA_DOCUMENT_READER_URL", "http://docling:5001"),
+            ("DONKA_DOCUMENT_READER_API_KEY", " key "),
+            ("DONKA_DOCUMENT_READER_TIMEOUT_SECONDS", "120"),
+            (
+                "DONKA_EXPLAIN_URL",
+                "http://ollama:11434/v1/chat/completions",
+            ),
+            ("DONKA_EXPLAIN_API_KEY", "ollama"),
+            ("DONKA_EXPLAIN_API", "openai"),
+            ("DONKA_EXPLAIN_MODEL", "qwen3:8b"),
+            ("DONKA_DOCUMENT_VISION_MODEL", "qwen2.5vl:7b"),
+        ])
+        .unwrap();
+        assert_eq!(
+            config.document_reader_url.as_deref(),
+            Some("http://docling:5001")
+        );
+        assert_eq!(config.document_reader_api_key.as_deref(), Some("key"));
+        assert_eq!(config.document_reader_timeout_seconds, 120);
+        assert_eq!(
+            config.document_vision_model.as_deref(),
+            Some("qwen2.5vl:7b")
+        );
+        assert_eq!(
+            load(&[("DONKA_DOCUMENT_READER_URL", "docling:5001")])
+                .unwrap_err()
+                .var,
+            "DONKA_DOCUMENT_READER_URL"
+        );
+        assert_eq!(
+            load(&[("DONKA_DOCUMENT_VISION_MODEL", "qwen2.5vl:7b")])
+                .unwrap_err()
+                .var,
+            "DONKA_DOCUMENT_VISION_MODEL"
         );
     }
 

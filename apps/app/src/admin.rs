@@ -16,7 +16,7 @@ use std::path::PathBuf;
 const USAGE: &str = "usage:
   donka-admin init [--dir <dir>] [--public-url <url>] [--publish-address <ip>] [--admin-email <email>]
                    [--studio-version <tag>] [--runtime-version <tag>] [--registry <host/path>]
-                   [--demo] [--offline] [--role production|staging|demo]
+                   [--demo] [--offline] [--document-reader] [--role production|staging|demo]
                    [--explain anthropic|openai --explain-url <url> --explain-model <model>]
                    [--auto-upgrade \"<day> <HH:MM>-<HH:MM>\"] [--yes]
       Prepares an installation in <dir> (the current folder by default). On a terminal it asks
@@ -31,6 +31,8 @@ const USAGE: &str = "usage:
       OpenAI-compatible endpoint (openai: OpenAI, Mistral, a local Ollama…). Its key is read
       from the DONKA_EXPLAIN_API_KEY variable, never from the command line.
       --offline: the server has no internet access, Studio never checks for new releases.
+      --document-reader also runs Docling, which reads scanned procedures, pictures of pages
+      and tables for authoring (about 4.4 GB more to download; not in the offline bundle).
       --role says what the installation is (production by default, demo with --demo);
       --auto-upgrade \"Sun 02:00-04:00\" turns on unattended upgrades in that weekly window,
       staging and demo only.
@@ -108,6 +110,13 @@ const USAGE: &str = "usage:
       OTEL_EXPORTER_OTLP_* settings, each model call is exported as a span. --injected hides
       an instruction in each policy and prints the share of proposals that followed it
       (DNK-124).
+  donka-admin reader-eval [--json <file>]
+      Measures how well documents are read (DNK-121): a table-heavy policy, a scanned
+      procedure and a photographed page, each with the facts and table rows reading must give
+      back. It reads them with Studio alone, then with Docling when DONKA_DOCUMENT_READER_URL
+      is set, then with the vision model when DONKA_DOCUMENT_VISION_MODEL is set (on the
+      explanations' endpoint), and prints the facts, rows and tables found, the pages flagged
+      and the time. No rule is drafted. --json writes the measures to <file>.
   donka-admin demo-bureau
       The demo's fake credit bureau, on port 8080 (the demo-bureau service runs it).";
 
@@ -123,6 +132,7 @@ fn main() {
         Some("support-bundle") => support_bundle(&args[1..]),
         Some("load-test") => load_test(&args[1..]),
         Some("authoring-eval") => authoring_eval(&args[1..]),
+        Some("reader-eval") => reader_eval(&args[1..]),
         Some("demo-bureau") if args.len() == 1 => demo_bureau(),
         _ => Err(USAGE.to_owned()),
     };
@@ -242,6 +252,48 @@ fn authoring_eval(args: &[String]) -> Result<(), String> {
             std::process::exit(1);
         }
         println!("\nNo measure fell more than {margin} points below the baseline.");
+    }
+    Ok(())
+}
+
+fn reader_eval(args: &[String]) -> Result<(), String> {
+    use donka_authoring::reader::{Docling, Readers};
+    use donka_authoring::reader_eval;
+    let json = match args {
+        [] => None,
+        [flag, path] if flag == "--json" => Some(PathBuf::from(path)),
+        _ => return Err(USAGE.to_owned()),
+    };
+    let settings = donka_app::config::document_readers_from_lookup(|key| std::env::var(key).ok())
+        .map_err(|err| err.to_string())?;
+    let set = reader_eval::built_in();
+    let runtime = tokio::runtime::Runtime::new().map_err(|err| err.to_string())?;
+    let mut report = reader_eval::Report {
+        readers: Vec::new(),
+    };
+    report.readers.push(runtime.block_on(reader_eval::measure(
+        &Readers::default(),
+        "studio",
+        &set,
+    )));
+    if let Some((url, key, timeout)) = settings.docling {
+        let docling = Docling::new(&url, key, std::time::Duration::from_secs(timeout))
+            .map_err(|err| format!("DONKA_DOCUMENT_READER_URL {err}"))?;
+        let readers = Readers::new(Some(docling), None);
+        report
+            .readers
+            .push(runtime.block_on(reader_eval::measure(&readers, "docling", &set)));
+    }
+    if let Some(vision) = settings.vision {
+        let readers = Readers::new(None, Some(donka_model::Client::new(vision)?));
+        report
+            .readers
+            .push(runtime.block_on(reader_eval::measure(&readers, "vision", &set)));
+    }
+    print!("{}", report.table());
+    if let Some(path) = &json {
+        let text = serde_json::to_string_pretty(&report).map_err(|err| err.to_string())?;
+        std::fs::write(path, text).map_err(|err| format!("{}: {err}", path.display()))?;
     }
     Ok(())
 }
@@ -421,6 +473,10 @@ fn init(args: &[String]) -> Result<(), String> {
             }
             "--offline" => {
                 installation.offline = true;
+                continue;
+            }
+            "--document-reader" => {
+                installation.document_reader = true;
                 continue;
             }
             "--yes" => {

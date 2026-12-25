@@ -414,6 +414,32 @@ Exporting is audited (`release.document_exported`) with the release, where it wa
 language, and the document carries the same instant it was recorded at, so a file found later can
 be matched to the export that produced it.
 
+### Scanned procedures, pictures and tables (DNK-121)
+
+The authoring assistant drafts rules from the project's document library. Studio reads a PDF with
+text, a Word file, Markdown and plain text itself. A bank's procedures are often scans, photos of
+pages or long tables, and Studio alone refuses a file with no text rather than guess at it. Two
+readers, both optional and both running on your own servers, take those files:
+
+- **Docling** (`donka-admin init --document-reader`, or the `documents` Compose profile and
+  `DONKA_DOCUMENT_READER_URL`): an open-source document reader (IBM Research, Linux Foundation AI
+  & Data) that reads every format with its own text recognition, in French and English, and keeps
+  tables as tables. Its image is about 4.4 GB and is not in the offline bundle: load it from your
+  own mirror and set `DONKA_DOCLING_IMAGE`. Docling answers with the whole document; Studio waits
+  `DONKA_DOCUMENT_READER_TIMEOUT_SECONDS` (300) for it and reads the file itself when Docling
+  fails or does not answer.
+- **A vision model** (`DONKA_DOCUMENT_VISION_MODEL`, on the explanations' endpoint): for a scan or
+  a picture that gave no text, Studio sends the model one page at a time, 60 pages at most, and
+  asks for the page's text as Markdown, tables included. With a local Ollama, `qwen2.5vl:7b` is a
+  free choice; with a paid API, the scan leaves your network, so choose it knowingly.
+
+Each version records who read it (Studio, Docling or the vision model) and how much text each page
+gave. A page that gave almost no text is **flagged**: the library shows how many pages to check and
+names them, because a rule drafted from a page nobody could read would look as grounded as any
+other. Docling does not say how sure its text recognition was, so flagging goes by the text that
+came out, not by a confidence score. Uploads stay sealed and audited as before; the audit record
+names the reader and the flagged pages.
+
 ## 2. Smoke test after each deploy
 
 `scripts/smoke.sh` checks that Studio answers and reaches its database, that the decision
