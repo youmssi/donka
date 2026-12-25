@@ -126,7 +126,9 @@
     "LOOKUP_NOT_CONFIGURED": "Ce produit n'a pas encore de recherche client. Un propriétaire nomme sa décision dans les réglages de vérification.",
     "NOT_OVERRIDABLE": "Seule une demande vérifiée, à examiner ou conforme, peut faire l'objet d'une dérogation.",
     "NOTHING_TO_CONFIRM": "Aucune dérogation n'attend de confirmation.",
-    "SECOND_PERSON_NEEDED": "Un autre membre confirme cette dérogation, pas celui qui l'a faite."
+    "SECOND_PERSON_NEEDED": "Un autre membre confirme cette dérogation, pas celui qui l'a faite.",
+    "RULE_TAKEN": "Une règle couvre déjà ce produit et cette agence : retirez-la d’abord.",
+    "ASSIGNMENT_RULE_NOT_FOUND": "Cette règle n’existe plus."
   },
   "validation": {
     "email": "Saisissez une adresse e-mail valide.",
@@ -1818,6 +1820,27 @@
       "wrong_number": "Mauvais numéro",
       "call_back_later": "Rappeler plus tard"
     }
+  },
+  "assignmentRules": {
+    "open": "Attribution",
+    "title": "À qui vont les nouvelles demandes",
+    "description": "Les nouvelles demandes vont à un membre selon le produit et l’agence. La règle la plus précise l’emporte ; une demande qu’aucune règle ne couvre n’a personne tant que quelqu’un ne la prend pas.",
+    "empty": "Aucune règle : les nouvelles demandes n’ont personne tant que quelqu’un ne les prend pas.",
+    "listLabel": "Règles d’attribution",
+    "rule": "{product} · {branch} → {email}",
+    "anyProduct": "Tout produit",
+    "anyBranch": "Toute agence",
+    "formerMember": "Ancien membre",
+    "remove": "Retirer la règle de {email}",
+    "removed": "Règle retirée. Les demandes déjà attribuées gardent leur responsable.",
+    "addTitle": "Ajouter une règle",
+    "product": "Produit",
+    "branch": "Agence",
+    "assignee": "Va à",
+    "chooseMember": "Choisir un membre",
+    "specific": "Une règle qui nomme un produit et une agence l’emporte sur une qui n’en nomme qu’un.",
+    "add": "Ajouter la règle",
+    "added": "Les nouvelles demandes vont maintenant à {email}."
   },
   "documents": {
     "title": "Bibliothèque de documents",

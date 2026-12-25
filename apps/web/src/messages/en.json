@@ -126,7 +126,9 @@
     "LOOKUP_NOT_CONFIGURED": "This product has no customer lookup yet. An owner names its decision in the verification settings.",
     "NOT_OVERRIDABLE": "Only a verified request, to review or passed, can be overridden.",
     "NOTHING_TO_CONFIRM": "No override is waiting for confirmation.",
-    "SECOND_PERSON_NEEDED": "Another member confirms this override, not the one who made it."
+    "SECOND_PERSON_NEEDED": "Another member confirms this override, not the one who made it.",
+    "RULE_TAKEN": "A rule already covers this product and branch: remove it first.",
+    "ASSIGNMENT_RULE_NOT_FOUND": "This rule no longer exists."
   },
   "validation": {
     "email": "Enter a valid email address.",
@@ -1818,6 +1820,27 @@
       "wrong_number": "Wrong number",
       "call_back_later": "Call back later"
     }
+  },
+  "assignmentRules": {
+    "open": "Assignment",
+    "title": "Who new requests go to",
+    "description": "New requests go to a member by product and branch. The most specific rule wins; a request no rule covers goes to nobody until someone takes it.",
+    "empty": "No rule yet: new requests go to nobody until someone takes them.",
+    "listLabel": "Assignment rules",
+    "rule": "{product} · {branch} → {email}",
+    "anyProduct": "Any product",
+    "anyBranch": "Any branch",
+    "formerMember": "Former member",
+    "remove": "Remove the rule for {email}",
+    "removed": "Rule removed. Requests already given keep their owner.",
+    "addTitle": "Add a rule",
+    "product": "Product",
+    "branch": "Branch",
+    "assignee": "Goes to",
+    "chooseMember": "Choose a member",
+    "specific": "A rule naming both a product and a branch wins over one naming only one of them.",
+    "add": "Add the rule",
+    "added": "New requests now go to {email}."
   },
   "documents": {
     "title": "Document library",

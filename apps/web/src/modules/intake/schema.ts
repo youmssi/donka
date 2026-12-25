@@ -7,6 +7,7 @@ export type RequestOutcome = ApiSchemas['RequestOutcome'];
 export type CallOutcome = ApiSchemas['CallOutcomeName'];
 export type Call = ApiSchemas['CallResponse'];
 export type AssignmentRule = ApiSchemas['AssignmentRuleResponse'];
+export type AssignmentRuleChange = ApiSchemas['AssignmentRuleRequest'];
 
 export const STATUSES: RequestStatus[] = [
   'pre_qualified',

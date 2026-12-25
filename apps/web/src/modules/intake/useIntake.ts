@@ -3,11 +3,13 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import {
+  addRule,
   assignRequest,
   confirmOverride,
   getFollowUp,
   listCalls,
   listQueue,
+  listRules,
   listVerificationSettings,
   logCall,
   lookUpCustomer,
@@ -15,10 +17,12 @@ import {
   overrideRequest,
   preAssessmentSheet,
   recordDocuments,
+  removeRule,
   saveVerificationSettings,
   verifyRequest,
 } from './intake.service';
 import type {
+  AssignmentRuleChange,
   CallOutcome,
   DocumentCheck,
   QueueFilters,
@@ -38,6 +42,7 @@ const keys = {
   /** The request as the decision log's request page holds it, verification included. */
   request: (projectId: string, id: string) => ['project', projectId, 'requests', id] as const,
   settings: (projectId: string) => ['project', projectId, 'verification-settings'] as const,
+  rules: (projectId: string) => ['project', projectId, 'assignment-rules'] as const,
 };
 
 export function useQueue(projectId: string, filters: QueueFilters, me: string, offset: number) {
@@ -117,5 +122,22 @@ export function useVerification(projectId: string, id: string) {
     }),
     confirm: useMutation({ mutationFn: () => confirmOverride(projectId, id), onSuccess: refresh }),
     sheet: useMutation({ mutationFn: (language: 'en' | 'fr') => preAssessmentSheet(projectId, id, language) }),
+  };
+}
+
+export function useAssignmentRules(projectId: string) {
+  return useQuery({ queryKey: keys.rules(projectId), queryFn: () => listRules(projectId) });
+}
+
+/** Adding and removing who new requests go to (owners); both refresh the list. */
+export function useAssignmentRuleChanges(projectId: string) {
+  const client = useQueryClient();
+  const refresh = () => void client.invalidateQueries({ queryKey: keys.rules(projectId) });
+  return {
+    add: useMutation({
+      mutationFn: (rule: AssignmentRuleChange) => addRule(projectId, rule),
+      onSuccess: refresh,
+    }),
+    remove: useMutation({ mutationFn: (id: string) => removeRule(projectId, id), onSuccess: refresh }),
   };
 }

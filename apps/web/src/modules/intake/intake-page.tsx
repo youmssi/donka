@@ -19,6 +19,7 @@ import { Link, useRouter } from '@/i18n/navigation';
 import { ProjectFrame, projectHref, requestHref, useMembers, type Project } from '@/modules/project';
 
 import { PAGE_SIZE } from './intake.service';
+import { AssignmentRulesButton } from './assignment-rules';
 import { VerificationSettingsButton } from './verification-settings';
 import { OUTCOMES, STATUSES, readFilters, type QueueFilters, type QueueItem, type RequestOutcome } from './schema';
 import { useQueue } from './useIntake';
@@ -28,7 +29,15 @@ const ALL = 'all';
 /** Requests sent from Fieldkit, as branch staff follow them up (DNK-81). */
 export function IntakePage() {
   return (
-    <ProjectFrame section="intake" actions={(project) => <VerificationSettingsButton project={project} />}>
+    <ProjectFrame
+      section="intake"
+      actions={(project) => (
+        <>
+          <AssignmentRulesButton project={project} />
+          <VerificationSettingsButton project={project} />
+        </>
+      )}
+    >
       {(project) => <Queue project={project} />}
     </ProjectFrame>
   );
