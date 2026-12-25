@@ -1,5 +1,6 @@
 import type { ApiSchemas } from '../src/components/shared/api';
 import { test, expect, unique } from './fixtures';
+import { guideShot } from './guides';
 import { openPage } from './navigation';
 import { expressionGraph, ruleProject, snapshot, stage, version } from './release-fixtures';
 import { required, settings } from './settings';
@@ -53,6 +54,16 @@ test('a request sent from Fieldkit is followed up in Studio: owner, call and sta
   await expect(page.getByRole('heading', { name: m.intake.title, exact: true })).toBeVisible();
   const row = page.getByRole('link').filter({ hasText: reference });
   await expect(row).toBeVisible({ timeout: 30_000 });
+  await guideShot(page, testInfo, 'follow-up-requests', 1);
+
+  // An owner sees who new requests go to (DNK-125).
+  await page.getByRole('button', { name: m.assignmentRules.open, exact: true }).click();
+  const rules = page.getByRole('dialog', { name: m.assignmentRules.title, exact: true });
+  await expect(rules.getByText(m.assignmentRules.addTitle, { exact: true })).toBeVisible();
+  await guideShot(page, testInfo, 'follow-up-requests', 3);
+  await page.keyboard.press('Escape');
+  await expect(rules).toBeHidden();
+
   await row.click();
   await expect(page).toHaveURL(new RegExp(`r=${id}`));
   await expect(page.getByText(m.intake.followUp, { exact: true })).toBeVisible();
@@ -73,6 +84,7 @@ test('a request sent from Fieldkit is followed up in Studio: owner, call and sta
   await page.getByLabel(m.intake.status, { exact: true }).click();
   await page.getByRole('option', { name: m.intake.statuses.in_verification, exact: true }).click();
   expect((await moved).ok()).toBe(true);
+  await guideShot(page, testInfo, 'follow-up-requests', 2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await testInfo.attach('intake-follow-up', {
     body: await page.screenshot({ fullPage: true, animations: 'disabled' }),

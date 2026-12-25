@@ -1200,13 +1200,13 @@ Each finding is fixed in its own repository's pull request, or recorded here wit
 it is accepted. Findings that need the owner (repository settings, accounts) are listed for them.
 
 #### Acceptance criteria
-- [ ] A request whose evaluation panics answers `500` with an error body and a decision log record, never a closed connection (Runtime)
-- [ ] Owners manage the intake assignment rules in Studio, not only through the API (DNK-81)
-- [ ] The decision-log module reads other modules' data through their public APIs, not their tables
-- [ ] No unused dependency, export or function remains in Studio, the Runtime or the CLI
-- [ ] The guide on drafting with the assistant covers reading section by section, scanned pages, decisions drafted one by one and streamed answers; the assistant, playground and follow-up guides have screens
-- [ ] Every repository's README has Studio's layout, and each repository has a code of conduct, issue templates, code owners, a security policy and dependency updates
-- [ ] Every business module is in the coverage policy (the model crate was missing), and Fieldkit and donka-scorecard have a coverage threshold
+- [x] A request whose evaluation panics answers `500` with an error body and a decision log record, never a closed connection (Runtime)
+- [x] Owners manage the intake assignment rules in Studio, not only through the API (DNK-81)
+- [x] The decision-log module reads other modules' data through their public APIs, not their tables
+- [x] No unused dependency, export or function remains in Studio, the Runtime or the CLI
+- [x] The guide on drafting with the assistant covers reading section by section, scanned pages, decisions drafted one by one and streamed answers; the assistant, playground and follow-up guides have screens
+- [x] Every repository's README has Studio's layout, and each repository has a code of conduct, issue templates, code owners, a security policy and dependency updates
+- [x] Every business module is in the coverage policy (the model crate was missing), and Fieldkit and donka-scorecard have a coverage threshold
 
 ---
 
