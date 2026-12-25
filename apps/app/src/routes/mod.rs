@@ -17,6 +17,7 @@ pub mod people;
 pub mod projects;
 pub mod proposals;
 pub mod queue;
+pub mod readings;
 pub mod releases;
 pub mod rights;
 pub mod rules_sync;

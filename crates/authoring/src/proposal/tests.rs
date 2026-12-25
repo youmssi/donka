@@ -71,6 +71,7 @@ pub(crate) fn credit() -> (crate::eval::Case, Vec<Source>) {
 
 fn ask() -> Ask {
     Ask {
+        agreed: None,
         request: "Create the salary loan eligibility decision from the policy.".into(),
         decision_key: "credit/salary-loan".into(),
         current: None,
@@ -175,4 +176,62 @@ async fn nothing_is_asked_without_a_section_to_draft_from() {
     let refused = draft(&client, &ZenRuntime::new(1), &ask(), &[], 3).await;
     assert!(matches!(refused, Err(ProposalError::NoSources)));
     assert!(seen.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn an_agreed_contract_is_drafted_with_and_its_fields_are_checked() {
+    let (_, sources) = credit();
+    let good: Proposal = serde_json::from_str(GOOD).unwrap();
+    let schema: Value = serde_json::from_str(
+        good.graph["nodes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|n| n["type"] == "inputNode")
+            .unwrap()["content"]["schema"]
+            .as_str()
+            .unwrap(),
+    )
+    .unwrap();
+    let rule = crate::reading::SectionRule {
+        condition: "the applicant is under 21".into(),
+        action: "decline".into(),
+        source: "policy.md#4".into(),
+    };
+    let same = crate::reading::Agreed {
+        contract: schema.clone(),
+        rules: vec![rule.clone()],
+    };
+    let mut asked = ask();
+    asked.agreed = Some(same.clone());
+    let text = prompt(&asked, &sources, &[]);
+    assert!(text.contains("The input contract an editor agreed"));
+    assert!(text.contains("- [policy.md#4] When the applicant is under 21: decline"));
+    let checks = check(
+        &ZenRuntime::new(1),
+        "credit/salary-loan",
+        &good,
+        &sources,
+        Some(&same),
+    )
+    .await;
+    assert!(checks.passed(), "{checks:?}");
+
+    // A contract that leaves out an agreed field goes back to the model.
+    let mut wider = schema;
+    wider["properties"]["applicant"]["properties"]["nationality"] = json!({ "type": "string" });
+    let more = crate::reading::Agreed {
+        contract: wider,
+        rules: vec![rule],
+    };
+    let checks = check(
+        &ZenRuntime::new(1),
+        "credit/salary-loan",
+        &good,
+        &sources,
+        Some(&more),
+    )
+    .await;
+    let problem = checks.graph.unwrap();
+    assert!(problem.contains("applicant.nationality"), "{problem}");
 }

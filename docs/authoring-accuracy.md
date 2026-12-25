@@ -13,8 +13,11 @@ per domain (salary loan, KYC, mobile-money limits, SME credit). Each comes with 
 editor would make, the sections that state a rule, the scenarios the decision must pass, and the
 points the policy leaves open or contradicts. The policies and every name in them are invented.
 
-For each policy the model drafts a decision exactly as an editor would get it: the policy split
-into sections, the model's answer checked by Studio (the JDM graph, the engine, the proposal's own
+For each policy the model first reads the policy section by section, as an editor's reading does
+(DNK-122): each section alone gives the rules it states and the data they use, and the data are
+merged into one list. The measure takes that list as confirmed, where an editor would correct it,
+and the model drafts the decision with it as the input contract, exactly as an editor would get
+it: the policy split into sections, the model's answer checked by Studio (the JDM graph, the engine, the proposal's own
 scenarios, its sources) and the failures sent back to it, `DONKA_AUTHORING_ATTEMPTS` times at most.
 Then:
 
@@ -24,7 +27,10 @@ Then:
 | Scenarios passed | The case's own scenarios, run on the proposed graph: the headline accuracy |
 | Changes with a correct source | Changes citing a section that states a rule; the rest are the model's assumptions |
 | Open points asked | Points the policy leaves open that came back as questions |
-| Seconds, tokens | Time and the tokens the endpoint reported, input and output |
+| Rule sections read | Sections that state a rule in which the reading found one |
+| Data agreed | The scenarios' input fields that the reading's data name, case and separators aside |
+| Reading calls | Calls the section-by-section reading made |
+| Seconds, tokens | Time and the tokens the endpoint reported, input and output, the reading's included |
 
 ## Run it
 

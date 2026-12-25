@@ -114,6 +114,8 @@
     "DOCUMENT_UNREADABLE": "Ce fichier n’a pas pu être lu. Utilisez un PDF avec du texte, un Word (DOCX), un Markdown ou un fichier texte.",
     "PROPOSAL_NOT_FOUND": "Ce projet n’a pas cette proposition.",
     "PROPOSAL_NOT_READY": "Cette proposition n’attend plus : elle a été acceptée, écartée, ou elle a échoué.",
+    "READING_NOT_FOUND": "Ce projet n’a pas cette lecture.",
+    "READING_NOT_READY": "Cette lecture n’est pas prête : confirmez ses données une fois lue, puis demandez la proposition.",
     "ASSISTANT_UNAVAILABLE": "L’assistant n’a pas répondu. Votre question est gardée ; réessayez dans un instant.",
     "RUNTIME_NOT_CONFIGURED": "Studio n'a pas d'adresse pour le Runtime de cet environnement. Un administrateur définit DONKA_RUNTIME_URL_STAGING ou DONKA_RUNTIME_URL_PRODUCTION.",
     "VERIFICATION_TOKEN_MISSING": "Un propriétaire enregistre d'abord les réglages de vérification de ce produit, pour que Studio puisse appeler le Runtime.",
@@ -569,6 +571,10 @@
       "requested": "Proposition demandée",
       "accepted": "Proposition acceptée",
       "discarded": "Proposition écartée"
+    },
+    "authoring_reading": {
+      "requested": "Documents lus section par section",
+      "confirmed": "Données d’une lecture confirmées"
     },
     "authoring_conversation": {
       "asked": "Question posée"
@@ -1907,7 +1913,11 @@
     "notSaved": "Vos modifications n’ont pas pu être enregistrées, la proposition n’a donc pas été reprise. Enregistrez le brouillon, puis réessayez.",
     "accepted": "Acceptée par {email}.",
     "discarded": "Écartée par {email}.",
-    "conversation": "Demander"
+    "conversation": "Demander",
+    "readFirst": "Lire d’abord les documents section par section",
+    "readFirstHint": "Conseillé pour les longs documents : chaque section est lue seule pour ses règles et ses données, que vous vérifiez et confirmez avant que la proposition soit rédigée avec.",
+    "withoutReading": "Rédiger sans la lecture",
+    "confirmFirst": "Confirmez les données pour demander une proposition"
   },
   "conversation": {
     "messages": "Conversation",
@@ -2036,5 +2046,43 @@
     "removeDocument": "Retirer {document}",
     "saveSettings": "Enregistrer les réglages",
     "settingsSaved": "Réglages de vérification enregistrés"
+  },
+  "reading": {
+    "title": "Lecture section par section",
+    "status": {
+      "reading": "Lecture",
+      "ready": "Lu, à confirmer",
+      "failed": "Échec",
+      "confirmed": "Données confirmées"
+    },
+    "progressLabel": "Sections lues",
+    "progress": "{read} sur {total} sections · {calls, plural, one {# appel} other {# appels}} · {tokens} jetons",
+    "failed": "La lecture s’est arrêtée : {error}",
+    "found": "{rules, plural, one {# règle trouvée} other {# règles trouvées}} dans {sections, plural, one {# section} other {# sections}}.",
+    "rules": "Règles trouvées",
+    "untitled": "(sans titre)",
+    "rule": "Quand {condition} : {action}",
+    "noRule": "Aucune règle dans {sections}.",
+    "notRead": "Le modèle n’a pas donné de réponse utilisable pour {sections}.",
+    "data": "Données lues par les règles",
+    "dataHint": "Corrigez les noms, types et valeurs, retirez ce qui n’est pas une entrée et ajoutez ce qui manque. Les données confirmées deviennent le contrat d’entrée de la décision.",
+    "name": "Nom du champ",
+    "type": "Type",
+    "types": {
+      "number": "Nombre",
+      "integer": "Nombre entier",
+      "string": "Texte",
+      "boolean": "Oui ou non",
+      "date": "Date"
+    },
+    "unit": "Unité",
+    "description": "Description",
+    "values": "Valeurs",
+    "valuesHint": "Valeurs, séparées par des virgules",
+    "usedIn": "Utilisé dans {sections}",
+    "remove": "Retirer {name}",
+    "add": "Ajouter un champ",
+    "confirm": "Confirmer les données",
+    "confirmed": "Données confirmées"
   }
 }

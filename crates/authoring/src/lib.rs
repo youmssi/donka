@@ -9,8 +9,11 @@ pub mod proposal;
 pub mod proposals;
 pub mod reader;
 pub mod reader_eval;
+pub mod reading;
+pub mod readings;
 pub mod split;
 
 pub use conversation::{ConversationError, Conversations};
 pub use documents::{DocumentSummary, Library, LibraryError, VersionContent, VersionSummary};
 pub use proposals::{Proposals, ProposalsError};
+pub use readings::{Readings, ReadingsError};

@@ -242,6 +242,11 @@ pub enum ApiError {
     /// Only a ready proposal is accepted or discarded (DNK-111).
     #[error("proposal is {0}")]
     ProposalNotReady(&'static str),
+    #[error("reading not found")]
+    ReadingNotFound,
+    /// A reading is confirmed once read, and drafts once confirmed (DNK-122).
+    #[error("reading is {0}")]
+    ReadingNotReady(&'static str),
     /// The library refuses files over this many bytes (DNK-110).
     #[error("document too large")]
     DocumentTooLarge(usize),
@@ -614,6 +619,28 @@ impl From<donka_authoring::LibraryError> for ApiError {
             LibraryError::VersionNotFound => Self::DocumentVersionNotFound,
             LibraryError::Cipher(err) => Self::Internal(err.to_string()),
             LibraryError::Database(err) => Self::Internal(err.to_string()),
+        }
+    }
+}
+
+impl From<donka_authoring::ReadingsError> for ApiError {
+    fn from(err: donka_authoring::ReadingsError) -> Self {
+        use donka_authoring::proposals::MAX_DOCUMENTS;
+        use donka_authoring::ReadingsError;
+        match err {
+            ReadingsError::Project(err) => err.into(),
+            ReadingsError::InvalidDocuments => Self::InvalidField {
+                field: "documents",
+                message: format!("Choose 1 to {MAX_DOCUMENTS} documents."),
+            },
+            ReadingsError::InvalidFields(err) => Self::InvalidField {
+                field: "fields",
+                message: err.to_string(),
+            },
+            ReadingsError::NotFound => Self::ReadingNotFound,
+            ReadingsError::NotReady(status) => Self::ReadingNotReady(status.as_str()),
+            ReadingsError::Cipher(err) => Self::Internal(err.to_string()),
+            ReadingsError::Database(err) => Self::Internal(err.to_string()),
         }
     }
 }
@@ -1345,6 +1372,20 @@ impl IntoResponse for ApiError {
                 "This project has no such proposal.".to_owned(),
                 None,
                 None,
+            ),
+            Self::ReadingNotFound => (
+                StatusCode::NOT_FOUND,
+                "READING_NOT_FOUND",
+                "This project has no such reading.".to_owned(),
+                None,
+                None,
+            ),
+            Self::ReadingNotReady(status) => (
+                StatusCode::CONFLICT,
+                "READING_NOT_READY",
+                format!("This reading is {status}: its data are confirmed once it is read, and a proposal is drafted from it once they are confirmed."),
+                None,
+                Some(serde_json::json!({ "status": status })),
             ),
             Self::ProposalNotReady(status) => (
                 StatusCode::CONFLICT,

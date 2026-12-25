@@ -114,6 +114,8 @@
     "DOCUMENT_UNREADABLE": "This file could not be read. Use a PDF with text, a Word (DOCX), Markdown or text file.",
     "PROPOSAL_NOT_FOUND": "This project has no such proposal.",
     "PROPOSAL_NOT_READY": "This proposal is no longer waiting: it was accepted, discarded, or it failed.",
+    "READING_NOT_FOUND": "This project has no such reading.",
+    "READING_NOT_READY": "This reading is not ready: confirm its data once it is read, then ask for the proposal.",
     "ASSISTANT_UNAVAILABLE": "The assistant did not answer. Your question is kept; try again in a moment.",
     "RUNTIME_NOT_CONFIGURED": "Studio has no address for this environment's Runtime. An administrator sets DONKA_RUNTIME_URL_STAGING or DONKA_RUNTIME_URL_PRODUCTION.",
     "VERIFICATION_TOKEN_MISSING": "An owner saves this product's verification settings first, so Studio can call the Runtime.",
@@ -569,6 +571,10 @@
       "requested": "Proposal requested",
       "accepted": "Proposal accepted",
       "discarded": "Proposal discarded"
+    },
+    "authoring_reading": {
+      "requested": "Documents read section by section",
+      "confirmed": "Data of a reading confirmed"
     },
     "authoring_conversation": {
       "asked": "Question asked"
@@ -1907,7 +1913,11 @@
     "notSaved": "Your edits could not be saved, so the proposal was not taken. Save the draft, then try again.",
     "accepted": "Accepted by {email}.",
     "discarded": "Discarded by {email}.",
-    "conversation": "Ask"
+    "conversation": "Ask",
+    "readFirst": "Read the documents section by section first",
+    "readFirstHint": "Recommended for long documents: each section is read alone for its rules and data, which you check and confirm before the proposal is drafted with them.",
+    "withoutReading": "Draft without the reading",
+    "confirmFirst": "Confirm the data to ask for a proposal"
   },
   "conversation": {
     "messages": "Conversation",
@@ -2036,5 +2046,43 @@
     "removeDocument": "Remove {document}",
     "saveSettings": "Save settings",
     "settingsSaved": "Verification settings saved"
+  },
+  "reading": {
+    "title": "Section-by-section reading",
+    "status": {
+      "reading": "Reading",
+      "ready": "Read, to confirm",
+      "failed": "Failed",
+      "confirmed": "Data confirmed"
+    },
+    "progressLabel": "Sections read",
+    "progress": "{read} of {total} sections · {calls, plural, one {# call} other {# calls}} · {tokens} tokens",
+    "failed": "The reading stopped: {error}",
+    "found": "{rules, plural, one {# rule} other {# rules}} found in {sections, plural, one {# section} other {# sections}}.",
+    "rules": "Rules found",
+    "untitled": "(no heading)",
+    "rule": "When {condition}: {action}",
+    "noRule": "No rule in {sections}.",
+    "notRead": "The model gave no usable answer for {sections}.",
+    "data": "Data the rules read",
+    "dataHint": "Correct the names, types and values, remove what is not an input and add what is missing. The confirmed data become the decision’s input contract.",
+    "name": "Field name",
+    "type": "Type",
+    "types": {
+      "number": "Number",
+      "integer": "Whole number",
+      "string": "Text",
+      "boolean": "Yes or no",
+      "date": "Date"
+    },
+    "unit": "Unit",
+    "description": "Description",
+    "values": "Values",
+    "valuesHint": "Values, separated by commas",
+    "usedIn": "Used in {sections}",
+    "remove": "Remove {name}",
+    "add": "Add a field",
+    "confirm": "Confirm the data",
+    "confirmed": "Data confirmed"
   }
 }

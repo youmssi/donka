@@ -1145,12 +1145,15 @@ giving the model the agreed inputs first is the largest gain measured (ADR-015).
 
 #### Decisions
 Agreed with the owner on 2026-12-25 (ADR-015).
+Built 2026-12-25: `donka_authoring::reading` and `readings`, the `/readings` routes, the reading
+panel in the assistant, and the reading measures of `authoring-eval`. The measure takes the merged
+data as confirmed, where an editor would correct them.
 
 #### Acceptance criteria
-- [ ] Each section is read alone and returns its rules (condition, action, source) and the data they use; a section with no rule is recorded
-- [ ] The data across all rules is merged into one list (name, type, unit, values, sections) that an editor confirms and that becomes the input contract
-- [ ] A manual of any length is read whole; the calls and tokens it took are shown
-- [ ] The evaluation set scores rules found and data agreed, per model
+- [x] Each section is read alone and returns its rules (condition, action, source) and the data they use; a section with no rule is recorded
+- [x] The data across all rules is merged into one list (name, type, unit, values, sections) that an editor confirms and that becomes the input contract
+- [x] A manual of any length is read whole; the calls and tokens it took are shown
+- [x] The evaluation set scores rules found and data agreed, per model
 
 ### DNK-123 — Decisions found across documents, drafted one by one, with coverage
 

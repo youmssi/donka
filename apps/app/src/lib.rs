@@ -203,6 +203,8 @@ pub struct AppState {
     pub library: donka_authoring::Library,
     /// The proposals authoring drafts from the library (DNK-111).
     pub proposals: donka_authoring::Proposals,
+    /// Documents read section by section before drafting (DNK-122).
+    pub readings: donka_authoring::Readings,
     /// The conversations about each decision (DNK-112).
     pub conversations: donka_authoring::Conversations,
     pub audit: AuditLog,
@@ -388,6 +390,9 @@ pub fn router(state: AppState, api_base_path: &str, web_dir: Option<&Path>) -> R
         .routes(routes!(routes::proposals::get))
         .routes(routes!(routes::proposals::accept))
         .routes(routes!(routes::proposals::discard))
+        .routes(routes!(routes::readings::start, routes::readings::list))
+        .routes(routes!(routes::readings::get))
+        .routes(routes!(routes::readings::confirm))
         .routes(routes!(
             routes::conversations::read,
             routes::conversations::ask
