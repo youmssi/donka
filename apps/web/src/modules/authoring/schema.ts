@@ -8,3 +8,6 @@ export type Citation = ApiSchemas['ProposalCitation'];
 export type ConversationMessage = ApiSchemas['ConversationMessage'];
 export type ConversationExchange = ApiSchemas['ConversationExchange'];
 export type ConversationSource = ApiSchemas['ConversationSource'];
+export type Reading = ApiSchemas['ReadingResponse'];
+export type ReadingField = ApiSchemas['ReadingField'];
+export type FieldType = ApiSchemas['FieldType'];

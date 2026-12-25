@@ -184,6 +184,8 @@
           "authoring_proposal.requested",
           "authoring_proposal.accepted",
           "authoring_proposal.discarded",
+          "authoring_reading.requested",
+          "authoring_reading.confirmed",
           "authoring_conversation.asked",
           "decision_log.purged",
           "decision_log.resealed",
@@ -777,6 +779,21 @@
         },
         "required": [
           "code"
+        ],
+        "type": "object"
+      },
+      "ConfirmFieldsRequest": {
+        "properties": {
+          "fields": {
+            "description": "The data, as the editor corrected them: they become the input contract.",
+            "items": {
+              "$ref": "#/components/schemas/ReadingField"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "fields"
         ],
         "type": "object"
       },
@@ -2073,6 +2090,16 @@
           "code"
         ],
         "type": "object"
+      },
+      "FieldType": {
+        "enum": [
+          "number",
+          "integer",
+          "string",
+          "boolean",
+          "date"
+        ],
+        "type": "string"
       },
       "GapCaseResponse": {
         "properties": {
@@ -3485,12 +3512,20 @@
             "type": "string"
           },
           "documents": {
-            "description": "The library documents to draft from (their latest versions), 1 to 10.",
+            "description": "The library documents to draft from (their latest versions), 1 to 10; with a reading,\nits documents when none are named.",
             "items": {
               "format": "uuid",
               "type": "string"
             },
             "type": "array"
+          },
+          "readingId": {
+            "description": "A confirmed reading (DNK-122): the proposal is drafted with the data an editor agreed as\nits input contract and the rules found section by section.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "request": {
             "description": "What the editor asks, in their words.",
@@ -3499,8 +3534,7 @@
         },
         "required": [
           "request",
-          "decisionKey",
-          "documents"
+          "decisionKey"
         ],
         "type": "object"
       },
@@ -3851,6 +3885,301 @@
           "targetHours"
         ],
         "type": "object"
+      },
+      "ReadingDocument": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "version"
+        ],
+        "type": "object"
+      },
+      "ReadingField": {
+        "description": "One piece of data the rules read.",
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "name": {
+            "description": "A dotted field name of the request: `applicant.age`.",
+            "type": "string"
+          },
+          "sections": {
+            "description": "The sections that use it, as `document#section`.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": {
+            "$ref": "#/components/schemas/FieldType"
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "values": {
+            "description": "The values it takes, when the documents list them.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "type"
+        ],
+        "type": "object"
+      },
+      "ReadingRequest": {
+        "properties": {
+          "documents": {
+            "description": "The library documents to read (their latest versions), 1 to 10.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "documents"
+        ],
+        "type": "object"
+      },
+      "ReadingResponse": {
+        "description": "A reading: how far it has gone and, once read, what it found.",
+        "properties": {
+          "calls": {
+            "description": "Calls to the model so far.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "confirmed": {
+            "description": "The data an editor confirmed, and the input contract they make.",
+            "items": {
+              "$ref": "#/components/schemas/ReadingField"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "confirmedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "confirmedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              }
+            ]
+          },
+          "contract": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "data": {
+            "description": "The data merged across sections, once read.",
+            "items": {
+              "$ref": "#/components/schemas/ReadingField"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/ReadingDocument"
+            },
+            "type": "array"
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fields": {
+            "description": "Fields in the merged data, once read.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "inputTokens": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outputTokens": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "requestedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "requestedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              }
+            ]
+          },
+          "rules": {
+            "description": "Rules found, once read.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "seconds": {
+            "format": "double",
+            "type": "number"
+          },
+          "sections": {
+            "description": "What each section gave, once read.",
+            "items": {
+              "$ref": "#/components/schemas/ReadingSection"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "sectionsRead": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "sectionsTotal": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ReadingStatus"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "documents",
+          "requestedAt",
+          "sectionsTotal",
+          "sectionsRead",
+          "rules",
+          "fields",
+          "calls",
+          "inputTokens",
+          "outputTokens",
+          "seconds"
+        ],
+        "type": "object"
+      },
+      "ReadingRule": {
+        "description": "A rule a section states.",
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "condition": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "condition",
+          "action"
+        ],
+        "type": "object"
+      },
+      "ReadingSection": {
+        "description": "What one section gave.",
+        "properties": {
+          "data": {
+            "description": "The data its rules read, by name.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "error": {
+            "description": "Why the model's answer for it could not be used.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "heading": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reference": {
+            "description": "`document#section`.",
+            "type": "string"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/ReadingRule"
+            },
+            "type": "array"
+          },
+          "skipped": {
+            "description": "Too short to hold a rule, so it was not sent to the model.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "reference",
+          "rules",
+          "data",
+          "skipped"
+        ],
+        "type": "object"
+      },
+      "ReadingStatus": {
+        "enum": [
+          "reading",
+          "ready",
+          "failed",
+          "confirmed"
+        ],
+        "type": "string"
       },
       "RecordListResponse": {
         "properties": {
@@ -13123,6 +13452,283 @@
           }
         },
         "summary": "Discards a ready proposal (editors); nothing in the decision changes. Audited.",
+        "tags": [
+          "proposals"
+        ]
+      }
+    },
+    "/projects/{project_id}/readings": {
+      "get": {
+        "operationId": "list",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ReadingResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Authoring is off (MODULE_NOT_LICENSED, MODULE_OFF)"
+          }
+        },
+        "summary": "The project's readings, newest first, without what they found (any member).",
+        "tags": [
+          "proposals"
+        ]
+      },
+      "post": {
+        "operationId": "start",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No document, or more than 10 (INVALID_REQUEST)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A viewer (FORBIDDEN); authoring is off (MODULE_NOT_LICENSED, MODULE_OFF)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A document is not in the library (DOCUMENT_NOT_FOUND)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "PROJECT_ARCHIVED"
+          }
+        },
+        "summary": "Reads the documents section by section in the background (editors): each section alone gives\nthe rules it states and the data they use, and the data are merged into one list for an\neditor to confirm. A manual of any length is read whole; the calls and tokens are counted.",
+        "tags": [
+          "proposals"
+        ]
+      }
+    },
+    "/projects/{project_id}/readings/{reading_id}": {
+      "get": {
+        "operationId": "get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "reading_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Authoring is off (MODULE_NOT_LICENSED, MODULE_OFF)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "READING_NOT_FOUND"
+          }
+        },
+        "summary": "One reading: how far it has gone and, once read, what each section gave and the data (any\nmember).",
+        "tags": [
+          "proposals"
+        ]
+      }
+    },
+    "/projects/{project_id}/readings/{reading_id}/fields": {
+      "put": {
+        "operationId": "confirm",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "reading_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmFieldsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A field name, type or duplicate is refused (INVALID_REQUEST)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A viewer (FORBIDDEN); authoring is off (MODULE_NOT_LICENSED, MODULE_OFF)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "READING_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Still reading, or failed (READING_NOT_READY); PROJECT_ARCHIVED"
+          }
+        },
+        "summary": "Confirms the data, as an editor corrected them (editors): they become the input contract\nthat a proposal asked with this reading is drafted with. Confirming again replaces it.",
         "tags": [
           "proposals"
         ]

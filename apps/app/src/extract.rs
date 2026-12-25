@@ -265,3 +265,17 @@ impl FromRequestParts<AppState> for ProposalId {
             .ok_or(ApiError::ProposalNotFound)
     }
 }
+
+/// The `reading_id` of the path (DNK-122); a malformed one reads as not found.
+pub struct ReadingId(pub Uuid);
+
+impl FromRequestParts<AppState> for ReadingId {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, ApiError> {
+        path_id(parts, state, "reading_id")
+            .await
+            .map(Self)
+            .ok_or(ApiError::ReadingNotFound)
+    }
+}

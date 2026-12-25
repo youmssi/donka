@@ -35,8 +35,14 @@ pub struct ProposalRequest {
     pub request: String,
     /// The decision to change, or the key of a new one.
     pub decision_key: String,
-    /// The library documents to draft from (their latest versions), 1 to 10.
+    /// The library documents to draft from (their latest versions), 1 to 10; with a reading,
+    /// its documents when none are named.
+    #[serde(default)]
     pub documents: Vec<Uuid>,
+    /// A confirmed reading (DNK-122): the proposal is drafted with the data an editor agreed as
+    /// its input contract and the rules found section by section.
+    #[serde(default)]
+    pub reading_id: Option<Uuid>,
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -378,13 +384,26 @@ pub async fn request(
     ApiJson(req): ApiJson<ProposalRequest>,
 ) -> Result<(StatusCode, Json<ProposalResponse>), ApiError> {
     let client = model(&state)?;
+    let mut documents = req.documents;
+    let agreed = match req.reading_id {
+        Some(reading) => {
+            let agreed = state.readings.agreed(&access, reading).await?;
+            if documents.is_empty() {
+                let record = state.readings.get(&access, reading).await?;
+                documents = record.summary.documents.iter().map(|d| d.id).collect();
+            }
+            Some((reading, agreed))
+        }
+        None => None,
+    };
     let id = start(
         &state,
         &access,
         &client,
         &req.decision_key,
         &req.request,
-        req.documents,
+        documents,
+        agreed,
     )
     .await?;
     let record = state.proposals.get(&access, id).await?;
@@ -402,17 +421,10 @@ pub(crate) async fn start(
     decision_key: &str,
     request: &str,
     documents: Vec<Uuid>,
+    agreed: Option<(Uuid, donka_authoring::reading::Agreed)>,
 ) -> Result<Uuid, ApiError> {
     let key = donka_decision::check_key(decision_key)?;
-    let mut chosen: Vec<Uuid> = Vec::new();
-    for id in documents {
-        if !chosen.contains(&id) {
-            chosen.push(id);
-        }
-    }
-    if chosen.is_empty() || chosen.len() > MAX_DOCUMENTS {
-        return Err(donka_authoring::ProposalsError::InvalidDocuments.into());
-    }
+    let chosen = chosen_documents(documents)?;
     let existing = state
         .decisions
         .list(access)
@@ -423,24 +435,8 @@ pub(crate) async fn start(
         Some(summary) => Some(state.decisions.get(access, summary.id).await?.content),
         None => None,
     };
-    let mut documents = Vec::new();
-    let mut sources = Vec::new();
-    let mut headings = BTreeMap::new();
-    for id in chosen {
-        let (name, version, sections) = state.library.latest_sections(access, id).await?;
-        for section in sections {
-            let source = Source {
-                document: name.clone(),
-                section,
-            };
-            headings.insert(
-                source.reference(),
-                source.section.heading.clone().unwrap_or_default(),
-            );
-            sources.push(source);
-        }
-        documents.push(DocumentRef { id, name, version });
-    }
+    let (documents, sources, headings) = gather(state, access, chosen).await?;
+    let reading_id = agreed.as_ref().map(|(id, _)| *id);
     let id = state
         .proposals
         .request(
@@ -450,9 +446,11 @@ pub(crate) async fn start(
             request,
             &documents,
             &client.settings().model,
+            reading_id,
         )
         .await?;
     let ask = Ask {
+        agreed: agreed.map(|(_, agreed)| agreed),
         request: request.trim().to_owned(),
         decision_key: key,
         current,
@@ -473,6 +471,48 @@ pub(crate) async fn start(
         }
     });
     Ok(id)
+}
+
+/// The documents asked for, each once, 1 to 10.
+pub(crate) fn chosen_documents(documents: Vec<Uuid>) -> Result<Vec<Uuid>, ApiError> {
+    let mut chosen: Vec<Uuid> = Vec::new();
+    for id in documents {
+        if !chosen.contains(&id) {
+            chosen.push(id);
+        }
+    }
+    if chosen.is_empty() || chosen.len() > MAX_DOCUMENTS {
+        return Err(donka_authoring::ProposalsError::InvalidDocuments.into());
+    }
+    Ok(chosen)
+}
+
+/// The latest sections of each document, as the model reads them, and each section's heading
+/// by reference.
+pub(crate) async fn gather(
+    state: &AppState,
+    access: &donka_project::Access,
+    chosen: Vec<Uuid>,
+) -> Result<(Vec<DocumentRef>, Vec<Source>, BTreeMap<String, String>), ApiError> {
+    let mut documents = Vec::new();
+    let mut sources = Vec::new();
+    let mut headings = BTreeMap::new();
+    for id in chosen {
+        let (name, version, sections) = state.library.latest_sections(access, id).await?;
+        for section in sections {
+            let source = Source {
+                document: name.clone(),
+                section,
+            };
+            headings.insert(
+                source.reference(),
+                source.section.heading.clone().unwrap_or_default(),
+            );
+            sources.push(source);
+        }
+        documents.push(DocumentRef { id, name, version });
+    }
+    Ok((documents, sources, headings))
 }
 
 /// One proposal: the request, and once drafted the proposal, its sources and its checks (any

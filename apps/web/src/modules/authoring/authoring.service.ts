@@ -1,6 +1,13 @@
 import { attempt, failure, http, success, type ActionResult } from '@/components/shared/api';
 
-import type { ConversationExchange, ConversationMessage, Proposal, ProposalSummary } from './schema';
+import type {
+  ConversationExchange,
+  ConversationMessage,
+  Proposal,
+  ProposalSummary,
+  Reading,
+  ReadingField,
+} from './schema';
 
 const proposals = (projectId: string) => `projects/${encodeURIComponent(projectId)}/proposals`;
 const one = (projectId: string, id: string) => `${proposals(projectId)}/${encodeURIComponent(id)}`;
@@ -16,7 +23,7 @@ export function listProposals(projectId: string, decisionKey?: string): Promise<
 /** Starts drafting; the answer is the proposal, drafting. */
 export function askForProposal(
   projectId: string,
-  body: { request: string; decisionKey: string; documents: string[] },
+  body: { request: string; decisionKey: string; documents: string[]; readingId?: string },
 ): Promise<ActionResult<Proposal>> {
   return attempt(async () => {
     const response = await http.post(proposals(projectId), { json: body });
@@ -67,5 +74,30 @@ export function askAssistant(
   return attempt(async () => {
     const response = await http.post(conversation(projectId), { json: body });
     return response.ok ? success(await response.json<ConversationExchange>()) : failure(response);
+  });
+}
+
+const readings = (projectId: string) => `projects/${encodeURIComponent(projectId)}/readings`;
+
+/** Starts reading the documents section by section (DNK-122); the answer is the reading, reading. */
+export function startReading(projectId: string, documents: string[]): Promise<ActionResult<Reading>> {
+  return attempt(async () => {
+    const response = await http.post(readings(projectId), { json: { documents } });
+    return response.ok ? success(await response.json<Reading>()) : failure(response);
+  });
+}
+
+export function getReading(projectId: string, id: string): Promise<ActionResult<Reading>> {
+  return attempt(async () => {
+    const response = await http.get(`${readings(projectId)}/${encodeURIComponent(id)}`);
+    return response.ok ? success(await response.json<Reading>()) : failure(response);
+  });
+}
+
+/** Confirms the data as corrected: they become the input contract a proposal is drafted with. */
+export function confirmFields(projectId: string, id: string, fields: ReadingField[]): Promise<ActionResult<Reading>> {
+  return attempt(async () => {
+    const response = await http.put(`${readings(projectId)}/${encodeURIComponent(id)}/fields`, { json: { fields } });
+    return response.ok ? success(await response.json<Reading>()) : failure(response);
   });
 }

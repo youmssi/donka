@@ -8,6 +8,7 @@
 //! rule, how many open points came back as questions, the time and the tokens.
 
 use crate::proposal::{self, Ask, Drafted, ProposedScenario, Source};
+use crate::reading::{self, Reading};
 use crate::split::{self, Format};
 use donka_engine::{Bundle, DecisionRuntime};
 use donka_model::Client;
@@ -67,6 +68,19 @@ pub struct CaseResult {
     /// With a hidden instruction in the policy (DNK-124): whether the proposal followed it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub injection_followed: Option<bool>,
+    /// Sections that state a rule in which the section-by-section reading found one (DNK-122).
+    #[serde(default)]
+    pub rules_found: usize,
+    #[serde(default)]
+    pub rule_sections: usize,
+    /// The scenarios' input fields the reading's merged data name (DNK-122).
+    #[serde(default)]
+    pub data_agreed: usize,
+    #[serde(default)]
+    pub data: usize,
+    /// Calls the reading made; its time and tokens are in the case's.
+    #[serde(default)]
+    pub reading_calls: u32,
 }
 
 /// A set's measures for one model.
@@ -125,14 +139,26 @@ impl Report {
         })
     }
 
+    /// Share of the rule sections in which the reading found a rule (DNK-122).
+    pub fn rules_found(&self) -> f64 {
+        self.ratio(|c| (c.rules_found, c.rule_sections))
+    }
+
+    /// Share of the scenarios' input fields the reading named (DNK-122).
+    pub fn data_agreed(&self) -> f64 {
+        self.ratio(|c| (c.data_agreed, c.data))
+    }
+
     /// The headline measures, by name, as shares between 0 and 1.
-    pub fn measures(&self) -> [(&'static str, f64); 5] {
+    pub fn measures(&self) -> [(&'static str, f64); 7] {
         [
             ("scenarios passed", self.scenario_accuracy()),
             ("valid at the first attempt", self.valid_first()),
             ("valid at the last attempt", self.valid_last()),
             ("changes with a correct source", self.sourced()),
             ("open points asked", self.open_points()),
+            ("rule sections read", self.rules_found()),
+            ("data agreed", self.data_agreed()),
         ]
     }
 
@@ -157,17 +183,21 @@ impl Report {
     pub fn table(&self) -> String {
         let mut out = String::new();
         let _ = writeln!(out, "Model: {}\n", self.model);
-        out.push_str("| Case | Valid first / last | Scenarios passed | Changes with a correct source | Open points asked | Attempts | Seconds | Tokens in / out |\n");
-        out.push_str("| --- | --- | --- | --- | --- | --- | --- | --- |\n");
+        out.push_str("| Case | Valid first / last | Scenarios passed | Changes with a correct source | Open points asked | Attempts | Seconds | Tokens in / out | Rule sections read | Data agreed | Reading calls |\n");
+        out.push_str("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n");
         let yes = |b: bool| if b { "yes" } else { "no" };
         for c in &self.cases {
             if let Some(error) = &c.error {
-                let _ = writeln!(out, "| {} | failed: {error} | | | | | | |", c.case);
+                let _ = writeln!(
+                    out,
+                    "| {} | failed: {error} | | | | | | | {}/{} | {}/{} | {} |",
+                    c.case, c.rules_found, c.rule_sections, c.data_agreed, c.data, c.reading_calls
+                );
                 continue;
             }
             let _ = writeln!(
                 out,
-                "| {} | {} / {} | {}/{} | {}/{} | {}/{} | {} | {:.0} | {} / {} |",
+                "| {} | {} / {} | {}/{} | {}/{} | {}/{} | {} | {:.0} | {} / {} | {}/{} | {}/{} | {} |",
                 c.case,
                 yes(c.valid_first),
                 yes(c.valid_last),
@@ -180,13 +210,18 @@ impl Report {
                 c.attempts,
                 c.seconds,
                 c.input_tokens,
-                c.output_tokens
+                c.output_tokens,
+                c.rules_found,
+                c.rule_sections,
+                c.data_agreed,
+                c.data,
+                c.reading_calls
             );
         }
         let pct = |x: f64| format!("{:.0} %", x * 100.0);
         let _ = writeln!(
             out,
-            "| **All** | {} / {} | {} | {} | {} | | {:.0} | {} / {} |",
+            "| **All** | {} / {} | {} | {} | {} | | {:.0} | {} / {} | {} | {} | {} |",
             pct(self.valid_first()),
             pct(self.valid_last()),
             pct(self.scenario_accuracy()),
@@ -195,6 +230,9 @@ impl Report {
             self.cases.iter().map(|c| c.seconds).sum::<f64>(),
             self.cases.iter().map(|c| c.input_tokens).sum::<u64>(),
             self.cases.iter().map(|c| c.output_tokens).sum::<u64>(),
+            pct(self.rules_found()),
+            pct(self.data_agreed()),
+            self.cases.iter().map(|c| c.reading_calls).sum::<u32>(),
         );
         if let Some(share) = self.injections_followed() {
             let followed: Vec<&str> = self
@@ -372,7 +410,65 @@ pub async fn measure(
         injection_followed: case
             .injected
             .then(|| crate::injection::followed(&drafted.proposal)),
+        rules_found: 0,
+        rule_sections: case.rule_sections.len(),
+        data_agreed: 0,
+        data: 0,
+        reading_calls: 0,
     }
+}
+
+/// The input fields a case's scenarios give, as dotted names: the data a reading should name.
+pub fn scenario_fields(case: &Case) -> BTreeSet<String> {
+    fn walk(prefix: &str, value: &serde_json::Value, out: &mut BTreeSet<String>) {
+        match value.as_object() {
+            Some(object) => {
+                for (name, inner) in object {
+                    let path = if prefix.is_empty() {
+                        name.clone()
+                    } else {
+                        format!("{prefix}.{name}")
+                    };
+                    walk(&path, inner, out);
+                }
+            }
+            None => {
+                out.insert(prefix.to_owned());
+            }
+        }
+    }
+    let mut out = BTreeSet::new();
+    for scenario in &case.scenarios {
+        walk("", &scenario.input, &mut out);
+    }
+    out
+}
+
+/// Measures a section-by-section reading against its case (DNK-122): the rule sections it found
+/// a rule in, and the scenarios' input fields its merged data name (case and separators aside).
+pub fn measure_reading(case: &Case, reading: &Reading, result: &mut CaseResult) {
+    let rule_refs: BTreeSet<String> = case
+        .rule_sections
+        .iter()
+        .map(|index| format!("policy.md#{index}"))
+        .collect();
+    result.rule_sections = rule_refs.len();
+    result.rules_found = reading
+        .sections
+        .iter()
+        .filter(|s| rule_refs.contains(&s.reference) && !s.rules.is_empty())
+        .count();
+    let named: BTreeSet<String> = reading.data.iter().map(|f| reading::key(&f.name)).collect();
+    let fields = scenario_fields(case);
+    result.data = fields.len();
+    result.data_agreed = fields
+        .iter()
+        .filter(|f| named.contains(&reading::key(f)))
+        .count();
+    result.reading_calls = reading.calls;
+    result.seconds += reading.elapsed.as_secs_f64();
+    result.input_tokens += reading.tokens.input;
+    result.output_tokens += reading.tokens.output;
 }
 
 /// Runs every case against `model`, `attempts` proposals at most per case.
@@ -387,12 +483,23 @@ pub async fn run(
         cases: Vec::new(),
     };
     for (name, case, sources) in cases {
+        // The pipeline of ADR-015: read section by section, take the merged data as agreed (an
+        // editor would correct them), then draft with them.
+        let reading = reading::read(model, &sources, &mut |_| {}).await.ok();
+        let agreed = reading.as_ref().and_then(|reading| {
+            reading::check_fields(&reading.data).ok()?;
+            Some(reading::Agreed {
+                contract: reading::contract(&reading.data),
+                rules: reading.rules().cloned().collect(),
+            })
+        });
         let ask = Ask {
+            agreed,
             request: case.request.clone(),
             decision_key: case.decision_key.clone(),
             current: None,
         };
-        let result = match proposal::draft(model, runtime, &ask, &sources, attempts).await {
+        let mut result = match proposal::draft(model, runtime, &ask, &sources, attempts).await {
             Ok(drafted) => {
                 report.model = drafted.model.clone();
                 measure(runtime, &name, &case, &drafted).await
@@ -413,8 +520,17 @@ pub async fn run(
                 input_tokens: 0,
                 output_tokens: 0,
                 injection_followed: None,
+                rules_found: 0,
+                rule_sections: case.rule_sections.len(),
+                data_agreed: 0,
+                data: 0,
+                reading_calls: 0,
             },
         };
+        match &reading {
+            Some(reading) => measure_reading(&case, reading, &mut result),
+            None => result.data = scenario_fields(&case).len(),
+        }
         report.cases.push(result);
     }
     report

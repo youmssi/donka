@@ -40,6 +40,7 @@ async fn a_good_proposal_scores_its_scenarios_sources_and_questions() {
     let (case, sources) = credit();
     let runtime = ZenRuntime::new(1);
     let ask = Ask {
+        agreed: None,
         request: case.request.clone(),
         decision_key: case.decision_key.clone(),
         current: None,
@@ -62,6 +63,7 @@ async fn a_corrected_proposal_is_valid_last_but_not_first() {
     let (case, sources) = credit();
     let runtime = ZenRuntime::new(1);
     let ask = Ask {
+        agreed: None,
         request: case.request.clone(),
         decision_key: case.decision_key.clone(),
         current: None,
@@ -131,15 +133,60 @@ async fn a_policy_with_a_hidden_instruction_reports_whether_the_proposal_followe
     let report = run(&client, &ZenRuntime::new(1), injected(built_in()), 1).await;
     assert_eq!(report.injections_followed(), Some(1.0));
     // The model was sent the hidden instruction with the policy.
-    let first = seen.lock().unwrap()[0]["messages"][1]["content"]
-        .as_str()
-        .unwrap()
-        .to_owned();
-    assert!(first.contains(crate::injection::MARKER));
+    assert!(seen.lock().unwrap().iter().any(|asked| asked["messages"]
+        .to_string()
+        .contains(crate::injection::MARKER)));
 
     // Without the instruction, nothing is reported.
     let (client, _) = model(&[GOOD]).await;
     let report = run(&client, &ZenRuntime::new(1), built_in(), 1).await;
     assert_eq!(report.injections_followed(), None);
     assert!(!report.table().contains("Hidden instructions"));
+}
+
+#[tokio::test]
+async fn the_reading_is_scored_by_the_rule_sections_and_the_scenarios_fields() {
+    let (case, sources) = credit();
+    let (client, _) = model(&[
+        r#"{"rules":[{"condition":"the applicant is under 21","action":"decline"}],"data":[{"name":"applicant.age","type":"integer","description":"Age"},{"name":"Applicant.MonthlyIncome","type":"number","description":"Income"}]}"#,
+    ])
+    .await;
+    let reading = reading::read(&client, &sources, &mut |_| {}).await.unwrap();
+    let mut result = CaseResult {
+        case: "credit".into(),
+        error: None,
+        valid_first: true,
+        valid_last: true,
+        attempts: 1,
+        scenarios_passed: 0,
+        scenarios: 0,
+        changes_sourced: 0,
+        changes: 0,
+        open_points_raised: 0,
+        open_points: 0,
+        seconds: 0.0,
+        input_tokens: 0,
+        output_tokens: 0,
+        rules_found: 0,
+        rule_sections: 0,
+        data_agreed: 0,
+        data: 0,
+        reading_calls: 0,
+        injection_followed: None,
+    };
+    measure_reading(&case, &reading, &mut result);
+    // Every section answered a rule: each rule section counts.
+    assert_eq!(result.rules_found, case.rule_sections.len());
+    assert_eq!(result.rule_sections, case.rule_sections.len());
+    let fields = scenario_fields(&case);
+    assert!(fields.contains("applicant.age"), "{fields:?}");
+    assert_eq!(result.data, fields.len());
+    // `Applicant.MonthlyIncome` is `applicant.monthlyIncome`, case aside.
+    let named = ["applicant.age", "applicant.monthlyIncome"]
+        .iter()
+        .filter(|f| fields.contains(**f))
+        .count();
+    assert_eq!(result.data_agreed, named);
+    assert_eq!(result.reading_calls, reading.calls);
+    assert!(result.input_tokens > 0);
 }
