@@ -53,3 +53,28 @@ key as the `AUTHORING_EVAL_API_KEY` secret and the endpoint as the `AUTHORING_EV
 Not measured yet. The tool, the set and the nightly run are in place (20 December 2026); the
 first results, for `qwen3:1.7b`, `qwen3:8b` and a paid API, will be published here with their
 date and model versions once they have run. Until then, no accuracy figure is claimed.
+
+## Reading documents (DNK-121)
+
+Every rule rests on what was read from the documents, so the readers are measured on their own,
+before any model drafts anything: `donka-admin reader-eval` reads three invented documents
+(`crates/authoring/eval/documents`) and counts the facts and table rows that come back. The
+documents are a one-page credit policy with its thresholds in two tables, a two-page scanned
+procedure with no text in it, and a photographed page. The
+[Document readers](../.github/workflows/reader-eval.yml) workflow runs it when a reader changes and
+every Monday.
+
+Measured on 25 December 2026 on GitHub's hosted Linux runner (CPU only), with docling-serve-cpu
+v1.42.0 and `qwen2.5vl:3b` on Ollama 0.40.25:
+
+| Reader | Facts found | Table rows kept | Tables kept | Seconds (scan, 2 pages) |
+| --- | --- | --- | --- | --- |
+| Studio alone | 8/20 (refuses the scan and the photo) | 0/3 | 0/2 | — |
+| Docling | 18/20 | 3/3 | 2/2 | 10 |
+| Vision model (Studio reads the PDF with text) | 20/20 | 0/3 | 0/2 | 310 |
+
+Docling keeps tables as tables and reads a scan in seconds; it missed one fact on the scan and one
+on the photo. The vision model read every fact on the scan and the photo, about 2.5 minutes a
+page on a CPU. Both together are the strongest setup: Docling for every document, and the vision
+model for what Docling cannot read. Three documents are a small set: these figures show that each
+reader does its job, not how it fares on a bank's archive.
