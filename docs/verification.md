@@ -20,7 +20,9 @@ the screening and the verified values, with the connectors and secrets it holds
    DONKA_RUNTIME_URL_PRODUCTION=http://runtime:8080
    ```
 
-   Unset, requests of that environment cannot be verified.
+   Unset, requests of that environment cannot be verified. The Compose installations
+   (`docker compose`, `donka-admin init`, `./donka-local`) already point Studio at their staging
+   Runtime, `http://runtime:8080`.
 
 2. In the project, add the decisions verification uses, and publish a release that holds them:
 

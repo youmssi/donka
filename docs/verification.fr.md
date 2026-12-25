@@ -20,7 +20,9 @@ secrets qu'il détient ([ADR-014](adr/014-verification-through-the-runtime.md)).
    DONKA_RUNTIME_URL_PRODUCTION=http://runtime:8080
    ```
 
-   Sans elle, les demandes de cet environnement ne peuvent pas être vérifiées.
+   Sans elle, les demandes de cet environnement ne peuvent pas être vérifiées. Les installations
+   Compose (`docker compose`, `donka-admin init`, `./donka-local`) pointent déjà Studio vers leur
+   Runtime de préproduction, `http://runtime:8080`.
 
 2. Dans le projet, ajoutez les décisions que la vérification utilise, et publiez une version qui
    les contient :

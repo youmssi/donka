@@ -37,6 +37,8 @@ services:
     env_file: [.env]
     environment:
       DONKA_RUNTIME_LOG_TOKEN_FILE: /var/lib/donka/wiring/staging-decision-log-token
+      # Verification at the branch (DNK-82) asks the staging Runtime; .env can name another.
+      DONKA_RUNTIME_URL_STAGING: ${DONKA_RUNTIME_URL_STAGING:-http://runtime:8080}
     volumes:
       - releases:/var/lib/donka/releases
       - wiring:/var/lib/donka/wiring
