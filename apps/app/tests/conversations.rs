@@ -74,14 +74,39 @@ impl Model {
                             sent.len() - 1
                         };
                         if *model.failing.lock().unwrap() {
-                            return (
+                            return axum::response::IntoResponse::into_response((
                                 StatusCode::INTERNAL_SERVER_ERROR,
                                 axum::Json(json!({ "error": "down" })),
-                            );
+                            ));
                         }
                         let answers = model.answers.lock().unwrap();
                         let text = &answers[index.min(answers.len() - 1)];
-                        (
+                        let streamed = model.sent.lock().unwrap()[index]["stream"] == json!(true);
+                        if streamed {
+                            // As Ollama streams: a chunk of a few characters per event.
+                            let chars: Vec<char> = text.chars().collect();
+                            let mut events = String::new();
+                            for piece in chars.chunks(7) {
+                                let piece: String = piece.iter().collect();
+                                events.push_str(&format!(
+                                    "data: {}\n\n",
+                                    json!({ "model": "qwen3:8b", "choices": [{ "index": 0,
+                                        "delta": { "content": piece } }] })
+                                ));
+                            }
+                            events.push_str(&format!(
+                                "data: {}\n\ndata: [DONE]\n\n",
+                                json!({ "model": "qwen3:8b", "choices": [{ "index": 0,
+                                    "delta": {}, "finish_reason": "stop" }],
+                                    "usage": { "prompt_tokens": 900, "completion_tokens": 300 } })
+                            ));
+                            return axum::response::IntoResponse::into_response((
+                                StatusCode::OK,
+                                [(header::CONTENT_TYPE, "text/event-stream")],
+                                events,
+                            ));
+                        }
+                        axum::response::IntoResponse::into_response((
                             StatusCode::OK,
                             axum::Json(json!({
                                 "model": "qwen3:8b",
@@ -89,7 +114,7 @@ impl Model {
                                     "message": { "role": "assistant", "content": text } }],
                                 "usage": { "prompt_tokens": 900, "completion_tokens": 300 }
                             })),
-                        )
+                        ))
                     },
                 ),
             )
@@ -428,4 +453,93 @@ async fn conversations_go_with_their_project(db: PgPool) {
         rules.contains(&("authoring_proposals".into(), "n".into())),
         "{rules:?}"
     );
+}
+
+/// The UI message stream's parts, each `data:` line read as JSON (`[DONE]` as a string).
+fn parts(body: &Value) -> Vec<Value> {
+    body.as_str()
+        .unwrap()
+        .lines()
+        .filter_map(|line| line.strip_prefix("data: "))
+        .map(|data| serde_json::from_str(data).unwrap_or(Value::String(data.to_owned())))
+        .collect()
+}
+
+async fn ask_streamed(
+    app: &TestApp,
+    p: &str,
+    question: &str,
+    documents: &[&str],
+    session: &str,
+) -> Reply {
+    call(
+        app,
+        "POST",
+        &format!("/projects/{p}/conversation/stream"),
+        Some(json!({ "decisionKey": KEY, "question": question, "documents": documents })),
+        session,
+    )
+    .await
+}
+
+#[sqlx::test(migrator = "donka_db::MIGRATOR")]
+async fn the_answer_is_written_as_the_model_writes_it_then_kept_as_the_json_route_keeps_it(
+    db: PgPool,
+) {
+    let (app, model) = assisted(db.clone(), &[ANSWER]).await;
+    let (_, vera, p, document) = project(&app).await;
+
+    let streamed = ask_streamed(&app, &p, "Who is eligible?", &[&document], &vera).await;
+    assert_eq!(streamed.status, StatusCode::OK, "{}", streamed.body);
+    assert_eq!(model.sent.lock().unwrap()[0]["stream"], json!(true));
+    let parts = parts(&streamed.body);
+    let kinds: Vec<&str> = parts
+        .iter()
+        .map(|p| p["type"].as_str().unwrap_or("[DONE]"))
+        .collect();
+    assert_eq!(kinds.first(), Some(&"start"));
+    assert_eq!(kinds[1], "data-question");
+    assert_eq!(parts[1]["data"]["text"], "Who is eligible?");
+    assert_eq!(kinds[2], "text-start");
+    // The answer's text, and only it, arrives piece by piece.
+    let text: String = parts
+        .iter()
+        .filter(|p| p["type"] == "text-delta")
+        .map(|p| p["delta"].as_str().unwrap())
+        .collect();
+    assert_eq!(text, "Applicants must be 21 to 65.");
+    assert!(parts.iter().filter(|p| p["type"] == "text-delta").count() > 1);
+    let tail: Vec<&str> = kinds[kinds.len() - 4..].to_vec();
+    assert_eq!(tail, ["text-end", "data-exchange", "finish", "[DONE]"]);
+    let exchange = &parts[parts.len() - 3]["data"];
+    assert_eq!(exchange["answer"]["text"], "Applicants must be 21 to 65.");
+    assert_eq!(exchange["answer"]["sources"][0]["reference"], "policy.md#4");
+
+    // Both are kept, as the JSON route keeps them.
+    let read = conversation(&app, &p, &vera).await;
+    let messages = read.body.as_array().unwrap();
+    assert_eq!(messages.len(), 2, "{}", read.body);
+    assert_eq!(messages[1]["text"], "Applicants must be 21 to 65.");
+}
+
+#[sqlx::test(migrator = "donka_db::MIGRATOR")]
+async fn a_model_that_fails_mid_stream_says_so_and_checks_come_before_the_stream(db: PgPool) {
+    let (app, model) = assisted(db.clone(), &[ANSWER]).await;
+    let (_, vera, p, document) = project(&app).await;
+
+    // Checked before anything is streamed: the JSON route's status and error.
+    let refused = ask_streamed(&app, &p, "", &[&document], &vera).await;
+    assert_eq!(refused.status, StatusCode::BAD_REQUEST, "{}", refused.body);
+
+    *model.failing.lock().unwrap() = true;
+    let failed = ask_streamed(&app, &p, "Who is eligible?", &[&document], &vera).await;
+    assert_eq!(failed.status, StatusCode::OK);
+    let parts = parts(&failed.body);
+    let error = parts.iter().find(|p| p["type"] == "error").unwrap();
+    let body: Value = serde_json::from_str(error["errorText"].as_str().unwrap()).unwrap();
+    assert_eq!(body["code"], "ASSISTANT_UNAVAILABLE");
+    assert_eq!(parts.last().unwrap(), &json!("[DONE]"));
+    // The question is kept, as when the JSON route's model does not answer.
+    let read = conversation(&app, &p, &vera).await;
+    assert_eq!(read.body.as_array().unwrap().len(), 1);
 }

@@ -4,11 +4,11 @@ import userEvent from '@testing-library/user-event';
 import type { LibraryDocument } from '@/modules/documents';
 import type { Project } from '@/modules/project';
 import { renderWithProviders } from '@/test/render';
+import { streamExchange } from '@/test/ui-stream';
 
 import { AssistantSheet } from './assistant-sheet';
 import {
   acceptProposal,
-  askAssistant,
   askForProposal,
   discardProposal,
   getProposal,
@@ -24,7 +24,6 @@ vi.mock('./authoring.service', () => ({
   acceptProposal: vi.fn(),
   discardProposal: vi.fn(),
   readConversation: vi.fn(),
-  askAssistant: vi.fn(),
 }));
 const policy: LibraryDocument = {
   id: 'd-1',
@@ -116,6 +115,10 @@ function proposal(overrides: Partial<Proposal> = {}): Proposal {
     ...overrides,
   };
 }
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -276,9 +279,8 @@ describe('AssistantSheet', () => {
   });
 
   it('opens on the conversation beside a decision, and opens a proposal a change started', async () => {
-    vi.mocked(askAssistant).mockResolvedValue({
-      ok: true,
-      data: {
+    streamExchange(
+      {
         question: {
           id: 'm-1',
           role: 'person',
@@ -298,7 +300,8 @@ describe('AssistantSheet', () => {
           proposalId: 'pr-1',
         },
       },
-    });
+      ['I will propose ', 'the new minimum income.'],
+    );
     renderWithProviders(
       <AssistantSheet
         project={project('editor')}

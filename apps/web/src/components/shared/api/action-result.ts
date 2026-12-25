@@ -142,3 +142,25 @@ export async function attempt<T>(run: () => Promise<ActionResult<T>>): Promise<A
     return { ok: false, error: { code: 'NETWORK' } };
   }
 }
+
+/**
+ * The error an API error body's text names, as the streamed routes send it (an `error` part's
+ * text, or the body of a refused request): UNEXPECTED when the text is not one.
+ */
+export function errorFromText(text: string): ActionError {
+  try {
+    const body: unknown = JSON.parse(text);
+    if (body && typeof body === 'object' && 'code' in body && typeof body.code === 'string') {
+      const known = body as { code: string; requestId?: string; fields?: Record<string, string>; details?: unknown };
+      return {
+        code: isKnown(known.code) ? known.code : 'UNEXPECTED',
+        requestId: known.requestId ?? undefined,
+        fieldErrors: known.fields ?? undefined,
+        details: known.details ?? undefined,
+      };
+    }
+  } catch {
+    // Not an error body: a network failure or a proxy's page.
+  }
+  return { code: text.toLowerCase().includes('fetch') ? 'NETWORK' : 'UNEXPECTED' };
+}

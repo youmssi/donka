@@ -863,11 +863,13 @@ fn read_string(chars: &mut std::iter::Peekable<std::str::Chars<'_>>) -> (String,
                                     return (value, false);
                                 }
                                 let low: String = chars.by_ref().take(4).collect();
-                                let pair = u32::from_str_radix(&hex, 16).ok().zip(
-                                    u32::from_str_radix(&low, 16).ok(),
-                                );
+                                let pair = u32::from_str_radix(&hex, 16)
+                                    .ok()
+                                    .zip(u32::from_str_radix(&low, 16).ok());
                                 match pair.and_then(|(high, low)| {
-                                    char::from_u32(0x10000 + ((high - 0xD800) << 10) + (low - 0xDC00))
+                                    char::from_u32(
+                                        0x10000 + ((high - 0xD800) << 10) + (low - 0xDC00),
+                                    )
                                 }) {
                                     Some(decoded) => value.push(decoded),
                                     None => return (value, false),

@@ -507,12 +507,12 @@ async fn serve_stream(
     (format!("http://{address}/v1/endpoint"), seen)
 }
 
+/// The pieces of each attempt, a new list at each restart.
+type Pieces = Arc<Mutex<Vec<Vec<String>>>>;
+
 /// What a streamed request reported: the pieces of each request, a new list at each restart.
-fn recorder() -> (
-    Arc<Mutex<Vec<Vec<String>>>>,
-    impl FnMut(Streamed<'_>) + Send,
-) {
-    let seen: Arc<Mutex<Vec<Vec<String>>>> = Arc::new(Mutex::new(Vec::new()));
+fn recorder() -> (Pieces, impl FnMut(Streamed<'_>) + Send) {
+    let seen: Pieces = Arc::new(Mutex::new(Vec::new()));
     let record = seen.clone();
     (seen, move |event: Streamed<'_>| {
         let mut seen = record.lock().unwrap();
@@ -542,8 +542,20 @@ async fn a_streamed_answer_arrives_in_pieces_and_is_checked_as_a_whole() {
         assert_eq!(pieces[0].concat(), answer);
         assert_eq!(seen.lock().unwrap()[0]["stream"], true);
         let (model, tokens) = match protocol {
-            Protocol::OpenAi => ("qwen3:8b", Tokens { input: 150, output: 30 }),
-            Protocol::Anthropic => ("claude-test", Tokens { input: 120, output: 40 }),
+            Protocol::OpenAi => (
+                "qwen3:8b",
+                Tokens {
+                    input: 150,
+                    output: 30,
+                },
+            ),
+            Protocol::Anthropic => (
+                "claude-test",
+                Tokens {
+                    input: 120,
+                    output: 40,
+                },
+            ),
         };
         assert_eq!(structured.model, model);
         assert_eq!(structured.tokens, tokens);
@@ -570,13 +582,19 @@ async fn a_streamed_answer_that_does_not_match_restarts_with_the_next_request() 
     assert_eq!(structured.attempts, 2);
     let pieces = pieces.lock().unwrap();
     assert_eq!(pieces.len(), 2);
-    assert_eq!(pieces[1].concat(), "{\"threshold\": 2, \"reason\": \"Section 4.\"}");
+    assert_eq!(
+        pieces[1].concat(),
+        "{\"threshold\": 2, \"reason\": \"Section 4.\"}"
+    );
     assert_eq!(seen.lock().unwrap().len(), 2);
 }
 
 #[tokio::test]
 async fn an_endpoint_that_does_not_stream_is_read_in_one_piece() {
-    let (url, _) = serve(vec![ollama("{\"threshold\": 3, \"reason\": \"Section 5.\"}")]).await;
+    let (url, _) = serve(vec![ollama(
+        "{\"threshold\": 3, \"reason\": \"Section 5.\"}",
+    )])
+    .await;
     let schema = schema();
     let (pieces, mut on) = recorder();
     let structured = client(&url, Protocol::OpenAi)
@@ -586,7 +604,9 @@ async fn an_endpoint_that_does_not_stream_is_read_in_one_piece() {
     assert_eq!(structured.value["threshold"], 3);
     assert_eq!(
         *pieces.lock().unwrap(),
-        vec![vec!["{\"threshold\": 3, \"reason\": \"Section 5.\"}".to_owned()]]
+        vec![vec![
+            "{\"threshold\": 3, \"reason\": \"Section 5.\"}".to_owned()
+        ]]
     );
 }
 
@@ -594,7 +614,10 @@ async fn an_endpoint_that_does_not_stream_is_read_in_one_piece() {
 fn a_string_field_is_read_from_json_still_being_written() {
     let field = |written: &str| streamed_field(written, "text");
     assert_eq!(field("{\"kind\": \"answer\", \"te"), None);
-    assert_eq!(field("{\"kind\": \"answer\", \"text\": \"An appl"), Some("An appl".into()));
+    assert_eq!(
+        field("{\"kind\": \"answer\", \"text\": \"An appl"),
+        Some("An appl".into())
+    );
     assert_eq!(
         field("{\"kind\":\"answer\",\"text\":\"Line one\\nLine \\u00e9\\\"two\\\"\", \"sources\": []}"),
         Some("Line one\nLine é\"two\"".into())
@@ -602,13 +625,19 @@ fn a_string_field_is_read_from_json_still_being_written() {
     // An escape cut in the middle waits for the next piece.
     assert_eq!(field("{\"text\": \"under 21\\"), Some("under 21".into()));
     assert_eq!(field("{\"text\": \"emoji \\ud83d"), Some("emoji ".into()));
-    assert_eq!(field("{\"text\": \"emoji \\ud83d\\ude00\"}"), Some("emoji 😀".into()));
+    assert_eq!(
+        field("{\"text\": \"emoji \\ud83d\\ude00\"}"),
+        Some("emoji 😀".into())
+    );
     // Only a top-level key counts, and the thinking and a fence before the object are skipped.
     assert_eq!(
         field("<think>{\"text\": \"no\"}</think>```json\n{\"sources\": [{\"text\": \"x\"}], \"text\": \"yes"),
         Some("yes".into())
     );
-    assert_eq!(field("{\"change\": \"text\", \"text\": \"ok\"}"), Some("ok".into()));
+    assert_eq!(
+        field("{\"change\": \"text\", \"text\": \"ok\"}"),
+        Some("ok".into())
+    );
     assert_eq!(field("<think>still thinking"), None);
     assert_eq!(field("{\"kind\": \"answer\"}"), None);
 }

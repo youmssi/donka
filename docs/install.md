@@ -414,6 +414,21 @@ Exporting is audited (`release.document_exported`) with the release, where it wa
 language, and the document carries the same instant it was recorded at, so a file found later can
 be matched to the export that produced it.
 
+### The assistant's answers as they are written (DNK-119)
+
+The assistant shows its answer as the model writes it: on a local model and an ordinary processor
+an answer takes 30 to 60 seconds, and the first words appear in a second or two. Studio asks the
+model for a streamed answer (both the Messages API and the OpenAI-compatible protocol stream) and
+sends it on as server-sent events in the AI SDK's UI message stream
+(`POST /api/v1/projects/{id}/conversation/stream`). It still checks the whole answer before it keeps
+it, and the screen then shows the kept answer with its sources. **Stop** closes the connection and
+Studio stops asking the model; the question stays in the conversation.
+
+A reverse proxy in front of Studio must pass the events on as they come rather than hold the
+response until it is whole. Studio sends `X-Accel-Buffering: no`, which nginx honours; for another
+proxy, turn response buffering off for that path. Its read timeout must also be longer than the
+model's slowest answer (`DONKA_EXPLAIN_TIMEOUT_SECONDS`).
+
 ## 2. Smoke test after each deploy
 
 `scripts/smoke.sh` checks that Studio answers and reaches its database, that the decision

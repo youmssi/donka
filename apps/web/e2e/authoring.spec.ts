@@ -78,7 +78,10 @@ test('a policy becomes a decision through the assistant, then is questioned and 
     .getByLabel(m.conversation.question, { exact: true })
     .fill(`Why is an applicant of 20 refused? [case:${key}]`);
   await assistant.getByRole('button', { name: m.conversation.send, exact: true }).click();
+  // The answer is streamed (DNK-119), then replaced by the one Studio checked and kept.
   await expect(assistant.getByText(answer.text, { exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(assistant.getByRole('button', { name: m.conversation.send, exact: true })).toBeVisible();
+  await expect(assistant.getByText(m.conversation.writing, { exact: true })).toBeHidden();
   await expect(assistant.getByText(/Eligibility/).first()).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(assistant).toBeHidden();

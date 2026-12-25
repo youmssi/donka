@@ -5,11 +5,13 @@ import type { LibraryDocument } from '@/modules/documents';
 import type { Project } from '@/modules/project';
 import { renderWithProviders } from '@/test/render';
 
-import { askAssistant, readConversation } from './authoring.service';
+import { posted, streamError, streamExchange } from '@/test/ui-stream';
+
+import { readConversation } from './authoring.service';
 import { ConversationPanel } from './conversation-panel';
 import type { ConversationExchange, ConversationMessage } from './schema';
 
-vi.mock('./authoring.service', () => ({ readConversation: vi.fn(), askAssistant: vi.fn() }));
+vi.mock('./authoring.service', () => ({ readConversation: vi.fn() }));
 const policy: LibraryDocument = {
   id: 'd-1',
   name: 'policy.md',
@@ -25,7 +27,6 @@ const policy: LibraryDocument = {
 vi.mock('@/modules/documents', () => ({ listDocuments: () => Promise.resolve({ ok: true, data: [policy] }) }));
 
 const read = vi.mocked(readConversation);
-const ask = vi.mocked(askAssistant);
 
 const project: Project = {
   id: 'p-1',
@@ -73,8 +74,13 @@ function renderPanel(editable = false, onOpenProposal = vi.fn()) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  posted.length = 0;
   read.mockResolvedValue({ ok: true, data: [] });
-  ask.mockResolvedValue({ ok: true, data: exchange() });
+  streamExchange(exchange(), ['Applicants ', 'of 21 ', 'to 65.']);
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
 });
 
 describe('ConversationPanel', () => {
@@ -102,12 +108,8 @@ describe('ConversationPanel', () => {
     expect(screen.getByRole('button', { name: /1 document/i })).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText('Your question'), 'Who is eligible?{Enter}');
 
-    expect(ask).toHaveBeenCalledWith('p-1', {
-      decisionKey: 'credit/salary-loan',
-      question: 'Who is eligible?',
-      documents: ['d-1'],
-    });
     expect(await screen.findByText('Applicants of 21 to 65.')).toBeInTheDocument();
+    expect(posted).toEqual([{ decisionKey: 'credit/salary-loan', question: 'Who is eligible?', documents: ['d-1'] }]);
     expect(screen.getByLabelText('Your question')).toHaveValue('');
   });
 
@@ -118,11 +120,12 @@ describe('ConversationPanel', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Remove policy.md' }));
     await userEvent.type(screen.getByLabelText('Your question'), 'Why?');
     await userEvent.click(screen.getByRole('button', { name: /^send$/i }));
-    expect(ask).toHaveBeenCalledWith('p-1', expect.objectContaining({ documents: [] }));
+    await screen.findByText('Applicants of 21 to 65.');
+    expect(posted).toEqual([expect.objectContaining({ documents: [] })]);
   });
 
   it('opens the proposal a change started', async () => {
-    ask.mockResolvedValue({ ok: true, data: exchange({ answer: { ...answer, proposalId: 'pr-9' } }) });
+    streamExchange(exchange({ answer: { ...answer, proposalId: 'pr-9' } }), ['I will ', 'propose it.']);
     const open = renderPanel(true);
     await userEvent.type(await screen.findByLabelText('Your question'), 'Raise the age limit');
     await userEvent.click(screen.getByRole('button', { name: /^send$/i }));
@@ -131,20 +134,20 @@ describe('ConversationPanel', () => {
   });
 
   it('says why a change was not drafted', async () => {
-    ask.mockResolvedValue({ ok: true, data: exchange({ changeNotStarted: 'viewer' }) });
+    streamExchange(exchange({ changeNotStarted: 'viewer' }), ['A change.']);
     renderPanel();
     await userEvent.type(await screen.findByLabelText('Your question'), 'Raise the age limit');
     await userEvent.click(screen.getByRole('button', { name: /^send$/i }));
     expect(await screen.findByText(/an editor of the project can ask for it/i)).toBeInTheDocument();
 
-    ask.mockResolvedValue({ ok: true, data: exchange({ changeNotStarted: 'no_documents' }) });
+    streamExchange(exchange({ changeNotStarted: 'no_documents' }), ['A change.']);
     await userEvent.type(screen.getByLabelText('Your question'), 'Raise the age limit');
     await userEvent.click(screen.getByRole('button', { name: /^send$/i }));
     expect(await screen.findByText(/attach the documents it rests on/i)).toBeInTheDocument();
   });
 
   it('keeps the question when the assistant does not answer', async () => {
-    ask.mockResolvedValue({ ok: false, error: { code: 'ASSISTANT_UNAVAILABLE' } });
+    streamError(exchange(), 'ASSISTANT_UNAVAILABLE');
     renderPanel();
     await userEvent.type(await screen.findByLabelText('Your question'), 'Who is eligible?');
     read.mockResolvedValue({ ok: true, data: [question] });
@@ -153,5 +156,77 @@ describe('ConversationPanel', () => {
     const log = screen.getByRole('log', { name: 'Conversation' });
     expect(await within(log).findByText('Who is eligible?')).toBeInTheDocument();
     expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows the answer as it is written, then the answer Studio kept', async () => {
+    const stream = streamExchange(exchange(), ['Applicants ', 'of 21'], { hold: true });
+    renderPanel();
+    await userEvent.type(await screen.findByLabelText('Your question'), 'Who is eligible?{Enter}');
+    expect(await screen.findByText('Applicants of 21')).toBeInTheDocument();
+    expect(screen.getByText('Writing…')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Stop' })).toBeInTheDocument();
+    stream.release();
+    expect(await screen.findByText('Applicants of 21 to 65.')).toBeInTheDocument();
+    expect(screen.queryByText('Writing…')).not.toBeInTheDocument();
+    expect(
+      within(screen.getByRole('log', { name: 'Conversation' })).getByRole('list', { name: 'Sources' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^send$/i })).toBeInTheDocument();
+  });
+
+  it('stops an answer being written, and keeps the question', async () => {
+    streamExchange(exchange(), ['Applicants ', 'of 21'], { hold: true });
+    renderPanel();
+    await userEvent.type(await screen.findByLabelText('Your question'), 'Who is eligible?{Enter}');
+    await screen.findByText('Applicants of 21');
+    read.mockResolvedValue({ ok: true, data: [question] });
+    await userEvent.click(screen.getByRole('button', { name: 'Stop' }));
+    expect(screen.queryByText('Applicants of 21')).not.toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /^send$/i })).toBeInTheDocument();
+    const log = screen.getByRole('log', { name: 'Conversation' });
+    expect(await within(log).findByText('Who is eligible?')).toBeInTheDocument();
+    expect(within(log).queryByText('Applicants of 21 to 65.')).not.toBeInTheDocument();
+  });
+
+  it('shows only the latest attempt when the model starts its answer again', async () => {
+    const encoder = new TextEncoder();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        const parts = [
+          { type: 'start', messageId: 'a-1' },
+          { type: 'data-question', data: question },
+          { type: 'text-start', id: 't-0' },
+          { type: 'text-delta', id: 't-0', delta: 'A first try' },
+          { type: 'text-end', id: 't-0' },
+          { type: 'data-restart', data: {}, transient: true },
+          { type: 'text-start', id: 't-1' },
+          { type: 'text-delta', id: 't-1', delta: 'The second try' },
+        ];
+        let go = () => {};
+        const later = new Promise<void>((resolve) => (go = resolve));
+        setTimeout(() => go(), 200);
+        return new Response(
+          new ReadableStream({
+            async start(controller) {
+              for (const part of parts) controller.enqueue(encoder.encode(`data: ${JSON.stringify(part)}\n\n`));
+              await later;
+              controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: 'text-end', id: 't-1' })}\n\n`));
+              controller.enqueue(
+                encoder.encode(`data: ${JSON.stringify({ type: 'data-exchange', data: exchange() })}\n\n`),
+              );
+              controller.enqueue(encoder.encode('data: {"type":"finish"}\n\ndata: [DONE]\n\n'));
+              controller.close();
+            },
+          }),
+          { headers: { 'content-type': 'text/event-stream' } },
+        );
+      }),
+    );
+    renderPanel();
+    await userEvent.type(await screen.findByLabelText('Your question'), 'Who is eligible?{Enter}');
+    expect(await screen.findByText('The second try')).toBeInTheDocument();
+    expect(screen.queryByText('A first try')).not.toBeInTheDocument();
+    expect(await screen.findByText('Applicants of 21 to 65.')).toBeInTheDocument();
   });
 });
