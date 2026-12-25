@@ -2,6 +2,7 @@ import { attempt, failure, http, success, type ActionResult } from '@/components
 
 import type {
   AssignmentRule,
+  AssignmentRuleChange,
   Call,
   CallOutcome,
   DocumentCheck,
@@ -82,10 +83,28 @@ export function logCall(
   });
 }
 
+const assignmentRules = (projectId: string) => `projects/${encodeURIComponent(projectId)}/assignment-rules`;
+
 export function listRules(projectId: string): Promise<ActionResult<AssignmentRule[]>> {
   return attempt(async () => {
-    const response = await http.get(`projects/${encodeURIComponent(projectId)}/assignment-rules`);
+    const response = await http.get(assignmentRules(projectId));
     return response.ok ? success(await response.json<AssignmentRule[]>()) : failure(response);
+  });
+}
+
+/** Owners: new requests for a product and branch go to a member; the most specific rule wins. */
+export function addRule(projectId: string, rule: AssignmentRuleChange): Promise<ActionResult<AssignmentRule>> {
+  return attempt(async () => {
+    const response = await http.post(assignmentRules(projectId), { json: rule });
+    return response.ok ? success(await response.json<AssignmentRule>()) : failure(response);
+  });
+}
+
+/** Owners: requests already given keep their owner. */
+export function removeRule(projectId: string, id: string): Promise<ActionResult<null>> {
+  return attempt(async () => {
+    const response = await http.delete(`${assignmentRules(projectId)}/${encodeURIComponent(id)}`);
+    return response.ok ? success(null) : failure(response);
   });
 }
 
