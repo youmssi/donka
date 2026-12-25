@@ -903,12 +903,19 @@ impl DecisionLog {
         Ok(())
     }
 
+    /// The moment before which records are past retention, as the purge sees it now.
+    pub fn retention_cutoff(&self) -> DateTime<Utc> {
+        self.clock.now() - self.retention
+    }
+
     /// Removes the records evaluated before the retention period, in one
     /// transaction: months wholly past it go as whole partitions, the rest of
     /// the boundary month record by record. Each project's purge is audited
-    /// with how many of its records went. Returns how many went.
+    /// with how many of its records went. Returns how many went. Analysis runs
+    /// that name these records are removed first by the analysis module
+    /// (`Analysis::forget_purged_records`).
     pub async fn purge(&self) -> Result<u64, DecisionLogError> {
-        let before = self.clock.now() - self.retention;
+        let before = self.retention_cutoff();
         let mut tx = self.pool.begin().await?;
         // The guards let this transaction, and only it, remove records
         // evaluated before `before`, and drop partitions that end by then.
@@ -916,19 +923,6 @@ impl DecisionLog {
             .bind(before.to_rfc3339())
             .execute(&mut *tx)
             .await?;
-        // Analysis results retain changed record IDs only. Remove those references before a
-        // partition is dropped or its boundary records are deleted.
-        sqlx::query(
-            "DELETE FROM analysis_jobs jobs WHERE jobs.id IN ( \
-                 SELECT refs.job_id FROM analysis_job_records refs \
-                 JOIN decision_records records ON records.id = refs.record_id \
-                    AND records.evaluated_at = refs.evaluated_at \
-                 WHERE records.evaluated_at < $1 \
-             )",
-        )
-        .bind(before)
-        .execute(&mut *tx)
-        .await?;
         // What belongs to the records going goes with them: their people index rows and
         // contests (neither references the partitioned table).
         for table in ["decision_record_people", "decision_contests"] {

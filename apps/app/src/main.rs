@@ -237,7 +237,10 @@ async fn main() -> anyhow::Result<()> {
     let mailer = SmtpMailer::new(&config.smtp_url, &config.smtp_from)
         .unwrap_or_else(|err| exit_with(&format!("DONKA_SMTP_URL / DONKA_SMTP_FROM: {err}")));
     tokio::spawn(donka_app::publish_worker::run(releases.clone()));
-    tokio::spawn(donka_app::purge_worker::run(decision_log.clone()));
+    tokio::spawn(donka_app::purge_worker::run(
+        decision_log.clone(),
+        analysis.clone(),
+    ));
     let installation = donka_installation::Installation::new(db.clone(), clock.clone());
     // A change of modules takes effect at this start, and is audited here (DNK-74).
     let modules = config
