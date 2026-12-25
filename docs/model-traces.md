@@ -3,7 +3,7 @@
 [Français](model-traces.fr.md)
 
 Every call Studio makes to its language model (the assistant, the explanations, the document
-reader's vision model, `donka-admin authoring-eval`) is an OpenTelemetry span that follows the
+reader's vision model, `donka-admin authoring-eval`), streamed answers included, is an OpenTelemetry span that follows the
 [semantic conventions for generative AI](https://opentelemetry.io/docs/specs/semconv/gen-ai/)
 (DNK-124, [ADR-015](adr/015-authoring-pipeline-and-tooling.md)). Donka bundles no observability
 stack: point Studio at the one you run, and it shows each call with its model, tokens, time and

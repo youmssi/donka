@@ -3,7 +3,7 @@
 [English](model-traces.md)
 
 Chaque appel de Studio à son modèle de langage (l'assistant, les explications, le modèle de vision
-du lecteur de documents, `donka-admin authoring-eval`) est un span OpenTelemetry qui suit les
+du lecteur de documents, `donka-admin authoring-eval`), réponses en flux comprises, est un span OpenTelemetry qui suit les
 [conventions sémantiques pour l'IA générative](https://opentelemetry.io/docs/specs/semconv/gen-ai/)
 (DNK-124, [ADR-015](adr/015-authoring-pipeline-and-tooling.md)). Donka n'embarque aucun outil
 d'observabilité : on indique à Studio celui qu'on utilise, et il y montre chaque appel avec son

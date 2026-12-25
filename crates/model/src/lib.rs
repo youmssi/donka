@@ -416,7 +416,7 @@ impl Client {
             &self.settings.url,
         );
         let outcome = self
-            .send_untraced(system, messages, limit, json_schema)
+            .send_untraced(system, messages, limit, json_schema, on)
             .instrument(span.clone())
             .await;
         trace::finish(&span, system, messages, outcome.as_ref());
@@ -429,6 +429,7 @@ impl Client {
         messages: &[Message],
         limit: Option<u32>,
         json_schema: Option<(&str, &Value)>,
+        on: &mut OnStream<'_>,
     ) -> Result<Answer, ModelError> {
         loop {
             let mode = self.json_mode.load(Ordering::Relaxed);
