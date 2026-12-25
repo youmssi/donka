@@ -396,7 +396,7 @@ pub async fn request(
         }
         None => None,
     };
-    let id = start(
+    let record = start(
         &state,
         &access,
         &client,
@@ -406,14 +406,14 @@ pub async fn request(
         agreed,
     )
     .await?;
-    let record = state.proposals.get(&access, id).await?;
     Ok((StatusCode::ACCEPTED, Json(full(&state, record).await?)))
 }
 
 /// Records a request for a proposal and drafts it in the background (editors): the documents'
 /// latest sections go to the model with the decision's current graph when it exists. Shared by
 /// the proposals route and the conversation (DNK-112), so a change asked in either is checked the
-/// same way.
+/// same way. The answer is the request as it was recorded, read before drafting starts, so it
+/// always says `drafting` however fast the model is.
 pub(crate) async fn start(
     state: &AppState,
     access: &donka_project::Access,
@@ -422,7 +422,7 @@ pub(crate) async fn start(
     request: &str,
     documents: Vec<Uuid>,
     agreed: Option<(Uuid, donka_authoring::reading::Agreed)>,
-) -> Result<Uuid, ApiError> {
+) -> Result<ProposalRecord, ApiError> {
     let key = donka_decision::check_key(decision_key)?;
     let chosen = chosen_documents(documents)?;
     let existing = state
@@ -455,6 +455,7 @@ pub(crate) async fn start(
         decision_key: key,
         current,
     };
+    let record = state.proposals.get(access, id).await?;
     let proposals = state.proposals.clone();
     let runtime = state.runtime.clone();
     let attempts = state.authoring_attempts;
@@ -470,7 +471,7 @@ pub(crate) async fn start(
             tracing::error!(proposal = %id, %err, "the proposal could not be stored");
         }
     });
-    Ok(id)
+    Ok(record)
 }
 
 /// The documents asked for, each once, 1 to 10.
