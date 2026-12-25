@@ -115,12 +115,10 @@ function Queue({ project }: { project: Project }) {
 
   return (
     <div className="grid min-w-0 gap-4">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{t('title')}</h1>
-        <p className="text-sm text-muted-foreground">
-          {t('description', { hours: result?.ok ? result.data.targetHours : 24 })}
-        </p>
-      </div>
+      {/* The project frame already titles the page. */}
+      <p className="text-sm text-muted-foreground">
+        {t('description', { hours: result?.ok ? result.data.targetHours : 24 })}
+      </p>
       <div className="flex flex-wrap items-end gap-2">
         <form
           key={params.toString()}
