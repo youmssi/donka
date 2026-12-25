@@ -11,9 +11,10 @@
     "crates/identity/src",
     "crates/installation/src",
     "crates/licence/src",
+    "crates/model/src",
     "crates/pack/src",
     "crates/project/src",
     "crates/release/src",
-    "crates/shared/src/pdf.rs"
+    "crates/shared/src"
   ]
 }
