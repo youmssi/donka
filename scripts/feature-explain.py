@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-"""Controlled explanation endpoint for disposable live feature tests."""
+"""Controlled language model for disposable live feature tests.
+
+Explanations carry the decision in <decision>…</decision> and are answered by the case's mode.
+Authoring requests (proposals and questions to the assistant) carry `[case:<id>]` in what the person
+typed and get the answers recorded for that case with PUT /cases/<id> {"answers": [...]}, in turn,
+the last one again once they run out.
+"""
 
 import json
 import os
@@ -44,11 +50,16 @@ class Handler(BaseHTTPRequestHandler):
     def do_PUT(self):
         try:
             body = self.body()
-            if not self.path.startswith("/cases/") or body.get("mode") not in MODES:
+            answers = body.get("answers")
+            valid_answers = isinstance(answers, list) and answers and all(isinstance(a, str) for a in answers)
+            if not self.path.startswith("/cases/") or (body.get("mode") not in MODES and not valid_answers):
                 return self.reply(400, {"error": "invalid case"})
             with LOCK:
                 case = CASES.setdefault(self.path.removeprefix("/cases/"), {"calls": []})
-                case["mode"] = body["mode"]
+                if body.get("mode") in MODES:
+                    case["mode"] = body["mode"]
+                if valid_answers:
+                    case["answers"] = answers
             self.reply(200, {"ready": True})
         except (ValueError, TypeError):
             self.reply(400, {"error": "invalid JSON"})
@@ -60,6 +71,8 @@ class Handler(BaseHTTPRequestHandler):
             body = self.body()
             prompt = body["messages"][-1]["content"]
             match = re.search(r"<decision>\s*(.*?)\s*</decision>", prompt, re.S)
+            if not match:
+                return self.authoring(body)
             decision = json.loads(match.group(1))
             key = decision["input"]["caseId"]
             anthropic = self.path == "/v1/messages"
@@ -100,6 +113,43 @@ class Handler(BaseHTTPRequestHandler):
             })
         except (ValueError, TypeError, KeyError, IndexError, AttributeError):
             self.reply(400, {"error": "invalid explanation request"})
+
+    def authoring(self, body):
+        """A proposal or a question to the assistant: the case's recorded answers, in turn."""
+        anthropic = self.path == "/v1/messages"
+        expected = os.environ["FEATURE_EXPLAIN_KEY"]
+        authenticated = (
+            self.headers.get("x-api-key") == expected
+            if anthropic
+            else self.headers.get("Authorization") == f"Bearer {expected}"
+        )
+        if not authenticated:
+            return self.reply(401, {"error": "invalid fixture credential"})
+        text = "\n".join(str(message.get("content", "")) for message in body["messages"])
+        found = re.search(r"\[case:([A-Za-z0-9-]+)\]", text)
+        if not found:
+            return self.reply(400, {"error": "no case in the authoring request"})
+        with LOCK:
+            case = CASES.setdefault(found.group(1), {"calls": []})
+            case["calls"].append({"body": body, "authenticated": True, "path": self.path})
+            answers = case.get("answers") or []
+            count = sum(1 for call in case["calls"] if "<decision>" not in call["body"]["messages"][-1]["content"])
+        if not answers:
+            return self.reply(503, {"error": "no answer recorded for this case"})
+        answer = answers[min(count, len(answers)) - 1]
+        usage = {"input_tokens": 900, "output_tokens": 300}
+        if anthropic:
+            return self.reply(200, {
+                "model": "feature-authoring-model",
+                "stop_reason": "end_turn",
+                "content": [{"type": "text", "text": answer}],
+                "usage": usage,
+            })
+        self.reply(200, {
+            "model": "feature-authoring-model",
+            "choices": [{"finish_reason": "stop", "message": {"content": answer}}],
+            "usage": {"prompt_tokens": 900, "completion_tokens": 300},
+        })
 
 
 if __name__ == "__main__":

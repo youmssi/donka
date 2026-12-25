@@ -99,7 +99,8 @@ test('explanations redact owner and contract fields, keep the viewer language an
       await expect(page.getByRole('button', { name: m.decisionLog.explain, exact: true })).toBeEnabled();
     }
     calls = await captured();
-    expect(calls).toHaveLength(5);
+    // An unavailable provider (HTTP 503) is asked twice more after a wait before the error shows.
+    expect(calls).toHaveLength(7);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.evaluate(() => window.scrollTo(0, 0));
     await testInfo.attach('record-explanation-error', {

@@ -770,9 +770,17 @@ released product exactly.
 #### Acceptance criteria
 - [ ] Each repository's README says what the product is, shows it, gives a quick start that works copied against the latest release, and links to the documentation, the licence and the security policy, with CI, release and Scorecard badges
 - [ ] Every page of the documentation site is checked against the published releases: its commands run, outdated content is fixed, in English and French
-- [ ] The "Get started" and "Integrate" sections of DNK-66 are complete
+- [x] The "Get started" and "Integrate" sections of DNK-66 are complete
 - [x] Links are checked in CI in every repository — Studio (#212), the Runtime, the CLI, Fieldkit and the documentation site, with a weekly check of outside links
 - [ ] The documentation site is deployed on Vercel from the tagged releases
+
+Status 2026-12-25: every README (Studio, the Runtime, the CLI, Fieldkit, the documentation site
+and the scorecard) says what the product is and links to the documentation, the licence and the
+security policy, with CI and release badges; the Scorecard badge and its weekly analysis run in
+the public repositories (donka-docs#17, donka-scorecard#3). Still open: Fieldkit's Scorecard badge
+once its repository is public, the documentation site's content licence, the quick starts and
+pages checked against a published release, and the Vercel deployment, which wait on the release
+and the owner.
 
 ---
 
