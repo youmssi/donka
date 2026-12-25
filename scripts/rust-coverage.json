@@ -2,7 +2,9 @@
   "minimumLinePercent": 70,
   "modules": [
     "apps/app/src/auth.rs",
+    "apps/app/src/config",
     "apps/app/src/config.rs",
+    "apps/app/src/error",
     "apps/app/src/error.rs",
     "apps/app/src/extract.rs",
     "apps/app/src/install",
