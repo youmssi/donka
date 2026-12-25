@@ -1,6 +1,6 @@
 'use client';
 
-import { CircleAlert, CircleCheck, CircleX, Sparkles } from 'lucide-react';
+import { BookOpenCheck, CircleAlert, CircleCheck, CircleX, Sparkles } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -21,10 +21,18 @@ import { listDocuments, type LibraryDocument } from '@/modules/documents';
 import { useModule } from '@/modules/licence';
 import type { Project } from '@/modules/project';
 
-import { acceptProposal, askForProposal, discardProposal, getProposal, listProposals } from './authoring.service';
+import {
+  acceptProposal,
+  askForProposal,
+  discardProposal,
+  getProposal,
+  listProposals,
+  startReading,
+} from './authoring.service';
+import { ReadingPanel } from './reading-panel';
 import { ConversationPanel } from './conversation-panel';
 import { diffGraphs } from './graph-diff';
-import type { Citation, Proposal, ProposalSummary } from './schema';
+import type { Citation, Proposal, ProposalSummary, Reading } from './schema';
 
 /** How often a drafting proposal is read again. */
 export const POLL_MS = 2000;
@@ -198,6 +206,7 @@ function AskForm({
   const [key, setKey] = useState(decisionKey ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ActionError | null>(null);
+  const [reading, setReading] = useState<Reading | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -211,6 +220,15 @@ function AskForm({
     };
   }, [project.id]);
 
+  async function read() {
+    setBusy(true);
+    setError(null);
+    const result = await startReading(project.id, chosen);
+    setBusy(false);
+    if (result.ok) setReading(result.data);
+    else setError(result.error);
+  }
+
   async function ask(event: React.FormEvent) {
     event.preventDefault();
     setBusy(true);
@@ -218,14 +236,16 @@ function AskForm({
     const result = await askForProposal(project.id, {
       request: request.trim(),
       decisionKey: key.trim(),
-      documents: chosen,
+      documents: reading ? [] : chosen,
+      readingId: reading?.id,
     });
     setBusy(false);
     if (result.ok) onAsked(result.data);
     else setError(result.error);
   }
 
-  const ready = request.trim() !== '' && key.trim() !== '' && chosen.length > 0;
+  const agreed = reading?.status === 'confirmed';
+  const ready = request.trim() !== '' && key.trim() !== '' && (reading ? agreed : chosen.length > 0);
   return (
     <form className="grid gap-3 rounded-md border p-3" onSubmit={(event) => void ask(event)}>
       {decisionKey ? null : (
@@ -251,6 +271,7 @@ function AskForm({
             <label key={document.id} className="flex items-center gap-2 text-sm">
               <Checkbox
                 checked={chosen.includes(document.id)}
+                disabled={reading !== null}
                 onCheckedChange={(checked) =>
                   setChosen((list) => (checked ? [...list, document.id] : list.filter((id) => id !== document.id)))
                 }
@@ -261,6 +282,34 @@ function AskForm({
           ))
         )}
       </fieldset>
+      {reading ? (
+        <>
+          <ReadingPanel project={project} reading={reading} onChange={setReading} />
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="justify-self-start"
+            onClick={() => setReading(null)}
+          >
+            {t('withoutReading')}
+          </Button>
+        </>
+      ) : (
+        <div className="grid gap-1">
+          <Button
+            type="button"
+            variant="outline"
+            className="justify-self-start"
+            disabled={chosen.length === 0 || busy}
+            onClick={() => void read()}
+          >
+            <BookOpenCheck aria-hidden />
+            {t('readFirst')}
+          </Button>
+          <p className="text-xs text-muted-foreground">{t('readFirstHint')}</p>
+        </div>
+      )}
       <div className="grid gap-1">
         <Label htmlFor="assistant-request">{t('request')}</Label>
         <Textarea
@@ -275,7 +324,7 @@ function AskForm({
       {error ? <ErrorAlert error={error} /> : null}
       <Button type="submit" disabled={!ready || busy}>
         {busy ? <Spinner /> : <Sparkles aria-hidden />}
-        {t('ask')}
+        {reading && !agreed ? t('confirmFirst') : t('ask')}
       </Button>
     </form>
   );

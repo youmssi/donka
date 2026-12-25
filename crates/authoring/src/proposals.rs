@@ -214,7 +214,9 @@ impl Proposals {
     }
 
     /// Records a request to draft (editors): the proposal starts as drafting. Audited, with the
-    /// document versions it reads, since they leave Studio for the model.
+    /// document versions it reads, since they leave Studio for the model, and the reading it is
+    /// drafted with (DNK-122).
+    #[allow(clippy::too_many_arguments)]
     pub async fn request(
         &self,
         access: &Access,
@@ -223,6 +225,7 @@ impl Proposals {
         request: &str,
         documents: &[DocumentRef],
         model: &str,
+        reading_id: Option<Uuid>,
     ) -> Result<Uuid, ProposalsError> {
         let request = request.trim();
         if request.is_empty() || request.chars().count() > MAX_REQUEST_CHARS {
@@ -244,8 +247,8 @@ impl Proposals {
         authorize_change(&mut tx, access, Role::Editor).await?;
         sqlx::query(
             "INSERT INTO authoring_proposals (id, project_id, decision_key, decision_id, status, \
-             documents, requested_by, requested_at, model, key_id, nonce, payload) \
-             VALUES ($1, $2, $3, $4, 'drafting', $5, $6, $7, $8, $9, $10, $11)",
+             documents, requested_by, requested_at, model, key_id, nonce, payload, reading_id) \
+             VALUES ($1, $2, $3, $4, 'drafting', $5, $6, $7, $8, $9, $10, $11, $12)",
         )
         .bind(id)
         .bind(access.project_id())
@@ -258,6 +261,7 @@ impl Proposals {
         .bind(&sealed.key_id)
         .bind(&sealed.nonce)
         .bind(&sealed.ciphertext)
+        .bind(reading_id)
         .execute(&mut *tx)
         .await?;
         donka_audit::record(
@@ -269,6 +273,7 @@ impl Proposals {
                     "decisionKey": decision_key,
                     "documents": documents,
                     "model": model,
+                    "readingId": reading_id,
                 })),
         )
         .await?;

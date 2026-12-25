@@ -1703,6 +1703,68 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/projects/{project_id}/readings': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The project's readings, newest first, without what they found (any member). */
+    get: operations['list'];
+    put?: never;
+    /**
+     * Reads the documents section by section in the background (editors): each section alone gives
+     *     the rules it states and the data they use, and the data are merged into one list for an
+     *     editor to confirm. A manual of any length is read whole; the calls and tokens are counted.
+     */
+    post: operations['start'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/projects/{project_id}/readings/{reading_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * One reading: how far it has gone and, once read, what each section gave and the data (any
+     *     member).
+     */
+    get: operations['get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/projects/{project_id}/readings/{reading_id}/fields': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Confirms the data, as an editor corrected them (editors): they become the input contract
+     *     that a proposal asked with this reading is drafted with. Confirming again replaces it.
+     */
+    put: operations['confirm'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/projects/{project_id}/releases': {
     parameters: {
       query?: never;
@@ -2489,6 +2551,8 @@ export interface components {
       | 'authoring_proposal.requested'
       | 'authoring_proposal.accepted'
       | 'authoring_proposal.discarded'
+      | 'authoring_reading.requested'
+      | 'authoring_reading.confirmed'
       | 'authoring_conversation.asked'
       | 'decision_log.purged'
       | 'decision_log.resealed'
@@ -2703,6 +2767,10 @@ export interface components {
     CodeRequest: {
       /** @description Six digits from the authenticator app, or a recovery code. */
       code: string;
+    };
+    ConfirmFieldsRequest: {
+      /** @description The data, as the editor corrected them: they become the input contract. */
+      fields: components['schemas']['ReadingField'][];
     };
     ContestListResponse: {
       items: components['schemas']['ContestResponse'][];
@@ -3173,6 +3241,8 @@ export interface components {
       /** Format: uuid */
       id: string;
     };
+    /** @enum {string} */
+    FieldType: 'number' | 'integer' | 'string' | 'boolean' | 'date';
     GapCaseResponse: {
       conditions: components['schemas']['GapConditionResponse'][];
       /** @description An input, as a request's context would carry it. */
@@ -3661,8 +3731,17 @@ export interface components {
     ProposalRequest: {
       /** @description The decision to change, or the key of a new one. */
       decisionKey: string;
-      /** @description The library documents to draft from (their latest versions), 1 to 10. */
-      documents: string[];
+      /**
+       * @description The library documents to draft from (their latest versions), 1 to 10; with a reading,
+       *     its documents when none are named.
+       */
+      documents?: string[];
+      /**
+       * Format: uuid
+       * @description A confirmed reading (DNK-122): the proposal is drafted with the data an editor agreed as
+       *     its input contract and the rules found section by section.
+       */
+      readingId?: string | null;
       /** @description What the editor asks, in their words. */
       request: string;
     };
@@ -3772,6 +3851,96 @@ export interface components {
       /** Format: int64 */
       total: number;
     };
+    ReadingDocument: {
+      /** Format: uuid */
+      id: string;
+      name: string;
+      /** Format: int32 */
+      version: number;
+    };
+    /** @description One piece of data the rules read. */
+    ReadingField: {
+      description?: string;
+      /** @description A dotted field name of the request: `applicant.age`. */
+      name: string;
+      /** @description The sections that use it, as `document#section`. */
+      sections?: string[];
+      type: components['schemas']['FieldType'];
+      unit?: string | null;
+      /** @description The values it takes, when the documents list them. */
+      values?: string[];
+    };
+    ReadingRequest: {
+      /** @description The library documents to read (their latest versions), 1 to 10. */
+      documents: string[];
+    };
+    /** @description A reading: how far it has gone and, once read, what it found. */
+    ReadingResponse: {
+      /**
+       * Format: int32
+       * @description Calls to the model so far.
+       */
+      calls: number;
+      /** @description The data an editor confirmed, and the input contract they make. */
+      confirmed?: components['schemas']['ReadingField'][] | null;
+      /** Format: date-time */
+      confirmedAt?: string | null;
+      confirmedBy?: null | components['schemas']['PersonRef'];
+      contract?: Record<string, never> | null;
+      /** @description The data merged across sections, once read. */
+      data?: components['schemas']['ReadingField'][] | null;
+      documents: components['schemas']['ReadingDocument'][];
+      error?: string | null;
+      /**
+       * Format: int32
+       * @description Fields in the merged data, once read.
+       */
+      fields: number;
+      /** Format: uuid */
+      id: string;
+      /** Format: int64 */
+      inputTokens: number;
+      model?: string | null;
+      /** Format: int64 */
+      outputTokens: number;
+      /** Format: date-time */
+      requestedAt: string;
+      requestedBy?: null | components['schemas']['PersonRef'];
+      /**
+       * Format: int32
+       * @description Rules found, once read.
+       */
+      rules: number;
+      /** Format: double */
+      seconds: number;
+      /** @description What each section gave, once read. */
+      sections?: components['schemas']['ReadingSection'][] | null;
+      /** Format: int32 */
+      sectionsRead: number;
+      /** Format: int32 */
+      sectionsTotal: number;
+      status: components['schemas']['ReadingStatus'];
+    };
+    /** @description A rule a section states. */
+    ReadingRule: {
+      action: string;
+      condition: string;
+    };
+    /** @description What one section gave. */
+    ReadingSection: {
+      /** @description The data its rules read, by name. */
+      data: string[];
+      /** @description Why the model's answer for it could not be used. */
+      error?: string | null;
+      heading?: string | null;
+      /** @description `document#section`. */
+      reference: string;
+      rules: components['schemas']['ReadingRule'][];
+      /** @description Too short to hold a rule, so it was not sent to the model. */
+      skipped: boolean;
+    };
+    /** @enum {string} */
+    ReadingStatus: 'reading' | 'ready' | 'failed' | 'confirmed';
     RecordListResponse: {
       items: components['schemas']['RecordSummaryResponse'][];
       /**
@@ -9536,6 +9705,199 @@ export interface operations {
         };
       };
       /** @description Not ready (PROPOSAL_NOT_READY) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  list: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ReadingResponse'][];
+        };
+      };
+      /** @description Authoring is off (MODULE_NOT_LICENSED, MODULE_OFF) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  start: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ReadingRequest'];
+      };
+    };
+    responses: {
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ReadingResponse'];
+        };
+      };
+      /** @description No document, or more than 10 (INVALID_REQUEST) */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description A viewer (FORBIDDEN); authoring is off (MODULE_NOT_LICENSED, MODULE_OFF) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description A document is not in the library (DOCUMENT_NOT_FOUND) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description PROJECT_ARCHIVED */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+        reading_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ReadingResponse'];
+        };
+      };
+      /** @description Authoring is off (MODULE_NOT_LICENSED, MODULE_OFF) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description READING_NOT_FOUND */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  confirm: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+        reading_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ConfirmFieldsRequest'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ReadingResponse'];
+        };
+      };
+      /** @description A field name, type or duplicate is refused (INVALID_REQUEST) */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description A viewer (FORBIDDEN); authoring is off (MODULE_NOT_LICENSED, MODULE_OFF) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description READING_NOT_FOUND */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description Still reading, or failed (READING_NOT_READY); PROJECT_ARCHIVED */
       409: {
         headers: {
           [name: string]: unknown;
