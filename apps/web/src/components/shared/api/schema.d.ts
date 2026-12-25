@@ -1765,6 +1765,30 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/projects/{project_id}/readings/{reading_id}/plan': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Groups a confirmed reading's rules into decisions and drafts each in the background (editors,
+     *     DNK-123): the conflicts and gaps between documents are listed, each decision is drafted alone
+     *     from its rules against the confirmed contract with scenarios at the rules' boundaries
+     *     (`DONKA_AUTHORING_DRAFTS` drafts, the one passing the most scenarios kept), each kept draft
+     *     becomes a proposal with the table checks' findings, and a coverage report shows which sections
+     *     became which rules and which gave none. It replaces the reading's last plan.
+     */
+    post: operations['plan'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/projects/{project_id}/releases': {
     parameters: {
       query?: never;
@@ -2553,6 +2577,7 @@ export interface components {
       | 'authoring_proposal.discarded'
       | 'authoring_reading.requested'
       | 'authoring_reading.confirmed'
+      | 'authoring_reading.planned'
       | 'authoring_conversation.asked'
       | 'decision_log.purged'
       | 'decision_log.resealed'
@@ -2867,6 +2892,21 @@ export interface components {
       heading?: string | null;
       /** @description `node:<name>` for a node of the graph, `document#section` for a document's section. */
       reference: string;
+    };
+    /** @description A rule in the coverage report. */
+    CoveredRule: {
+      action: string;
+      /** @description Its decision's kept draft cites its section. */
+      cited: boolean;
+      condition: string;
+      /** @description The decision that took it, by key. */
+      decision?: string | null;
+    };
+    CoveredSection: {
+      heading?: string | null;
+      /** @description `document#section`. */
+      reference: string;
+      rules: components['schemas']['CoveredRule'][];
     };
     CreateDecisionRequest: {
       /** @description A JDM decision graph. */
@@ -3587,6 +3627,19 @@ export interface components {
       /** @description Every step, in order. */
       steps: components['schemas']['StepResponse'][];
     };
+    /** @description A question still open. */
+    OpenQuestion: {
+      /** @description The decision it is about, by key. */
+      decision?: string | null;
+      /**
+       * @description `question` (a draft asked it), `conflict` or `gap` (between documents), or a table check's
+       *     finding: `gap`, `overlap`, `neverMatches`, `incomplete`.
+       */
+      kind: string;
+      /** @description The sections concerned, as `document#section`. */
+      sources: string[];
+      text: string;
+    };
     OrganisationRequest: {
       organisation: string;
     };
@@ -3646,6 +3699,101 @@ export interface components {
        */
       identifier: string;
     };
+    /** @description Which sections became which rules and decisions, which gave none, and what is still open. */
+    PlanCoverage: {
+      covered: number;
+      questions: components['schemas']['OpenQuestion'][];
+      sections: components['schemas']['CoveredSection'][];
+      /** @description Sections with a rule, and of those the sections a kept draft cites. */
+      withRules: number;
+      /** @description Sections that stated no rule. */
+      withoutRules: string[];
+    };
+    /** @description A decision of the plan: its rules and, once drafted, its proposal. */
+    PlanDecision: {
+      /** @description Why it could not be drafted. */
+      error?: string | null;
+      findings: components['schemas']['PlanFinding'][];
+      /** @description The kept draft's place in `scores`. */
+      kept: number;
+      key: string;
+      name: string;
+      /**
+       * Format: uuid
+       * @description The proposal its kept draft became.
+       */
+      proposalId?: string | null;
+      /** @description The rules it implements, by their place in the reading (from 0). */
+      rules: number[];
+      scores: components['schemas']['PlanDraftScore'][];
+    };
+    /** @description How one draft of a decision fared on the scenarios of all its drafts. */
+    PlanDraftScore: {
+      passed: number;
+      total: number;
+      /** @description It loaded and passed its own checks. */
+      valid: boolean;
+    };
+    /** @description A gap or an overlap the table checks find in a kept graph (DNK-76). */
+    PlanFinding: {
+      /** @description `gap`, `overlap`, `neverMatches` or `incomplete`. */
+      kind: string;
+      text: string;
+    };
+    /** @description A conflict or a gap between documents. */
+    PlanIssue: {
+      /** @description The rules concerned, by their place in the reading (from 0). */
+      rules: number[];
+      text: string;
+    };
+    /** @description A plan asked of a confirmed reading (DNK-123). */
+    PlanRequest: {
+      /** @description The key the decisions' keys are made from: one decision keeps it, several add their name. */
+      decisionKey: string;
+      /** @description What to draft, in the editor's words. */
+      request: string;
+    };
+    /** @description The reading's latest plan (DNK-123). */
+    PlanResponse: {
+      conflicts?: components['schemas']['PlanIssue'][] | null;
+      coverage?: null | components['schemas']['PlanCoverage'];
+      decisionKey?: string | null;
+      /**
+       * @description Once drafted: the decisions, the conflicts and gaps between documents, the rules no
+       *     decision took, and the coverage.
+       */
+      decisions?: components['schemas']['PlanDecision'][] | null;
+      /** Format: int32 */
+      decisionsDrafted: number;
+      /**
+       * Format: int32
+       * @description Decisions found, and drafted so far.
+       */
+      decisionsTotal: number;
+      /**
+       * Format: int32
+       * @description Drafts made of each decision.
+       */
+      drafts: number;
+      error?: string | null;
+      gaps?: components['schemas']['PlanIssue'][] | null;
+      /** @description Why the rules were not grouped as the model answered: they then all went to one decision. */
+      groupingError?: string | null;
+      /** Format: int64 */
+      inputTokens: number;
+      /** Format: int64 */
+      outputTokens: number;
+      request?: string | null;
+      /** Format: date-time */
+      requestedAt: string;
+      requestedBy?: null | components['schemas']['PersonRef'];
+      /** Format: double */
+      seconds: number;
+      status: components['schemas']['PlanState'];
+      unassigned?: number[] | null;
+    };
+    /** @enum {string} */
+    PlanState: 'drafting' | 'ready' | 'failed';
     ProjectListResponse: {
       items: components['schemas']['ProjectSummaryResponse'][];
       /**
@@ -3903,6 +4051,7 @@ export interface components {
       model?: string | null;
       /** Format: int64 */
       outputTokens: number;
+      plan?: null | components['schemas']['PlanResponse'];
       /** Format: date-time */
       requestedAt: string;
       requestedBy?: null | components['schemas']['PersonRef'];
@@ -9898,6 +10047,68 @@ export interface operations {
         };
       };
       /** @description Still reading, or failed (READING_NOT_READY); PROJECT_ARCHIVED */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  plan: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+        reading_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PlanRequest'];
+      };
+    };
+    responses: {
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ReadingResponse'];
+        };
+      };
+      /** @description An empty or too long request, or a key that is not a decision key (INVALID_REQUEST) */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description A viewer (FORBIDDEN); authoring is off (MODULE_NOT_LICENSED, MODULE_OFF) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description READING_NOT_FOUND */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description Not confirmed yet, or a plan is drafting (READING_NOT_READY); PROJECT_ARCHIVED */
       409: {
         headers: {
           [name: string]: unknown;

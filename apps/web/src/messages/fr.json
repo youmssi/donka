@@ -574,7 +574,8 @@
     },
     "authoring_reading": {
       "requested": "Documents lus section par section",
-      "confirmed": "Données d’une lecture confirmées"
+      "confirmed": "Données d’une lecture confirmées",
+      "planned": "Décisions rédigées à partir d’une lecture"
     },
     "authoring_conversation": {
       "asked": "Question posée"
@@ -1910,7 +1911,9 @@
     "readFirst": "Lire d’abord les documents section par section",
     "readFirstHint": "Conseillé pour les longs documents : chaque section est lue seule pour ses règles et ses données, que vous vérifiez et confirmez avant que la proposition soit rédigée avec.",
     "withoutReading": "Rédiger sans la lecture",
-    "confirmFirst": "Confirmez les données pour demander une proposition"
+    "confirmFirst": "Confirmez les données pour demander une proposition",
+    "planDecisions": "Regrouper en décisions et rédiger chacune",
+    "planHint": "Les règles trouvées sont regroupées en décisions (éligibilité, plafond, tarif…), chacune rédigée seule à partir de ses règles, avec un rapport des sections devenues des règles."
   },
   "conversation": {
     "messages": "Conversation",
@@ -2077,5 +2080,44 @@
     "add": "Ajouter un champ",
     "confirm": "Confirmer les données",
     "confirmed": "Données confirmées"
+  },
+  "plan": {
+    "title": "Décisions trouvées dans les documents",
+    "status": {
+      "drafting": "Rédaction",
+      "ready": "Rédigé",
+      "failed": "Échec"
+    },
+    "progressLabel": "Décisions rédigées",
+    "grouping": "Regroupement des règles en décisions…",
+    "progress": "{drafted} décisions rédigées sur {total}",
+    "cost": "{drafts, plural, one {# brouillon} other {# brouillons}} par décision · {tokens} jetons · {seconds} s",
+    "failed": "Le plan s’est arrêté : {error}",
+    "groupedAsOne": "Le modèle n’a pas pu regrouper les règles : elles sont toutes dans une seule décision.",
+    "decisions": "{count, plural, one {# décision} other {# décisions}}",
+    "decisionsLabel": "Décisions",
+    "open": "Ouvrir la proposition",
+    "rules": "{count, plural, one {# règle} other {# règles}}",
+    "kept": "le meilleur de {drafts} brouillons réussit {passed} scénarios sur {total}",
+    "passes": "réussit {passed} scénarios sur {total}",
+    "notDrafted": "Non rédigée : {error}",
+    "findings": "Vérifications des tables",
+    "kinds": {
+      "conflict": "Contradiction entre documents",
+      "gap": "Lacune",
+      "question": "Question",
+      "overlap": "Chevauchement",
+      "neverMatches": "Ne s’applique jamais",
+      "incomplete": "Vérification partielle"
+    },
+    "coverage": "Couverture",
+    "covered": "{covered} sections porteuses de règles sur {total} sont citées par un brouillon.",
+    "coverageLabel": "Les sections et les décisions où sont allées leurs règles",
+    "untitled": "(sans titre)",
+    "rule": "Quand {condition} : {action}",
+    "notCited": "non citée",
+    "noDecision": "dans aucune décision",
+    "withoutRules": "Aucune règle dans {sections}.",
+    "questions": "Questions ouvertes"
   }
 }

@@ -3,6 +3,7 @@
 //! page and heading, sealed at rest and readable under project permissions.
 
 pub mod conversation;
+pub mod decisions;
 pub mod documents;
 pub mod eval;
 pub mod proposal;

@@ -122,6 +122,10 @@ pub struct Config {
     /// How many times authoring asks the model for a proposal that passes the checks
     /// (`DONKA_AUTHORING_ATTEMPTS`, ADR-013).
     pub authoring_attempts: u32,
+    /// How many drafts of each decision a plan makes, keeping the one that passes the most
+    /// scenarios (`DONKA_AUTHORING_DRAFTS`, DNK-123): 1 unless set, at most 3. Each draft is
+    /// another set of calls to the model, so more only where the model's owner agrees.
+    pub authoring_drafts: u32,
     /// The largest document the library takes (`DONKA_DOCUMENT_MAX_BYTES`, DNK-110): 10 MB
     /// unless set, at most 15 MB (requests are capped at 16 MB).
     pub document_max_bytes: usize,
@@ -473,6 +477,7 @@ impl Config {
             explain,
             authoring_model,
             authoring_attempts: positive(&get, "DONKA_AUTHORING_ATTEMPTS")?.unwrap_or(3),
+            authoring_drafts: authoring_drafts(&get)?,
             document_max_bytes: document_max_bytes(&get)?,
             packs_dir: get("DONKA_PACKS_DIR")
                 .filter(|v| !v.trim().is_empty())
@@ -629,6 +634,16 @@ pub fn authoring_model_from_lookup(
         settings.model = model;
     }
     Ok(Some((settings, attempts)))
+}
+
+/// `DONKA_AUTHORING_DRAFTS` (DNK-123): drafts of each decision, 1 to 3, 1 unless set.
+pub fn authoring_drafts(get: &impl Fn(&str) -> Option<String>) -> Result<u32, ConfigError> {
+    let var = "DONKA_AUTHORING_DRAFTS";
+    match get(var).map(|v| v.trim().parse::<u32>()) {
+        None => Ok(1),
+        Some(Ok(n)) if (1..=donka_authoring::decisions::MAX_DRAFTS).contains(&n) => Ok(n),
+        Some(_) => Err(invalid(var, "must be 1, 2 or 3")),
+    }
 }
 
 /// Explanations are on only when an endpoint is configured; then its key,
@@ -1379,6 +1394,7 @@ mod tests {
         let config = load(&explain).unwrap();
         assert_eq!(config.authoring_model, None);
         assert_eq!(config.authoring_attempts, 3);
+        assert_eq!(config.authoring_drafts, 1);
         let mut other = explain.to_vec();
         other.push(("DONKA_AUTHORING_MODEL", " qwen3:14b "));
         other.push(("DONKA_AUTHORING_ATTEMPTS", "5"));
@@ -1395,6 +1411,15 @@ mod tests {
             load(&[("DONKA_AUTHORING_ATTEMPTS", "0")]).unwrap_err().var,
             "DONKA_AUTHORING_ATTEMPTS"
         );
+        let mut three = explain.to_vec();
+        three.push(("DONKA_AUTHORING_DRAFTS", "3"));
+        assert_eq!(load(&three).unwrap().authoring_drafts, 3);
+        for wrong in ["0", "4", "many"] {
+            assert_eq!(
+                load(&[("DONKA_AUTHORING_DRAFTS", wrong)]).unwrap_err().var,
+                "DONKA_AUTHORING_DRAFTS"
+            );
+        }
     }
 
     #[test]

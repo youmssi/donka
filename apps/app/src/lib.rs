@@ -199,6 +199,8 @@ pub struct AppState {
     pub authoring: Option<donka_model::Client>,
     /// How many times authoring asks for a proposal that passes the checks (ADR-013).
     pub authoring_attempts: u32,
+    /// Drafts of each decision a plan makes (`DONKA_AUTHORING_DRAFTS`, DNK-123).
+    pub authoring_drafts: u32,
     /// The project's documents authoring drafts from (DNK-110).
     pub library: donka_authoring::Library,
     /// The proposals authoring drafts from the library (DNK-111).
@@ -393,6 +395,7 @@ pub fn router(state: AppState, api_base_path: &str, web_dir: Option<&Path>) -> R
         .routes(routes!(routes::readings::start, routes::readings::list))
         .routes(routes!(routes::readings::get))
         .routes(routes!(routes::readings::confirm))
+        .routes(routes!(routes::readings::plan))
         .routes(routes!(
             routes::conversations::read,
             routes::conversations::ask

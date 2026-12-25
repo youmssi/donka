@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::proposal::tests::{credit, model, GOOD, WRONG_AGE};
+use crate::proposal::Ask;
 use donka_engine::ZenRuntime;
 
 #[test]
@@ -82,7 +83,7 @@ async fn the_whole_set_runs_and_reports_a_table() {
     // The recorded credit proposal answers every case: the other cases fail their scenarios,
     // which shows the measures read each case's own expectations.
     let (client, _) = model(&[GOOD]).await;
-    let report = run(&client, &ZenRuntime::new(1), built_in(), 1).await;
+    let report = run(&client, &ZenRuntime::new(1), built_in(), 1, 1).await;
     assert_eq!(report.cases.len(), 4);
     assert_eq!(report.model, "qwen3:8b");
     let credit = &report.cases[0];
@@ -98,7 +99,7 @@ async fn the_whole_set_runs_and_reports_a_table() {
 #[tokio::test]
 async fn a_measure_that_falls_below_the_baseline_by_more_than_the_margin_is_reported() {
     let (client, _) = model(&[GOOD]).await;
-    let report = run(&client, &ZenRuntime::new(1), built_in(), 1).await;
+    let report = run(&client, &ZenRuntime::new(1), built_in(), 1, 1).await;
     // Through JSON, as the nightly run keeps its baseline.
     let saved: Report = serde_json::from_str(&serde_json::to_string(&report).unwrap()).unwrap();
     assert!(report.regressions(&saved, 0.0).is_empty());
@@ -138,6 +139,8 @@ async fn the_reading_is_scored_by_the_rule_sections_and_the_scenarios_fields() {
         data_agreed: 0,
         data: 0,
         reading_calls: 0,
+        decisions: 0,
+        sections_covered: 0,
     };
     measure_reading(&case, &reading, &mut result);
     // Every section answered a rule: each rule section counts.

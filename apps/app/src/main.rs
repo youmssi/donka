@@ -406,6 +406,7 @@ async fn main() -> anyhow::Result<()> {
                     .map_or_else(|| client.clone(), |model| client.with_model(model))
             }),
             authoring_attempts: config.authoring_attempts,
+            authoring_drafts: config.authoring_drafts,
             library,
             readings,
             proposals,

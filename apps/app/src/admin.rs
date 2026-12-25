@@ -94,13 +94,15 @@ const USAGE: &str = "usage:
       Measures how well the authoring model drafts rules (DNK-113): for each fictional policy
       of the set (the one built in by default, or the case folders in --set), it reads the
       policy section by section (the rule sections it finds a rule in, the scenarios' fields its
-      data name: DNK-122), drafts the decision with those data as an editor would ask for it,
-      then prints whether the proposal passed its
-      checks at the first and last attempt, how many of the case's scenarios it passes, how
-      many changes cite a correct section, how many open points came back as questions, the
-      time and the tokens. The model is Studio's: DONKA_EXPLAIN_URL, DONKA_EXPLAIN_API,
-      DONKA_EXPLAIN_API_KEY (or its _FILE) and DONKA_EXPLAIN_MODEL, or DONKA_AUTHORING_MODEL
-      on the same endpoint; DONKA_AUTHORING_ATTEMPTS proposals at most per case.
+      data name: DNK-122), groups the rules into decisions and drafts each with those data as
+      an editor would ask for it (DNK-123), then prints whether the proposal passed its checks
+      at the first and last attempt, how many of the case's scenarios it passes, how many
+      changes cite a correct section, how many open points came back as questions, the
+      decisions, the rule sections the drafts cite, the time and the tokens. The model is
+      Studio's: DONKA_EXPLAIN_URL, DONKA_EXPLAIN_API, DONKA_EXPLAIN_API_KEY (or its _FILE) and
+      DONKA_EXPLAIN_MODEL, or DONKA_AUTHORING_MODEL on the same endpoint;
+      DONKA_AUTHORING_ATTEMPTS proposals at most per draft, DONKA_AUTHORING_DRAFTS drafts of
+      each decision (1 to 3, the one passing the most scenarios kept).
       --json writes the measures to <file>. --baseline compares them with an earlier --json
       file and exits 1 when a headline measure fell by more than --margin points (5 by
       default). A paid API bills the tokens it uses.
@@ -188,6 +190,8 @@ fn authoring_eval(args: &[String]) -> Result<(), String> {
         donka_app::config::authoring_model_from_lookup(|key| std::env::var(key).ok())
             .map_err(|err| err.to_string())?
             .ok_or("no language model: set DONKA_EXPLAIN_URL, DONKA_EXPLAIN_API, DONKA_EXPLAIN_API_KEY and DONKA_EXPLAIN_MODEL")?;
+    let drafts = donka_app::config::authoring_drafts(&|key: &str| std::env::var(key).ok())
+        .map_err(|err| err.to_string())?;
     let client = donka_model::Client::new(settings)?;
     let runtime = tokio::runtime::Runtime::new().map_err(|err| err.to_string())?;
     let report = runtime.block_on(eval::run(
@@ -195,6 +199,7 @@ fn authoring_eval(args: &[String]) -> Result<(), String> {
         &donka_engine::ZenRuntime::new(1),
         cases,
         attempts,
+        drafts,
     ));
     print!("{}", report.table());
     if let Some(path) = &json {

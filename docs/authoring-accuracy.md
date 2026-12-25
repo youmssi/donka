@@ -15,11 +15,13 @@ points the policy leaves open or contradicts. The policies and every name in the
 
 For each policy the model first reads the policy section by section, as an editor's reading does
 (DNK-122): each section alone gives the rules it states and the data they use, and the data are
-merged into one list. The measure takes that list as confirmed, where an editor would correct it,
-and the model drafts the decision with it as the input contract, exactly as an editor would get
-it: the policy split into sections, the model's answer checked by Studio (the JDM graph, the engine, the proposal's own
-scenarios, its sources) and the failures sent back to it, `DONKA_AUTHORING_ATTEMPTS` times at most.
-Then:
+merged into one list. The measure takes that list as confirmed, where an editor would correct it.
+The rules are then grouped into decisions, and each decision is drafted alone from its rules with
+that list as the input contract (DNK-123), exactly as an editor's plan does: the model's answer
+checked by Studio (the JDM graph, the engine, the proposal's own scenarios, its sources) and the
+failures sent back to it, `DONKA_AUTHORING_ATTEMPTS` times at most, `DONKA_AUTHORING_DRAFTS`
+drafts of each decision with the one passing the most of all their scenarios kept. The case's
+measures are taken on the decision that passes the most of the case's scenarios. Then:
 
 | Measure | Meaning |
 | --- | --- |
@@ -30,6 +32,8 @@ Then:
 | Rule sections read | Sections that state a rule in which the reading found one |
 | Data agreed | The scenarios' input fields that the reading's data name, case and separators aside |
 | Reading calls | Calls the section-by-section reading made |
+| Decisions | Decisions the rules were grouped into and drafted |
+| Rule sections covered | Sections that state a rule that a kept draft's changes cite: the coverage |
 | Seconds, tokens | Time and the tokens the endpoint reported, input and output, the reading's included |
 
 ## Run it
