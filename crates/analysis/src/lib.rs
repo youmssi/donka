@@ -210,6 +210,21 @@ impl Analysis {
         }
     }
 
+    /// Removes the runs that name a record past the decision log's retention, so the purge
+    /// leaves no run pointing at a record that is gone. Returns how many runs went.
+    pub async fn forget_purged_records(&self) -> Result<u64, AnalysisError> {
+        let before = self.log.retention_cutoff();
+        let removed = sqlx::query(
+            "DELETE FROM analysis_jobs WHERE id IN ( \
+                 SELECT job_id FROM analysis_job_records WHERE evaluated_at < $1 \
+             )",
+        )
+        .bind(before)
+        .execute(&self.pool)
+        .await?;
+        Ok(removed.rows_affected())
+    }
+
     /// Queues a run for a pending approval. The owner is checked before any record is opened.
     pub async fn start(
         &self,

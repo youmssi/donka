@@ -841,6 +841,18 @@ async fn a_run_reads_at_most_its_limit_and_keeps_no_personal_input(db: PgPool) {
             "{text}"
         );
     }
+
+    // A run naming records still within retention stays; once they are past it, the run goes
+    // before the purge removes them.
+    assert_eq!(analysis.forget_purged_records().await.unwrap(), 0);
+    sqlx::query(
+        "UPDATE analysis_job_records SET evaluated_at = evaluated_at - interval '20 years'",
+    )
+    .execute(&db)
+    .await
+    .unwrap();
+    assert_eq!(analysis.forget_purged_records().await.unwrap(), 1);
+    assert!(analysis.get(&access, queued.id).await.is_err());
 }
 
 /// The playground (DNK-58): an owner runs a draft that is neither saved nor released against the

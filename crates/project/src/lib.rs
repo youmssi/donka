@@ -694,3 +694,16 @@ fn check_description(description: &str) -> Result<String, ProjectError> {
 
 #[cfg(test)]
 mod tests;
+
+/// A project's key, for another module that holds only its id: no other module reads the
+/// `projects` table (docs/engineering/backend.md §1).
+pub async fn key_of<'e>(
+    executor: impl sqlx::PgExecutor<'e>,
+    id: Uuid,
+) -> Result<String, ProjectError> {
+    sqlx::query_scalar("SELECT key FROM projects WHERE id = $1")
+        .bind(id)
+        .fetch_optional(executor)
+        .await?
+        .ok_or(ProjectError::NotFound)
+}

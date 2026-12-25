@@ -571,9 +571,8 @@ impl DecisionLog {
         environment: Environment,
     ) -> Result<Option<String>, DecisionLogError> {
         let row: Option<(Uuid, String, Vec<u8>, Vec<u8>)> = sqlx::query_as(
-            "SELECT v.token_id, v.key_id, v.nonce, v.sealed FROM verification_tokens v \
-             JOIN runtime_tokens t ON t.id = v.token_id \
-             WHERE v.project_id = $1 AND v.environment = $2 AND t.revoked_at IS NULL",
+            "SELECT token_id, key_id, nonce, sealed FROM verification_tokens \
+             WHERE project_id = $1 AND environment = $2",
         )
         .bind(project_id)
         .bind(environment.as_str())
@@ -582,6 +581,9 @@ impl DecisionLog {
         let Some((token_id, key_id, nonce, ciphertext)) = row else {
             return Ok(None);
         };
+        if !donka_release::token_is_live(&self.pool, token_id).await? {
+            return Ok(None);
+        }
         let plaintext = self.cipher.open(
             token_id,
             &Sealed {
@@ -657,10 +659,7 @@ impl DecisionLog {
             .verification_token(project_id, environment)
             .await?
             .ok_or(DecisionLogError::VerificationTokenMissing)?;
-        let project_key: String = sqlx::query_scalar("SELECT key FROM projects WHERE id = $1")
-            .bind(project_id)
-            .fetch_one(&self.pool)
-            .await?;
+        let project_key = donka_project::key_of(&self.pool, project_id).await?;
         let mut url = reqwest::Url::parse(base)
             .map_err(|_| DecisionLogError::RuntimeUnavailable("its address is not a URL".into()))?;
         url.path_segments_mut()
@@ -1076,16 +1075,11 @@ impl DecisionLog {
             .verification_settings(access, &row.decision_key)
             .await?;
         let now = self.clock.now();
-        let names: Vec<(Uuid, String)> =
-            sqlx::query_as("SELECT id, email FROM users WHERE id = ANY($1)")
-                .bind(
-                    [row.verified_by, row.override_by, row.override_confirmed_by]
-                        .into_iter()
-                        .flatten()
-                        .collect::<Vec<_>>(),
-                )
-                .fetch_all(&mut *tx)
-                .await?;
+        let named: Vec<Uuid> = [row.verified_by, row.override_by, row.override_confirmed_by]
+            .into_iter()
+            .flatten()
+            .collect();
+        let names = donka_identity::emails_of(&mut *tx, &named).await?;
         donka_audit::record(
             &mut tx,
             Event::new(now, Some(access.user_id()), Action::IntakeSheetExported)
