@@ -444,6 +444,7 @@ fn assemble_full(
     let library =
         donka_authoring::Library::new(db.clone(), clock.clone(), cipher.clone(), LIBRARY_MAX_BYTES);
     let proposals = donka_authoring::Proposals::new(db.clone(), clock.clone(), cipher.clone());
+    let readings = donka_authoring::Readings::new(db.clone(), clock.clone(), cipher.clone());
     let conversations =
         donka_authoring::Conversations::new(db.clone(), clock.clone(), cipher.clone());
     let analysis = donka_analysis::Analysis::new(
@@ -490,6 +491,7 @@ fn assemble_full(
                 .map(|explainer| explainer.client().clone()),
             authoring_attempts: 3,
             library,
+            readings,
             proposals,
             conversations,
             explainer,

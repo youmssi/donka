@@ -14,8 +14,11 @@ demande qu'un éditeur ferait, les sections qui énoncent une règle, les scéna
 doit réussir et les points que la politique laisse ouverts ou contredit. Les politiques et tous les
 noms qu'elles contiennent sont inventés.
 
-Pour chaque politique, le modèle rédige une décision comme un éditeur la recevrait : la politique
-découpée en sections, la réponse du modèle vérifiée par Studio (le graphe JDM, le moteur, les
+Pour chaque politique, le modèle lit d'abord la politique section par section, comme le fait la
+lecture d'un éditeur (DNK-122) : chaque section seule donne les règles qu'elle énonce et les
+données qu'elles utilisent, et les données sont fusionnées en une liste. La mesure prend cette
+liste comme confirmée, là où un éditeur la corrigerait, et le modèle rédige la décision avec elle
+comme contrat d'entrée, comme un éditeur la recevrait : la politique découpée en sections, la réponse du modèle vérifiée par Studio (le graphe JDM, le moteur, les
 scénarios de la proposition, ses sources) et les échecs renvoyés au modèle, au plus
 `DONKA_AUTHORING_ATTEMPTS` fois. Ensuite :
 
@@ -25,7 +28,10 @@ scénarios de la proposition, ses sources) et les échecs renvoyés au modèle, 
 | Scénarios réussis | Les scénarios du cas, joués sur le graphe proposé : la précision principale |
 | Changements bien sourcés | Les changements qui citent une section énonçant une règle ; les autres sont des suppositions du modèle |
 | Points ouverts posés | Les points laissés ouverts par la politique revenus sous forme de questions |
-| Secondes, jetons | Le temps et les jetons indiqués par le service, en entrée et en sortie |
+| Sections de règles lues | Les sections énonçant une règle dans lesquelles la lecture en a trouvé une |
+| Données convenues | Les champs d'entrée des scénarios que nomment les données de la lecture, casse et séparateurs mis à part |
+| Appels de lecture | Les appels faits par la lecture section par section |
+| Secondes, jetons | Le temps et les jetons indiqués par le service, en entrée et en sortie, lecture comprise |
 
 ## Lancer la mesure
 

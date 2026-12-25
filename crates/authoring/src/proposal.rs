@@ -46,6 +46,9 @@ pub struct Ask {
     pub decision_key: String,
     /// The current graph when the ask changes a decision.
     pub current: Option<Value>,
+    /// The data an editor confirmed and the rules found section by section (DNK-122): the
+    /// proposal's input contract must ask for exactly these fields.
+    pub agreed: Option<crate::reading::Agreed>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -238,6 +241,26 @@ pub fn prompt(ask: &Ask, sources: &[Source], problems: &[String]) -> String {
     if let Some(current) = &ask.current {
         let _ = writeln!(text, "\nThe current graph, to change:\n{current}");
     }
+    if let Some(agreed) = &ask.agreed {
+        let _ = writeln!(
+            text,
+            "\nThe input contract an editor agreed: the input node's schema is exactly this, with \
+             these field names and types:\n{}",
+            agreed.contract
+        );
+        if !agreed.rules.is_empty() {
+            text.push_str(
+                "\nThe rules found in the documents, section by section; implement each:\n",
+            );
+            for rule in &agreed.rules {
+                let _ = writeln!(
+                    text,
+                    "- [{}] When {}: {}",
+                    rule.source, rule.condition, rule.action
+                );
+            }
+        }
+    }
     text.push_str("\nDocuments:\n");
     let mut used = 0;
     let mut left_out = 0;
@@ -282,6 +305,7 @@ pub async fn check(
     key: &str,
     proposal: &Proposal,
     sources: &[Source],
+    agreed: Option<&crate::reading::Agreed>,
 ) -> Checks {
     let known: BTreeSet<String> = sources.iter().map(Source::reference).collect();
     let mut checks = Checks::default();
@@ -314,6 +338,10 @@ pub async fn check(
         checks.graph = Some(problem);
         return checks;
     }
+    if let Some(problem) = agreed.and_then(|agreed| contract_problem(&proposal.graph, agreed)) {
+        checks.graph = Some(problem);
+        return checks;
+    }
     let bundle = match Bundle::from_json(BTreeMap::from([(key.to_owned(), proposal.graph.clone())]))
     {
         Ok(bundle) => bundle,
@@ -328,6 +356,33 @@ pub async fn check(
             .push(run(runtime, &bundle, key, scenario).await);
     }
     checks
+}
+
+/// The agreed fields the graph's input contract leaves out, when an editor agreed some.
+fn contract_problem(graph: &Value, agreed: &crate::reading::Agreed) -> Option<String> {
+    let schema = graph["nodes"]
+        .as_array()?
+        .iter()
+        .find(|n| n["type"] == "inputNode")
+        .and_then(|n| n["content"]["schema"].as_str())
+        .and_then(|text| serde_json::from_str::<Value>(text).ok())
+        .unwrap_or(Value::Null);
+    let asked = crate::reading::Agreed {
+        contract: schema,
+        rules: Vec::new(),
+    }
+    .fields();
+    let missing: Vec<String> = agreed
+        .fields()
+        .into_iter()
+        .filter(|field| !asked.contains(field))
+        .collect();
+    (!missing.is_empty()).then(|| {
+        format!(
+            "The input node's schema leaves out the agreed fields {}; use the agreed contract as it is.",
+            missing.join(", ")
+        )
+    })
 }
 
 /// What the engine accepts but a decision cannot do without: one request node, an answer node.
@@ -421,7 +476,14 @@ pub async fn draft(
         tokens += answer.tokens;
         let proposal: Proposal = serde_json::from_value(answer.value)
             .map_err(|err| ProposalError::Unreadable(err.to_string()))?;
-        let checks = check(runtime, &ask.decision_key, &proposal, sources).await;
+        let checks = check(
+            runtime,
+            &ask.decision_key,
+            &proposal,
+            sources,
+            ask.agreed.as_ref(),
+        )
+        .await;
         if first_checks.is_none() {
             first_checks = Some(checks.clone());
         }

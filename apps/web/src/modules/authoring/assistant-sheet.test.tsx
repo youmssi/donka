@@ -13,9 +13,12 @@ import {
   discardProposal,
   getProposal,
   listProposals,
+  confirmFields,
+  getReading,
   readConversation,
+  startReading,
 } from './authoring.service';
-import type { Proposal } from './schema';
+import type { Proposal, Reading } from './schema';
 
 vi.mock('./authoring.service', () => ({
   listProposals: vi.fn(),
@@ -25,6 +28,9 @@ vi.mock('./authoring.service', () => ({
   discardProposal: vi.fn(),
   readConversation: vi.fn(),
   askAssistant: vi.fn(),
+  startReading: vi.fn(),
+  getReading: vi.fn(),
+  confirmFields: vi.fn(),
 }));
 const policy: LibraryDocument = {
   id: 'd-1',
@@ -315,6 +321,99 @@ describe('AssistantSheet', () => {
     expect(read).toHaveBeenCalledWith('p-1', 'pr-1');
     expect(await within(sheet).findByText(/approves salaried applicants/i)).toBeInTheDocument();
   });
+
+  it('reads the documents section by section, then drafts with the data the editor confirmed', async () => {
+    const reading = (overrides: Partial<Reading> = {}): Reading => ({
+      id: 'r-1',
+      status: 'reading',
+      documents: [{ id: 'd-1', name: 'policy.md', version: 3 }],
+      requestedBy: { id: 'u-1', email: 'eddie@bank.example' },
+      requestedAt: '2026-12-25T09:00:00Z',
+      model: 'qwen3:8b',
+      sectionsTotal: 3,
+      sectionsRead: 1,
+      rules: 0,
+      fields: 0,
+      calls: 1,
+      inputTokens: 900,
+      outputTokens: 100,
+      seconds: 0,
+      ...overrides,
+    });
+    const read = reading({
+      status: 'ready',
+      sectionsRead: 3,
+      rules: 1,
+      fields: 1,
+      calls: 2,
+      sections: [
+        { reference: 'policy.md#1', heading: 'Credit policy', rules: [], data: [], skipped: true },
+        {
+          reference: 'policy.md#4',
+          heading: 'Eligibility',
+          rules: [{ condition: 'the applicant is under 21', action: 'decline' }],
+          data: ['applicant.age'],
+          skipped: false,
+        },
+        { reference: 'policy.md#5', heading: 'Contacts', rules: [], data: [], skipped: false },
+      ],
+      data: [
+        {
+          name: 'applicant.age',
+          type: 'integer',
+          unit: 'years',
+          values: [],
+          description: 'Age',
+          sections: ['policy.md#4'],
+        },
+      ],
+    });
+    vi.mocked(startReading).mockResolvedValue({ ok: true, data: reading() });
+    vi.mocked(getReading).mockResolvedValue({ ok: true, data: read });
+    vi.mocked(confirmFields).mockImplementation((_p, _r, fields) =>
+      Promise.resolve({ ok: true, data: { ...read, status: 'confirmed', confirmed: fields } }),
+    );
+    renderWithProviders(<AssistantSheet project={project('editor')} editable onAccepted={vi.fn()} />);
+    const sheet = await openSheet(/draft from documents/i);
+    await userEvent.type(within(sheet).getByLabelText('Decision key'), 'credit/salary-loan');
+    await userEvent.click(await within(sheet).findByRole('checkbox'));
+    await userEvent.type(within(sheet).getByLabelText(/what should the decision do/i), 'The salary loan eligibility.');
+    await userEvent.click(within(sheet).getByRole('button', { name: /read the documents section by section first/i }));
+    expect(startReading).toHaveBeenCalledWith('p-1', ['d-1']);
+
+    // While it reads: how far it has gone, and what it cost so far.
+    const panel = within(sheet).getByRole('region', { name: 'Section-by-section reading' });
+    expect(within(panel).getByText(/1 of 3 sections · 1 call · 1,000 tokens/)).toBeInTheDocument();
+    expect(within(panel).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '1');
+    expect(within(sheet).getByRole('button', { name: /confirm the data to ask for a proposal/i })).toBeDisabled();
+
+    // Once read: the rules section by section, and the data to confirm.
+    expect(
+      await within(panel).findByText('When the applicant is under 21: decline', {}, { timeout: 4000 }),
+    ).toBeInTheDocument();
+    expect(within(panel).getByText(/1 rule found in 1 section/)).toBeInTheDocument();
+    expect(within(panel).getByText('No rule in policy.md#5.')).toBeInTheDocument();
+    expect(within(panel).getByLabelText('Field name')).toHaveValue('applicant.age');
+    await userEvent.clear(within(panel).getByLabelText('Unit'));
+    await userEvent.type(within(panel).getByLabelText('Unit'), 'full years');
+    await userEvent.click(within(panel).getByRole('button', { name: 'Add a field' }));
+    const names = within(panel).getAllByLabelText('Field name');
+    await userEvent.type(names[1] as HTMLElement, 'applicant.monthlyIncome');
+    await userEvent.click(within(panel).getByRole('button', { name: 'Confirm the data' }));
+    expect(confirmFields).toHaveBeenCalledWith('p-1', 'r-1', [
+      expect.objectContaining({ name: 'applicant.age', type: 'integer', unit: 'full years' }),
+      expect.objectContaining({ name: 'applicant.monthlyIncome', type: 'string' }),
+    ]);
+    expect(await within(panel).findByRole('button', { name: 'Data confirmed' })).toBeDisabled();
+
+    await userEvent.click(within(sheet).getByRole('button', { name: /ask for a proposal/i }));
+    expect(ask).toHaveBeenCalledWith('p-1', {
+      request: 'The salary loan eligibility.',
+      decisionKey: 'credit/salary-loan',
+      documents: [],
+      readingId: 'r-1',
+    });
+  }, 15_000);
 
   it('is hidden when authoring is off', () => {
     licensed.authoring = false;

@@ -40,6 +40,7 @@ async fn a_good_proposal_scores_its_scenarios_sources_and_questions() {
     let (case, sources) = credit();
     let runtime = ZenRuntime::new(1);
     let ask = Ask {
+        agreed: None,
         request: case.request.clone(),
         decision_key: case.decision_key.clone(),
         current: None,
@@ -62,6 +63,7 @@ async fn a_corrected_proposal_is_valid_last_but_not_first() {
     let (case, sources) = credit();
     let runtime = ZenRuntime::new(1);
     let ask = Ask {
+        agreed: None,
         request: case.request.clone(),
         decision_key: case.decision_key.clone(),
         current: None,
@@ -106,4 +108,50 @@ async fn a_measure_that_falls_below_the_baseline_by_more_than_the_margin_is_repo
     assert_eq!(fell.len(), 1, "{fell:?}");
     assert!(fell[0].starts_with("scenarios passed:"), "{fell:?}");
     assert!(worse.regressions(&saved, 0.5).is_empty());
+}
+
+#[tokio::test]
+async fn the_reading_is_scored_by_the_rule_sections_and_the_scenarios_fields() {
+    let (case, sources) = credit();
+    let (client, _) = model(&[
+        r#"{"rules":[{"condition":"the applicant is under 21","action":"decline"}],"data":[{"name":"applicant.age","type":"integer","description":"Age"},{"name":"Applicant.MonthlyIncome","type":"number","description":"Income"}]}"#,
+    ])
+    .await;
+    let reading = reading::read(&client, &sources, &mut |_| {}).await.unwrap();
+    let mut result = CaseResult {
+        case: "credit".into(),
+        error: None,
+        valid_first: true,
+        valid_last: true,
+        attempts: 1,
+        scenarios_passed: 0,
+        scenarios: 0,
+        changes_sourced: 0,
+        changes: 0,
+        open_points_raised: 0,
+        open_points: 0,
+        seconds: 0.0,
+        input_tokens: 0,
+        output_tokens: 0,
+        rules_found: 0,
+        rule_sections: 0,
+        data_agreed: 0,
+        data: 0,
+        reading_calls: 0,
+    };
+    measure_reading(&case, &reading, &mut result);
+    // Every section answered a rule: each rule section counts.
+    assert_eq!(result.rules_found, case.rule_sections.len());
+    assert_eq!(result.rule_sections, case.rule_sections.len());
+    let fields = scenario_fields(&case);
+    assert!(fields.contains("applicant.age"), "{fields:?}");
+    assert_eq!(result.data, fields.len());
+    // `Applicant.MonthlyIncome` is `applicant.monthlyIncome`, case aside.
+    let named = ["applicant.age", "applicant.monthlyIncome"]
+        .iter()
+        .filter(|f| fields.contains(**f))
+        .count();
+    assert_eq!(result.data_agreed, named);
+    assert_eq!(result.reading_calls, reading.calls);
+    assert!(result.input_tokens > 0);
 }
