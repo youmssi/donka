@@ -167,7 +167,38 @@ pub async fn ask(
     ProjectAccess(access): ProjectAccess,
     ApiJson(req): ApiJson<ConversationQuestion>,
 ) -> Result<Json<ConversationExchange>, ApiError> {
-    let client = model(&state)?;
+    let asked = prepare(&state, &access, &req).await?;
+    let (reply, _, _) = conversation::ask(
+        &asked.client,
+        &asked.key,
+        asked.graph.as_ref(),
+        &asked.sources,
+        &asked.history,
+        &asked.question.text,
+    )
+    .await?;
+    Ok(Json(finish(&state, &access, asked, reply).await?))
+}
+
+/// A question checked and kept, with what the assistant reads to answer it.
+struct Asked {
+    client: donka_model::Client,
+    key: String,
+    graph: Option<serde_json::Value>,
+    sources: Vec<Source>,
+    headings: BTreeMap<String, String>,
+    chosen: Vec<Uuid>,
+    history: Vec<ChatMessage>,
+    question: ChatMessage,
+}
+
+/// Checks the question, gathers the graph and the documents' sections, and keeps the question.
+async fn prepare(
+    state: &AppState,
+    access: &donka_project::Access,
+    req: &ConversationQuestion,
+) -> Result<Asked, ApiError> {
+    let client = model(state)?;
     let key = donka_decision::check_key(&req.decision_key)?;
     let mut chosen: Vec<Uuid> = Vec::new();
     for id in &req.documents {
@@ -180,19 +211,19 @@ pub async fn ask(
     }
     let graph = match state
         .decisions
-        .list(&access)
+        .list(access)
         .await?
         .into_iter()
         .find(|d| d.key == key)
     {
-        Some(summary) => Some(state.decisions.get(&access, summary.id).await?.content),
+        Some(summary) => Some(state.decisions.get(access, summary.id).await?.content),
         None => None,
     };
     let mut documents = Vec::new();
     let mut sources = Vec::new();
     let mut headings = BTreeMap::new();
     for id in &chosen {
-        let (name, version, sections) = state.library.latest_sections(&access, *id).await?;
+        let (name, version, sections) = state.library.latest_sections(access, *id).await?;
         for section in sections {
             let source = Source {
                 document: name.clone(),
@@ -210,27 +241,46 @@ pub async fn ask(
             version,
         });
     }
-    let history = state.conversations.list(&access, &key).await?;
+    let mut history = state.conversations.list(access, &key).await?;
     let earlier = history.len().saturating_sub(conversation::HISTORY);
+    history.drain(..earlier);
     let question = state
         .conversations
         .question(
-            &access,
+            access,
             &key,
             &req.question,
             &documents,
             &client.settings().model,
         )
         .await?;
-    let (reply, _, _) = conversation::ask(
-        &client,
-        &key,
-        graph.as_ref(),
-        &sources,
-        &history[earlier..],
-        &question.text,
-    )
-    .await?;
+    Ok(Asked {
+        client,
+        key,
+        graph,
+        sources,
+        headings,
+        chosen,
+        history,
+        question,
+    })
+}
+
+/// Starts the proposal a change asks for, keeps the answer and returns the exchange.
+async fn finish(
+    state: &AppState,
+    access: &donka_project::Access,
+    asked: Asked,
+    reply: conversation::Reply,
+) -> Result<ConversationExchange, ApiError> {
+    let Asked {
+        client,
+        key,
+        headings,
+        chosen,
+        question,
+        ..
+    } = asked;
     let mut change_not_started = None;
     let mut proposal_id = None;
     if reply.kind == ReplyKind::Change {
@@ -243,18 +293,152 @@ pub async fn ask(
                 .change
                 .clone()
                 .unwrap_or_else(|| question.text.clone());
-            proposal_id =
-                Some(start(&state, &access, &client, &key, &request, chosen, None).await?);
+            proposal_id = Some(start(state, access, &client, &key, &request, chosen, None).await?);
         }
     }
     let answer = state
         .conversations
-        .answer(&access, &key, &reply, headings, proposal_id)
+        .answer(access, &key, &reply, headings, proposal_id)
         .await?;
-    let emails = emails(&state, [question.author]).await?;
-    Ok(Json(ConversationExchange {
+    let emails = emails(state, [question.author]).await?;
+    Ok(ConversationExchange {
         question: message(&emails, question),
         answer: message(&emails, answer),
         change_not_started,
-    }))
+    })
+}
+
+/// The header that tells the AI SDK's `useChat` the body is its UI message stream.
+const UI_STREAM_HEADER: &str = "x-vercel-ai-ui-message-stream";
+
+/// One server-sent event of the UI message stream.
+fn event(value: serde_json::Value) -> axum::response::sse::Event {
+    axum::response::sse::Event::default().data(value.to_string())
+}
+
+/// An error as the stream's `error` part: its text is the error body the JSON route returns, so
+/// a client reads the same code (`ASSISTANT_UNAVAILABLE`, …).
+async fn error_part(error: ApiError) -> serde_json::Value {
+    use axum::response::IntoResponse;
+    let body = axum::body::to_bytes(error.into_response().into_body(), 64 * 1024)
+        .await
+        .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
+        .unwrap_or_default();
+    serde_json::json!({ "type": "error", "errorText": body })
+}
+
+/// [`ask`], with the answer written as the model writes it (DNK-119): the body is the AI SDK's UI
+/// message stream (server-sent events), which `useChat` reads. It sends the kept question as a
+/// `data-question` part, the answer's text as `text-delta` parts (a model that starts again ends
+/// the text and starts a new one, after a `data-restart` part), then the exchange as a
+/// `data-exchange` part, exactly what the JSON route returns. A problem found before the model is
+/// asked is the JSON route's error and status; one after is an `error` part. Closing the
+/// connection stops the model; the question stays, as when the model does not answer.
+#[utoipa::path(
+    post,
+    path = "/projects/{project_id}/conversation/stream",
+    tag = "proposals",
+    params(("project_id" = Uuid, Path)),
+    request_body = ConversationQuestion,
+    responses(
+        (status = 200, description = "The AI SDK UI message stream (text/event-stream): start, data-question, text-start, text-delta…, text-end, data-exchange (a ConversationExchange), finish, then [DONE]; or an error part whose errorText is an error body", content_type = "text/event-stream", body = String),
+        (status = 400, description = "An empty or long question, an invalid key, more than 10 documents (INVALID_REQUEST)", body = ErrorBody),
+        (status = 403, description = "Authoring is off (MODULE_NOT_LICENSED, MODULE_OFF)", body = ErrorBody),
+        (status = 404, description = "A document is not in the library (DOCUMENT_NOT_FOUND)", body = ErrorBody),
+    )
+)]
+pub async fn ask_stream(
+    State(state): State<AppState>,
+    ProjectAccess(access): ProjectAccess,
+    ApiJson(req): ApiJson<ConversationQuestion>,
+) -> Result<axum::response::Response, ApiError> {
+    use axum::response::sse::{Event, KeepAlive, Sse};
+    use axum::response::IntoResponse;
+    use conversation::Written;
+    use serde_json::json;
+
+    let asked = prepare(&state, &access, &req).await?;
+    let emails = emails(&state, [asked.question.author]).await?;
+    let (tx, rx) = tokio::sync::mpsc::unbounded_channel::<Event>();
+    let message_id = Uuid::new_v4();
+    let _ = tx.send(event(json!({ "type": "start", "messageId": message_id })));
+    let question = message(&emails, asked.question.clone());
+    let _ = tx.send(event(json!({ "type": "data-question", "data": question })));
+    tokio::spawn(async move {
+        let mut part = 0u32;
+        let mut text_id = format!("{message_id}-{part}");
+        let _ = tx.send(event(json!({ "type": "text-start", "id": text_id })));
+        let answered = {
+            let sender = tx.clone();
+            let mut on = |written: Written<'_>| match written {
+                Written::Text(delta) => {
+                    let _ = sender.send(event(
+                        json!({ "type": "text-delta", "id": text_id, "delta": delta }),
+                    ));
+                }
+                Written::Restart => {
+                    let _ = sender.send(event(json!({ "type": "text-end", "id": text_id })));
+                    let _ = sender.send(event(
+                        json!({ "type": "data-restart", "data": {}, "transient": true }),
+                    ));
+                    part += 1;
+                    text_id = format!("{message_id}-{part}");
+                    let _ = sender.send(event(json!({ "type": "text-start", "id": text_id })));
+                }
+            };
+            let asking = conversation::ask_streaming(
+                &asked.client,
+                &asked.key,
+                asked.graph.as_ref(),
+                &asked.sources,
+                &asked.history,
+                &asked.question.text,
+                &mut on,
+            );
+            tokio::select! {
+                answered = asking => Some(answered),
+                () = tx.closed() => None,
+            }
+        };
+        let text_id = format!("{message_id}-{part}");
+        let Some(answered) = answered else {
+            tracing::info!("the reader left; the assistant was stopped");
+            return;
+        };
+        let _ = tx.send(event(json!({ "type": "text-end", "id": text_id })));
+        let done = match answered {
+            Ok((reply, _, _)) => finish(&state, &access, asked, reply).await,
+            Err(err) => Err(err.into()),
+        };
+        match done {
+            Ok(exchange) => {
+                let _ = tx.send(event(json!({ "type": "data-exchange", "data": exchange })));
+                let _ = tx.send(event(json!({ "type": "finish" })));
+            }
+            Err(err) => {
+                let _ = tx.send(event(error_part(err).await));
+            }
+        }
+        let _ = tx.send(Event::default().data("[DONE]"));
+    });
+    let stream = futures_util::stream::unfold(rx, |mut rx| async move {
+        rx.recv()
+            .await
+            .map(|event| (Ok::<_, std::convert::Infallible>(event), rx))
+    });
+    let mut response = Sse::new(stream)
+        .keep_alive(KeepAlive::default())
+        .into_response();
+    let headers = response.headers_mut();
+    headers.insert(UI_STREAM_HEADER, axum::http::HeaderValue::from_static("v1"));
+    headers.insert(
+        axum::http::header::CACHE_CONTROL,
+        axum::http::HeaderValue::from_static("no-cache"),
+    );
+    // Proxies such as nginx would hold the answer until it is whole.
+    headers.insert(
+        "x-accel-buffering",
+        axum::http::HeaderValue::from_static("no"),
+    );
+    Ok(response)
 }

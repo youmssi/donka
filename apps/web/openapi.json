@@ -10503,6 +10503,78 @@
         ]
       }
     },
+    "/projects/{project_id}/conversation/stream": {
+      "post": {
+        "operationId": "ask_stream",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConversationQuestion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The AI SDK UI message stream (text/event-stream): start, data-question, text-start, text-delta…, text-end, data-exchange (a ConversationExchange), finish, then [DONE]; or an error part whose errorText is an error body"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "An empty or long question, an invalid key, more than 10 documents (INVALID_REQUEST)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Authoring is off (MODULE_NOT_LICENSED, MODULE_OFF)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A document is not in the library (DOCUMENT_NOT_FOUND)"
+          }
+        },
+        "summary": "[`ask`], with the answer written as the model writes it (DNK-119): the body is the AI SDK's UI\nmessage stream (server-sent events), which `useChat` reads. It sends the kept question as a\n`data-question` part, the answer's text as `text-delta` parts (a model that starts again ends\nthe text and starts a new one, after a `data-restart` part), then the exchange as a\n`data-exchange` part, exactly what the JSON route returns. A problem found before the model is\nasked is the JSON route's error and status; one after is an `error` part. Closing the\nconnection stops the model; the question stays, as when the model does not answer.",
+        "tags": [
+          "proposals"
+        ]
+      }
+    },
     "/projects/{project_id}/decision-log": {
       "get": {
         "operationId": "search",

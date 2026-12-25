@@ -400,6 +400,7 @@ pub fn router(state: AppState, api_base_path: &str, web_dir: Option<&Path>) -> R
             routes::conversations::read,
             routes::conversations::ask
         ))
+        .routes(routes!(routes::conversations::ask_stream))
         .routes(routes!(
             routes::analysis::start,
             routes::analysis::latest_for_approval

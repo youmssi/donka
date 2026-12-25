@@ -20,6 +20,11 @@
 //! - a busy or briefly unreachable endpoint (HTTP 408, 429, 500, 502, 503, 504, 529, or a refused
 //!   connection) is asked again after a wait, `Retry-After` when it says one;
 //! - a reasoning model's thinking (`<think>…</think>`) is left out of the answer.
+//!
+//! [`Client::ask_json_streaming`] asks the same way with the endpoint's streamed answer
+//! (server-sent events on both protocols), and hands each piece of text to the caller as it
+//! arrives, so a person sees an answer being written; [`streamed_field`] reads a string field of
+//! the JSON written so far. An endpoint that answers in one piece instead is read as one piece.
 
 use reqwest::Url;
 use serde_json::{json, Value};
@@ -127,6 +132,19 @@ pub struct Structured {
     /// The tokens of every request it took.
     pub tokens: Tokens,
 }
+
+/// What a streamed request reports as it goes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Streamed<'a> {
+    /// A request starts: the text of an earlier one (a retry, or an answer that did not match
+    /// the schema) is no longer the answer.
+    Restart,
+    /// The next piece of the answer's text, as the endpoint sent it.
+    Text(&'a str),
+}
+
+/// Where a streamed request reports, when there is one.
+pub type OnStream<'a> = Option<&'a mut (dyn FnMut(Streamed<'_>) + Send)>;
 
 #[derive(Debug, thiserror::Error)]
 pub enum ModelError {
@@ -290,7 +308,7 @@ impl Client {
         prompt: &str,
         limit: Option<u32>,
     ) -> Result<Answer, ModelError> {
-        self.send(system, &[Message::user(prompt)], limit, None)
+        self.send(system, &[Message::user(prompt)], limit, None, &mut None)
             .await
     }
 
@@ -304,12 +322,31 @@ impl Client {
     ) -> Result<Answer, ModelError> {
         let mut message = Message::user(prompt);
         message.images.push(image);
-        self.send(system, &[message], limit, None).await
+        self.send(system, &[message], limit, None, &mut None).await
     }
 
     /// Asks for JSON matching `request.schema`. An answer that is not JSON, or does not match,
     /// goes back to the model with what is wrong, up to `request.attempts` requests in all.
     pub async fn ask_json(&self, request: &JsonRequest<'_>) -> Result<Structured, ModelError> {
+        self.structured(request, &mut None).await
+    }
+
+    /// [`Client::ask_json`], with the endpoint's streamed answer: `on` gets
+    /// [`Streamed::Restart`] when each request starts and [`Streamed::Text`] for each piece of
+    /// the answer as it arrives. The result is checked exactly as [`Client::ask_json`] checks it.
+    pub async fn ask_json_streaming(
+        &self,
+        request: &JsonRequest<'_>,
+        on: &mut (dyn FnMut(Streamed<'_>) + Send),
+    ) -> Result<Structured, ModelError> {
+        self.structured(request, &mut Some(on)).await
+    }
+
+    async fn structured(
+        &self,
+        request: &JsonRequest<'_>,
+        on: &mut OnStream<'_>,
+    ) -> Result<Structured, ModelError> {
         let validator = jsonschema::draft7::new(request.schema)
             .map_err(|err| ModelError::InvalidSchema(err.to_string()))?;
         let system = format!(
@@ -328,6 +365,7 @@ impl Client {
                     &messages,
                     None,
                     Some((request.name, request.schema)),
+                    on,
                 )
                 .await?;
             tokens += answer.tokens;
@@ -367,11 +405,12 @@ impl Client {
         messages: &[Message],
         limit: Option<u32>,
         json_schema: Option<(&str, &Value)>,
+        on: &mut OnStream<'_>,
     ) -> Result<Answer, ModelError> {
         loop {
             let mode = self.json_mode.load(Ordering::Relaxed);
             match self
-                .send_retrying(system, messages, limit, json_schema, mode)
+                .send_retrying(system, messages, limit, json_schema, mode, on)
                 .await
             {
                 // An OpenAI-compatible endpoint that refuses a structured-output format is asked
@@ -405,12 +444,13 @@ impl Client {
         limit: Option<u32>,
         json_schema: Option<(&str, &Value)>,
         mode: u8,
+        on: &mut OnStream<'_>,
     ) -> Result<Answer, ModelError> {
         let mut delay = self.retry_delay;
         let mut retry = 0;
         loop {
             match self
-                .send_once(system, messages, limit, json_schema, mode)
+                .send_once(system, messages, limit, json_schema, mode, on)
                 .await
             {
                 Err(Failure::Transient(_, wait)) if retry < RETRIES => {
@@ -437,12 +477,19 @@ impl Client {
         limit: Option<u32>,
         json_schema: Option<(&str, &Value)>,
         mode: u8,
+        on: &mut OnStream<'_>,
     ) -> Result<Answer, Failure> {
+        let stream = on.is_some();
+        if let Some(on) = on.as_deref_mut() {
+            on(Streamed::Restart);
+        }
         let request = match self.settings.protocol {
             Protocol::Anthropic => {
-                self.anthropic_request(system, messages, limit.unwrap_or(MAX_TOKENS))
+                self.anthropic_request(system, messages, limit.unwrap_or(MAX_TOKENS), stream)
             }
-            Protocol::OpenAi => self.openai_request(system, messages, limit, json_schema, mode),
+            Protocol::OpenAi => {
+                self.openai_request(system, messages, limit, json_schema, mode, stream)
+            }
         };
         let response = request.send().await.map_err(|err| {
             tracing::warn!(error = %err, "language model unreachable");
@@ -470,6 +517,22 @@ impl Client {
                 Failure::Final(ModelError::Status(status.as_u16()))
             });
         }
+        let events = response
+            .headers()
+            .get(reqwest::header::CONTENT_TYPE)
+            .and_then(|value| value.to_str().ok())
+            .is_some_and(|value| value.starts_with("text/event-stream"));
+        if let (Some(on), true) = (on.as_deref_mut(), events) {
+            let answer = self
+                .read_stream(response, on)
+                .await
+                .map_err(Failure::Final)?;
+            return Ok(Answer {
+                model: answer.model.unwrap_or_else(|| self.settings.model.clone()),
+                text: answer.text,
+                tokens: answer.tokens,
+            });
+        }
         let body: Value = response.json().await.map_err(|err| {
             tracing::warn!(error = %err, "language model answered something other than JSON");
             Failure::Final(ModelError::Unreadable)
@@ -479,6 +542,10 @@ impl Client {
             Protocol::OpenAi => read_openai(&body),
         }
         .map_err(Failure::Final)?;
+        // An endpoint that does not stream gave the whole answer at once.
+        if let Some(on) = on.as_deref_mut() {
+            on(Streamed::Text(&answer.text));
+        }
         Ok(Answer {
             model: answer.model.unwrap_or_else(|| self.settings.model.clone()),
             text: answer.text,
@@ -486,11 +553,47 @@ impl Client {
         })
     }
 
+    /// Reads a streamed answer (server-sent events), handing each piece of text to `on`.
+    async fn read_stream(
+        &self,
+        mut response: reqwest::Response,
+        on: &mut (dyn FnMut(Streamed<'_>) + Send),
+    ) -> Result<Read, ModelError> {
+        let mut events = Events::new(self.settings.protocol);
+        let mut pending: Vec<u8> = Vec::new();
+        loop {
+            let chunk = response.chunk().await.map_err(|err| {
+                tracing::warn!(error = %err, "language model stream broke off");
+                ModelError::Unreachable
+            })?;
+            let Some(chunk) = chunk else { break };
+            pending.extend_from_slice(&chunk);
+            while let Some(end) = pending.iter().position(|byte| *byte == b'\n') {
+                let line: Vec<u8> = pending.drain(..=end).collect();
+                let line = String::from_utf8_lossy(&line);
+                if let Some(text) = events.line(line.trim_end_matches(['\r', '\n']))? {
+                    on(Streamed::Text(&text));
+                }
+            }
+            if events.done {
+                break;
+            }
+        }
+        if !pending.is_empty() {
+            let line = String::from_utf8_lossy(&pending).into_owned();
+            if let Some(text) = events.line(line.trim_end())? {
+                on(Streamed::Text(&text));
+            }
+        }
+        read(events.text, events.model.as_deref(), events.tokens)
+    }
+
     fn anthropic_request(
         &self,
         system: &str,
         messages: &[Message],
         max_tokens: u32,
+        stream: bool,
     ) -> reqwest::RequestBuilder {
         let mut body = json!({
             "model": self.settings.model,
@@ -498,6 +601,9 @@ impl Client {
             "system": system,
             "messages": messages_json(messages, Protocol::Anthropic),
         });
+        if stream {
+            body["stream"] = json!(true);
+        }
         let mut request = self
             .http
             .post(&self.settings.url)
@@ -517,10 +623,14 @@ impl Client {
         limit: Option<u32>,
         json_schema: Option<(&str, &Value)>,
         mode: u8,
+        stream: bool,
     ) -> reqwest::RequestBuilder {
         let mut all = vec![json!({ "role": "system", "content": system })];
         all.extend(messages_json(messages, Protocol::OpenAi));
         let mut body = json!({ "model": self.settings.model, "messages": all });
+        if stream {
+            body["stream"] = json!(true);
+        }
         if let Some(limit) = limit {
             body["max_tokens"] = json!(limit);
         }
@@ -640,6 +750,198 @@ pub fn parse_json(text: &str) -> Option<Value> {
         }
     }
     None
+}
+
+/// A streamed answer being read, one server-sent event line at a time: OpenAI-compatible
+/// `data: {"choices":[{"delta":{"content":…}}]}` lines ending with `data: [DONE]`, or the
+/// Messages API's `message_start`, `content_block_delta`, `message_delta` and `message_stop`.
+struct Events {
+    protocol: Protocol,
+    text: String,
+    model: Option<String>,
+    tokens: Tokens,
+    done: bool,
+}
+
+impl Events {
+    fn new(protocol: Protocol) -> Self {
+        Self {
+            protocol,
+            text: String::new(),
+            model: None,
+            tokens: Tokens::default(),
+            done: false,
+        }
+    }
+
+    /// Reads one line; returns the text it adds, if any.
+    fn line(&mut self, line: &str) -> Result<Option<String>, ModelError> {
+        let Some(data) = line.strip_prefix("data:") else {
+            return Ok(None);
+        };
+        let data = data.trim();
+        if data == "[DONE]" {
+            self.done = true;
+            return Ok(None);
+        }
+        let Ok(event) = serde_json::from_str::<Value>(data) else {
+            return Ok(None);
+        };
+        let piece = match self.protocol {
+            Protocol::OpenAi => self.openai(&event)?,
+            Protocol::Anthropic => self.anthropic(&event)?,
+        };
+        Ok(piece.filter(|text| !text.is_empty()).inspect(|text| {
+            self.text.push_str(text);
+        }))
+    }
+
+    fn openai(&mut self, event: &Value) -> Result<Option<String>, ModelError> {
+        if let Some(model) = event["model"].as_str() {
+            self.model = Some(model.to_owned());
+        }
+        if event["usage"].is_object() {
+            self.tokens = tokens_of(event);
+        }
+        if event["error"].is_object() {
+            return Err(ModelError::Unreadable);
+        }
+        let choice = &event["choices"][0];
+        if choice["finish_reason"] == "content_filter" || choice["delta"]["refusal"].is_string() {
+            return Err(ModelError::Declined);
+        }
+        Ok(choice["delta"]["content"].as_str().map(str::to_owned))
+    }
+
+    fn anthropic(&mut self, event: &Value) -> Result<Option<String>, ModelError> {
+        match event["type"].as_str() {
+            Some("message_start") => {
+                let message = &event["message"];
+                self.model = message["model"].as_str().map(str::to_owned);
+                self.tokens.input = message["usage"]["input_tokens"].as_u64().unwrap_or(0);
+                Ok(None)
+            }
+            Some("content_block_delta") if event["delta"]["type"] == "text_delta" => {
+                Ok(event["delta"]["text"].as_str().map(str::to_owned))
+            }
+            Some("message_delta") => {
+                if event["delta"]["stop_reason"] == "refusal" {
+                    return Err(ModelError::Declined);
+                }
+                if let Some(output) = event["usage"]["output_tokens"].as_u64() {
+                    self.tokens.output = output;
+                }
+                Ok(None)
+            }
+            Some("message_stop") => {
+                self.done = true;
+                Ok(None)
+            }
+            Some("error") => Err(ModelError::Unreadable),
+            _ => Ok(None),
+        }
+    }
+}
+
+/// A top-level string field of the JSON object a model has written so far, as far as it goes:
+/// the text a person can read while the rest is still coming. A reasoning model's thinking and
+/// anything before the object (words, a Markdown fence) are skipped; an escape cut in the middle
+/// is left for the next piece.
+pub fn streamed_field(written: &str, field: &str) -> Option<String> {
+    let written = without_thinking(written);
+    let start = written.find('{')?;
+    let mut chars = written[start + 1..].chars().peekable();
+    let mut depth = 1usize;
+    let mut expecting_key = true;
+    loop {
+        let c = chars.next()?;
+        match c {
+            '"' => {
+                let (value, closed) = read_string(&mut chars);
+                if depth == 1 && expecting_key {
+                    if !closed {
+                        return None;
+                    }
+                    // Skip to the value.
+                    while chars.peek().is_some_and(|c| c.is_whitespace() || *c == ':') {
+                        chars.next();
+                    }
+                    if value == field {
+                        if chars.peek() != Some(&'"') {
+                            return None;
+                        }
+                        chars.next();
+                        return Some(read_string(&mut chars).0);
+                    }
+                    expecting_key = false;
+                } else if !closed {
+                    return None;
+                }
+            }
+            '{' | '[' => depth += 1,
+            '}' | ']' => {
+                depth = depth.checked_sub(1)?;
+                if depth == 0 {
+                    return None;
+                }
+            }
+            ',' if depth == 1 => expecting_key = true,
+            _ => {}
+        }
+    }
+}
+
+/// A JSON string after its opening quote: what it holds so far, and whether it closed.
+fn read_string(chars: &mut std::iter::Peekable<std::str::Chars<'_>>) -> (String, bool) {
+    let mut value = String::new();
+    while let Some(c) = chars.next() {
+        match c {
+            '"' => return (value, true),
+            '\\' => match chars.next() {
+                Some('n') => value.push('\n'),
+                Some('t') => value.push('\t'),
+                Some('r') => value.push('\r'),
+                Some('b') => value.push('\u{8}'),
+                Some('f') => value.push('\u{c}'),
+                Some('u') => {
+                    let hex: String = chars.by_ref().take(4).collect();
+                    if hex.len() < 4 {
+                        return (value, false);
+                    }
+                    match u32::from_str_radix(&hex, 16).ok().and_then(char::from_u32) {
+                        Some(decoded) => value.push(decoded),
+                        // Half of a surrogate pair: the pair is read when it is whole.
+                        None => {
+                            if chars.peek() == Some(&'\\') {
+                                chars.next();
+                                if chars.next() != Some('u') {
+                                    return (value, false);
+                                }
+                                let low: String = chars.by_ref().take(4).collect();
+                                let pair = u32::from_str_radix(&hex, 16)
+                                    .ok()
+                                    .zip(u32::from_str_radix(&low, 16).ok());
+                                match pair.and_then(|(high, low)| {
+                                    char::from_u32(
+                                        0x10000 + ((high - 0xD800) << 10) + (low - 0xDC00),
+                                    )
+                                }) {
+                                    Some(decoded) => value.push(decoded),
+                                    None => return (value, false),
+                                }
+                            } else {
+                                return (value, false);
+                            }
+                        }
+                    }
+                }
+                Some(other) => value.push(other),
+                None => return (value, false),
+            },
+            other => value.push(other),
+        }
+    }
+    (value, false)
 }
 
 struct Read {

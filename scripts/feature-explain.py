@@ -137,6 +137,8 @@ class Handler(BaseHTTPRequestHandler):
         if not answers:
             return self.reply(503, {"error": "no answer recorded for this case"})
         answer = answers[min(count, len(answers)) - 1]
+        if body.get("stream") is True:
+            return self.stream(answer, anthropic)
         usage = {"input_tokens": 900, "output_tokens": 300}
         if anthropic:
             return self.reply(200, {
@@ -150,6 +152,37 @@ class Handler(BaseHTTPRequestHandler):
             "choices": [{"finish_reason": "stop", "message": {"content": answer}}],
             "usage": {"prompt_tokens": 900, "completion_tokens": 300},
         })
+
+    def stream(self, answer, anthropic):
+        """The answer as the endpoint streams it (DNK-119): server-sent events, a few characters
+        at a time, in the protocol's own form."""
+        pieces = [answer[i:i + 12] for i in range(0, len(answer), 12)]
+        if anthropic:
+            events = [("message_start", {"type": "message_start", "message": {
+                "model": "feature-authoring-model", "usage": {"input_tokens": 900, "output_tokens": 0}}})]
+            events.append(("content_block_start", {"type": "content_block_start", "index": 0,
+                                                   "content_block": {"type": "text", "text": ""}}))
+            events += [("content_block_delta", {"type": "content_block_delta", "index": 0,
+                                                "delta": {"type": "text_delta", "text": piece}}) for piece in pieces]
+            events.append(("content_block_stop", {"type": "content_block_stop", "index": 0}))
+            events.append(("message_delta", {"type": "message_delta", "delta": {"stop_reason": "end_turn"},
+                                             "usage": {"output_tokens": 300}}))
+            events.append(("message_stop", {"type": "message_stop"}))
+            lines = [f"event: {name}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n" for name, data in events]
+        else:
+            chunks = [{"model": "feature-authoring-model",
+                       "choices": [{"index": 0, "delta": {"content": piece}}]} for piece in pieces]
+            chunks.append({"model": "feature-authoring-model",
+                           "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}],
+                           "usage": {"prompt_tokens": 900, "completion_tokens": 300}})
+            lines = [f"data: {json.dumps(chunk, ensure_ascii=False)}\n\n" for chunk in chunks]
+            lines.append("data: [DONE]\n\n")
+        data = "".join(lines).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
 
 
 if __name__ == "__main__":

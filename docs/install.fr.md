@@ -473,6 +473,22 @@ aussi fondée que les autres. Docling ne dit pas à quel point sa reconnaissance
 signalement se fonde sur le texte obtenu, pas sur un score de confiance. Les documents restent
 scellés et audités comme avant ; l'audit nomme le lecteur et les pages signalées.
 
+### Les réponses de l'assistant au fil de l'eau (DNK-119)
+
+L'assistant affiche sa réponse à mesure que le modèle l'écrit : avec un modèle local sur un
+processeur ordinaire, une réponse prend 30 à 60 secondes, et les premiers mots arrivent en une ou
+deux secondes. Studio demande au modèle une réponse en flux (l'API Messages comme le protocole
+compatible OpenAI le permettent) et la transmet en événements serveur, au format de flux de
+messages de l'AI SDK (`POST /api/v1/projects/{id}/conversation/stream`). Il vérifie toujours la
+réponse entière avant de la garder, et l'écran affiche alors la réponse gardée avec ses sources.
+**Arrêter** ferme la connexion et Studio cesse d'interroger le modèle ; la question reste dans la
+conversation.
+
+Un proxy inverse devant Studio doit transmettre les événements au fil de l'eau plutôt que garder
+la réponse jusqu'à la fin. Studio envoie `X-Accel-Buffering: no`, que nginx respecte ; pour un
+autre proxy, désactivez la mise en mémoire tampon des réponses sur ce chemin. Son délai de lecture
+doit aussi dépasser la réponse la plus lente du modèle (`DONKA_EXPLAIN_TIMEOUT_SECONDS`).
+
 ## 2. Test de fumée après chaque déploiement
 
 `scripts/smoke.sh` vérifie que Studio répond et joint sa base de données, que le moteur de
