@@ -4,13 +4,14 @@
 //!
 //! Messages are kept per decision key with who asked; any member reads them; every question is
 //! audited with the documents sent to the model. The text is sealed, since it quotes the documents.
+//! [`ask_streaming`] hands the answer's text over as the model writes it (DNK-119).
 
 use crate::proposal::Source;
 use crate::proposals::DocumentRef;
 use chrono::{DateTime, Utc};
 use donka_audit::{Action, Event};
 use donka_db::PgPool;
-use donka_model::{Client, JsonRequest, ModelError, Tokens};
+use donka_model::{streamed_field, Client, JsonRequest, ModelError, Streamed, Structured, Tokens};
 use donka_project::{Access, ProjectError};
 use donka_shared::cipher::{Cipher, CipherError, Sealed};
 use donka_shared::clock::Clock;
@@ -212,15 +213,74 @@ pub async fn ask(
 ) -> Result<(Reply, Tokens, String), ConversationError> {
     let schema = schema();
     let text = prompt(decision_key, graph, sources, history, question);
+    let answer = model.ask_json(&request(&text, &schema)).await?;
+    read_reply(answer, graph, sources, question)
+}
+
+/// What [`ask_streaming`] reports while the answer is written.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Written<'a> {
+    /// The text shown so far is not the answer: the model is asked again.
+    Restart,
+    /// The next words of the answer's text.
+    Text(&'a str),
+}
+
+/// [`ask`], with the answer's text handed to `on` as the model writes it (DNK-119), so the person
+/// reads it while the rest comes. The reply is checked and returned exactly as [`ask`] returns it.
+pub async fn ask_streaming(
+    model: &Client,
+    decision_key: &str,
+    graph: Option<&Value>,
+    sources: &[Source],
+    history: &[ChatMessage],
+    question: &str,
+    on: &mut (dyn FnMut(Written<'_>) + Send),
+) -> Result<(Reply, Tokens, String), ConversationError> {
+    let schema = schema();
+    let text = prompt(decision_key, graph, sources, history, question);
+    let mut written = String::new();
+    let mut shown = 0usize;
+    let mut adapter = |event: Streamed<'_>| match event {
+        Streamed::Restart => {
+            written.clear();
+            if shown > 0 {
+                shown = 0;
+                on(Written::Restart);
+            }
+        }
+        Streamed::Text(piece) => {
+            written.push_str(piece);
+            if let Some(answer) = streamed_field(&written, "text") {
+                if answer.len() > shown && answer.is_char_boundary(shown) {
+                    on(Written::Text(&answer[shown..]));
+                    shown = answer.len();
+                }
+            }
+        }
+    };
     let answer = model
-        .ask_json(&JsonRequest {
-            system: SYSTEM,
-            prompt: &text,
-            schema: &schema,
-            name: "reply",
-            attempts: 2,
-        })
+        .ask_json_streaming(&request(&text, &schema), &mut adapter)
         .await?;
+    read_reply(answer, graph, sources, question)
+}
+
+fn request<'a>(prompt: &'a str, schema: &'a Value) -> JsonRequest<'a> {
+    JsonRequest {
+        system: SYSTEM,
+        prompt,
+        schema,
+        name: "reply",
+        attempts: 2,
+    }
+}
+
+fn read_reply(
+    answer: Structured,
+    graph: Option<&Value>,
+    sources: &[Source],
+    question: &str,
+) -> Result<(Reply, Tokens, String), ConversationError> {
     let mut reply: Reply = serde_json::from_value(answer.value)
         .map_err(|err| ConversationError::Unreadable(err.to_string()))?;
     reply.sources = known_sources(&reply.sources, graph, sources);

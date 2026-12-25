@@ -425,3 +425,190 @@ async fn a_reasoning_models_thinking_is_left_out_of_the_answer() {
     assert_eq!(structured.value["threshold"], 150_000);
     assert_eq!(structured.attempts, 1);
 }
+
+/// A fake endpoint that streams each recorded answer as server-sent events, split in pieces of
+/// `size` characters, the last answer again once spent; it records each request's body.
+async fn serve_stream(
+    protocol: Protocol,
+    answers: Vec<String>,
+    size: usize,
+) -> (String, Arc<Mutex<Vec<Value>>>) {
+    #[derive(Clone)]
+    struct Streaming {
+        protocol: Protocol,
+        answers: Arc<Vec<String>>,
+        size: usize,
+        seen: Arc<Mutex<Vec<Value>>>,
+    }
+    async fn stream(
+        State(endpoint): State<Streaming>,
+        Json(body): Json<Value>,
+    ) -> axum::response::Response {
+        let index = {
+            let mut seen = endpoint.seen.lock().unwrap();
+            seen.push(body);
+            seen.len() - 1
+        };
+        let answer = endpoint
+            .answers
+            .get(index)
+            .or_else(|| endpoint.answers.last())
+            .unwrap();
+        let pieces: Vec<String> = answer
+            .chars()
+            .collect::<Vec<_>>()
+            .chunks(endpoint.size)
+            .map(|chunk| chunk.iter().collect())
+            .collect();
+        let mut events = String::new();
+        match endpoint.protocol {
+            Protocol::OpenAi => {
+                for piece in &pieces {
+                    let event = json!({ "model": "qwen3:8b",
+                        "choices": [{ "index": 0, "delta": { "content": piece } }] });
+                    events.push_str(&format!("data: {event}\n\n"));
+                }
+                let usage = json!({ "model": "qwen3:8b", "choices": [],
+                    "usage": { "prompt_tokens": 150, "completion_tokens": 30 } });
+                events.push_str(&format!("data: {usage}\n\ndata: [DONE]\n\n"));
+            }
+            Protocol::Anthropic => {
+                let start = json!({ "type": "message_start", "message": { "model": "claude-test",
+                    "usage": { "input_tokens": 120, "output_tokens": 1 } } });
+                events.push_str(&format!("event: message_start\ndata: {start}\n\n"));
+                for piece in &pieces {
+                    let event = json!({ "type": "content_block_delta", "index": 0,
+                        "delta": { "type": "text_delta", "text": piece } });
+                    events.push_str(&format!("event: content_block_delta\ndata: {event}\n\n"));
+                }
+                let delta = json!({ "type": "message_delta",
+                    "delta": { "stop_reason": "end_turn" }, "usage": { "output_tokens": 40 } });
+                events.push_str(&format!("event: message_delta\ndata: {delta}\n\n"));
+                events.push_str("event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n");
+            }
+        }
+        axum::response::Response::builder()
+            .header("content-type", "text/event-stream")
+            .body(axum::body::Body::from(events))
+            .unwrap()
+    }
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let app = Router::new()
+        .route("/v1/endpoint", post(stream))
+        .with_state(Streaming {
+            protocol,
+            answers: Arc::new(answers),
+            size,
+            seen: seen.clone(),
+        });
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    (format!("http://{address}/v1/endpoint"), seen)
+}
+
+/// What a streamed request reported: the pieces of each request, a new list at each restart.
+fn recorder() -> (
+    Arc<Mutex<Vec<Vec<String>>>>,
+    impl FnMut(Streamed<'_>) + Send,
+) {
+    let seen: Arc<Mutex<Vec<Vec<String>>>> = Arc::new(Mutex::new(Vec::new()));
+    let record = seen.clone();
+    (seen, move |event: Streamed<'_>| {
+        let mut seen = record.lock().unwrap();
+        match event {
+            Streamed::Restart => seen.push(Vec::new()),
+            Streamed::Text(text) => seen.last_mut().unwrap().push(text.to_owned()),
+        }
+    })
+}
+
+#[tokio::test]
+async fn a_streamed_answer_arrives_in_pieces_and_is_checked_as_a_whole() {
+    let answer = "{\"threshold\": 1500000, \"reason\": \"Section 3.2 sets 1,500,000 GNF.\"}";
+    for protocol in [Protocol::OpenAi, Protocol::Anthropic] {
+        let (url, seen) = serve_stream(protocol, vec![answer.to_owned()], 7).await;
+        let schema = schema();
+        let (pieces, mut on) = recorder();
+        let structured = client(&url, protocol)
+            .ask_json_streaming(&request(&schema), &mut on)
+            .await
+            .unwrap();
+        assert_eq!(structured.value["threshold"], 1_500_000);
+        assert_eq!(structured.attempts, 1);
+        let pieces = pieces.lock().unwrap();
+        assert_eq!(pieces.len(), 1);
+        assert!(pieces[0].len() > 5, "{protocol:?} came in one piece");
+        assert_eq!(pieces[0].concat(), answer);
+        assert_eq!(seen.lock().unwrap()[0]["stream"], true);
+        let (model, tokens) = match protocol {
+            Protocol::OpenAi => ("qwen3:8b", Tokens { input: 150, output: 30 }),
+            Protocol::Anthropic => ("claude-test", Tokens { input: 120, output: 40 }),
+        };
+        assert_eq!(structured.model, model);
+        assert_eq!(structured.tokens, tokens);
+    }
+}
+
+#[tokio::test]
+async fn a_streamed_answer_that_does_not_match_restarts_with_the_next_request() {
+    let (url, seen) = serve_stream(
+        Protocol::OpenAi,
+        vec![
+            "{\"threshold\": -1, \"reason\": \"\"}".to_owned(),
+            "{\"threshold\": 2, \"reason\": \"Section 4.\"}".to_owned(),
+        ],
+        4,
+    )
+    .await;
+    let schema = schema();
+    let (pieces, mut on) = recorder();
+    let structured = client(&url, Protocol::OpenAi)
+        .ask_json_streaming(&request(&schema), &mut on)
+        .await
+        .unwrap();
+    assert_eq!(structured.attempts, 2);
+    let pieces = pieces.lock().unwrap();
+    assert_eq!(pieces.len(), 2);
+    assert_eq!(pieces[1].concat(), "{\"threshold\": 2, \"reason\": \"Section 4.\"}");
+    assert_eq!(seen.lock().unwrap().len(), 2);
+}
+
+#[tokio::test]
+async fn an_endpoint_that_does_not_stream_is_read_in_one_piece() {
+    let (url, _) = serve(vec![ollama("{\"threshold\": 3, \"reason\": \"Section 5.\"}")]).await;
+    let schema = schema();
+    let (pieces, mut on) = recorder();
+    let structured = client(&url, Protocol::OpenAi)
+        .ask_json_streaming(&request(&schema), &mut on)
+        .await
+        .unwrap();
+    assert_eq!(structured.value["threshold"], 3);
+    assert_eq!(
+        *pieces.lock().unwrap(),
+        vec![vec!["{\"threshold\": 3, \"reason\": \"Section 5.\"}".to_owned()]]
+    );
+}
+
+#[test]
+fn a_string_field_is_read_from_json_still_being_written() {
+    let field = |written: &str| streamed_field(written, "text");
+    assert_eq!(field("{\"kind\": \"answer\", \"te"), None);
+    assert_eq!(field("{\"kind\": \"answer\", \"text\": \"An appl"), Some("An appl".into()));
+    assert_eq!(
+        field("{\"kind\":\"answer\",\"text\":\"Line one\\nLine \\u00e9\\\"two\\\"\", \"sources\": []}"),
+        Some("Line one\nLine é\"two\"".into())
+    );
+    // An escape cut in the middle waits for the next piece.
+    assert_eq!(field("{\"text\": \"under 21\\"), Some("under 21".into()));
+    assert_eq!(field("{\"text\": \"emoji \\ud83d"), Some("emoji ".into()));
+    assert_eq!(field("{\"text\": \"emoji \\ud83d\\ude00\"}"), Some("emoji 😀".into()));
+    // Only a top-level key counts, and the thinking and a fence before the object are skipped.
+    assert_eq!(
+        field("<think>{\"text\": \"no\"}</think>```json\n{\"sources\": [{\"text\": \"x\"}], \"text\": \"yes"),
+        Some("yes".into())
+    );
+    assert_eq!(field("{\"change\": \"text\", \"text\": \"ok\"}"), Some("ok".into()));
+    assert_eq!(field("<think>still thinking"), None);
+    assert_eq!(field("{\"kind\": \"answer\"}"), None);
+}
