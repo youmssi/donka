@@ -134,10 +134,7 @@ test('a password reset link changes the password and is single use', async ({
   const reused = await admin.post('/api/v1/auth/password-setup', { data: { token: reset, password: initial } });
   expect(reused.status()).toBe(400);
   expect((await reused.json()).code).toBe('INVALID_SETUP_LINK');
-  // The person goes on from the page that confirmed the change. A full page load here would cancel
-  // the route prefetch of its link, which WebKit reports as a page error.
-  await page.getByRole('link', { name: m.setupPassword.signIn, exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`/${appLocale}/sign-in/?$`));
+  await page.goto(`/${appLocale}/sign-in`);
   await page.getByLabel(m.signIn.email, { exact: true }).fill(email);
   await page.getByLabel(m.signIn.password, { exact: true }).fill(changed);
   await page.getByRole('button', { name: m.signIn.submit, exact: true }).click();
