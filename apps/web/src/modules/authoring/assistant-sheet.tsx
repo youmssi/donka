@@ -1,6 +1,6 @@
 'use client';
 
-import { BookOpenCheck, CircleAlert, CircleCheck, CircleX, Sparkles } from 'lucide-react';
+import { BookOpenCheck, CircleAlert, CircleCheck, CircleX, ListTree, Sparkles } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -27,8 +27,10 @@ import {
   discardProposal,
   getProposal,
   listProposals,
+  planDecisions,
   startReading,
 } from './authoring.service';
+import { PlanPanel } from './plan-panel';
 import { ReadingPanel } from './reading-panel';
 import { ConversationPanel } from './conversation-panel';
 import { diffGraphs } from './graph-diff';
@@ -122,7 +124,12 @@ function Assistant({ project, decision, editable, prepare, onAccepted }: Assista
     <>
       {error ? <ErrorAlert error={error} /> : null}
       {editable ? (
-        <AskForm project={project} decisionKey={decision?.key} onAsked={(proposal) => setSelected(proposal.id)} />
+        <AskForm
+          project={project}
+          decisionKey={decision?.key}
+          onAsked={(proposal) => setSelected(proposal.id)}
+          onOpenProposal={setSelected}
+        />
       ) : null}
       <section className="grid gap-2" aria-label={t('history')}>
         <h3 className="text-sm font-medium">{t('history')}</h3>
@@ -194,10 +201,12 @@ function AskForm({
   project,
   decisionKey,
   onAsked,
+  onOpenProposal,
 }: {
   project: Project;
   decisionKey?: string;
   onAsked: (proposal: Proposal) => void;
+  onOpenProposal: (id: string) => void;
 }) {
   const t = useTranslations('assistant');
   const [documents, setDocuments] = useState<LibraryDocument[] | null>(null);
@@ -244,7 +253,21 @@ function AskForm({
     else setError(result.error);
   }
 
+  async function plan() {
+    if (!reading) return;
+    setBusy(true);
+    setError(null);
+    const result = await planDecisions(project.id, reading.id, {
+      request: request.trim(),
+      decisionKey: key.trim(),
+    });
+    setBusy(false);
+    if (result.ok) setReading(result.data);
+    else setError(result.error);
+  }
+
   const agreed = reading?.status === 'confirmed';
+  const planning = reading?.plan?.status === 'drafting';
   const ready = request.trim() !== '' && key.trim() !== '' && (reading ? agreed : chosen.length > 0);
   return (
     <form className="grid gap-3 rounded-md border p-3" onSubmit={(event) => void ask(event)}>
@@ -285,6 +308,15 @@ function AskForm({
       {reading ? (
         <>
           <ReadingPanel project={project} reading={reading} onChange={setReading} />
+          {reading.plan ? (
+            <PlanPanel
+              project={project}
+              reading={reading}
+              plan={reading.plan}
+              onChange={setReading}
+              onOpenProposal={onOpenProposal}
+            />
+          ) : null}
           <Button
             type="button"
             variant="ghost"
@@ -322,10 +354,19 @@ function AskForm({
       </div>
       <p className="text-xs text-muted-foreground">{t('sentToModel')}</p>
       {error ? <ErrorAlert error={error} /> : null}
-      <Button type="submit" disabled={!ready || busy}>
+      <Button type="submit" disabled={!ready || busy || planning}>
         {busy ? <Spinner /> : <Sparkles aria-hidden />}
         {reading && !agreed ? t('confirmFirst') : t('ask')}
       </Button>
+      {agreed && !decisionKey ? (
+        <div className="grid gap-1">
+          <Button type="button" variant="outline" disabled={!ready || busy || planning} onClick={() => void plan()}>
+            <ListTree aria-hidden />
+            {t('planDecisions')}
+          </Button>
+          <p className="text-xs text-muted-foreground">{t('planHint')}</p>
+        </div>
+      ) : null}
     </form>
   );
 }

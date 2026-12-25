@@ -574,7 +574,8 @@
     },
     "authoring_reading": {
       "requested": "Documents read section by section",
-      "confirmed": "Data of a reading confirmed"
+      "confirmed": "Data of a reading confirmed",
+      "planned": "Decisions drafted from a reading"
     },
     "authoring_conversation": {
       "asked": "Question asked"
@@ -1917,7 +1918,9 @@
     "readFirst": "Read the documents section by section first",
     "readFirstHint": "Recommended for long documents: each section is read alone for its rules and data, which you check and confirm before the proposal is drafted with them.",
     "withoutReading": "Draft without the reading",
-    "confirmFirst": "Confirm the data to ask for a proposal"
+    "confirmFirst": "Confirm the data to ask for a proposal",
+    "planDecisions": "Group into decisions and draft each",
+    "planHint": "The rules found are grouped into decisions (eligibility, limit, pricing…), each drafted alone from its rules, with a report of which sections became which rules."
   },
   "conversation": {
     "messages": "Conversation",
@@ -2084,5 +2087,44 @@
     "add": "Add a field",
     "confirm": "Confirm the data",
     "confirmed": "Data confirmed"
+  },
+  "plan": {
+    "title": "Decisions found across the documents",
+    "status": {
+      "drafting": "Drafting",
+      "ready": "Drafted",
+      "failed": "Failed"
+    },
+    "progressLabel": "Decisions drafted",
+    "grouping": "Grouping the rules into decisions…",
+    "progress": "{drafted} of {total} decisions drafted",
+    "cost": "{drafts, plural, one {# draft} other {# drafts}} per decision · {tokens} tokens · {seconds} s",
+    "failed": "The plan stopped: {error}",
+    "groupedAsOne": "The model could not group the rules, so they all went to one decision.",
+    "decisions": "{count, plural, one {# decision} other {# decisions}}",
+    "decisionsLabel": "Decisions",
+    "open": "Open the proposal",
+    "rules": "{count, plural, one {# rule} other {# rules}}",
+    "kept": "best of {drafts} drafts passes {passed} of {total} scenarios",
+    "passes": "passes {passed} of {total} scenarios",
+    "notDrafted": "Not drafted: {error}",
+    "findings": "Table checks",
+    "kinds": {
+      "conflict": "Conflict between documents",
+      "gap": "Gap",
+      "question": "Question",
+      "overlap": "Overlap",
+      "neverMatches": "Never matches",
+      "incomplete": "Not fully checked"
+    },
+    "coverage": "Coverage",
+    "covered": "{covered} of {total} sections with a rule are cited by a draft.",
+    "coverageLabel": "Sections and the decisions their rules went to",
+    "untitled": "(no heading)",
+    "rule": "When {condition}: {action}",
+    "notCited": "not cited",
+    "noDecision": "in no decision",
+    "withoutRules": "No rule in {sections}.",
+    "questions": "Open questions"
   }
 }

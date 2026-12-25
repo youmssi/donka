@@ -186,6 +186,7 @@
           "authoring_proposal.discarded",
           "authoring_reading.requested",
           "authoring_reading.confirmed",
+          "authoring_reading.planned",
           "authoring_conversation.asked",
           "decision_log.purged",
           "decision_log.resealed",
@@ -1097,6 +1098,59 @@
         },
         "required": [
           "reference"
+        ],
+        "type": "object"
+      },
+      "CoveredRule": {
+        "description": "A rule in the coverage report.",
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "cited": {
+            "description": "Its decision's kept draft cites its section.",
+            "type": "boolean"
+          },
+          "condition": {
+            "type": "string"
+          },
+          "decision": {
+            "description": "The decision that took it, by key.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "condition",
+          "action",
+          "cited"
+        ],
+        "type": "object"
+      },
+      "CoveredSection": {
+        "properties": {
+          "heading": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reference": {
+            "description": "`document#section`.",
+            "type": "string"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/CoveredRule"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "reference",
+          "rules"
         ],
         "type": "object"
       },
@@ -3107,6 +3161,38 @@
         ],
         "type": "object"
       },
+      "OpenQuestion": {
+        "description": "A question still open.",
+        "properties": {
+          "decision": {
+            "description": "The decision it is about, by key.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "description": "`question` (a draft asked it), `conflict` or `gap` (between documents), or a table check's\nfinding: `gap`, `overlap`, `neverMatches`, `incomplete`.",
+            "type": "string"
+          },
+          "sources": {
+            "description": "The sections concerned, as `document#section`.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "text",
+          "sources"
+        ],
+        "type": "object"
+      },
       "OrganisationRequest": {
         "properties": {
           "organisation": {
@@ -3303,6 +3389,326 @@
           "identifier"
         ],
         "type": "object"
+      },
+      "PlanCoverage": {
+        "description": "Which sections became which rules and decisions, which gave none, and what is still open.",
+        "properties": {
+          "covered": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/OpenQuestion"
+            },
+            "type": "array"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/CoveredSection"
+            },
+            "type": "array"
+          },
+          "withRules": {
+            "description": "Sections with a rule, and of those the sections a kept draft cites.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "withoutRules": {
+            "description": "Sections that stated no rule.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "sections",
+          "withoutRules",
+          "questions",
+          "withRules",
+          "covered"
+        ],
+        "type": "object"
+      },
+      "PlanDecision": {
+        "description": "A decision of the plan: its rules and, once drafted, its proposal.",
+        "properties": {
+          "error": {
+            "description": "Why it could not be drafted.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/PlanFinding"
+            },
+            "type": "array"
+          },
+          "kept": {
+            "description": "The kept draft's place in `scores`.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "proposalId": {
+            "description": "The proposal its kept draft became.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rules": {
+            "description": "The rules it implements, by their place in the reading (from 0).",
+            "items": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "scores": {
+            "items": {
+              "$ref": "#/components/schemas/PlanDraftScore"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "rules",
+          "scores",
+          "kept",
+          "findings"
+        ],
+        "type": "object"
+      },
+      "PlanDraftScore": {
+        "description": "How one draft of a decision fared on the scenarios of all its drafts.",
+        "properties": {
+          "passed": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "total": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "valid": {
+            "description": "It loaded and passed its own checks.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "passed",
+          "total",
+          "valid"
+        ],
+        "type": "object"
+      },
+      "PlanFinding": {
+        "description": "A gap or an overlap the table checks find in a kept graph (DNK-76).",
+        "properties": {
+          "kind": {
+            "description": "`gap`, `overlap`, `neverMatches` or `incomplete`.",
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "text"
+        ],
+        "type": "object"
+      },
+      "PlanIssue": {
+        "description": "A conflict or a gap between documents.",
+        "properties": {
+          "rules": {
+            "description": "The rules concerned, by their place in the reading (from 0).",
+            "items": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "rules"
+        ],
+        "type": "object"
+      },
+      "PlanRequest": {
+        "description": "A plan asked of a confirmed reading (DNK-123).",
+        "properties": {
+          "decisionKey": {
+            "description": "The key the decisions' keys are made from: one decision keeps it, several add their name.",
+            "type": "string"
+          },
+          "request": {
+            "description": "What to draft, in the editor's words.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request",
+          "decisionKey"
+        ],
+        "type": "object"
+      },
+      "PlanResponse": {
+        "description": "The reading's latest plan (DNK-123).",
+        "properties": {
+          "conflicts": {
+            "items": {
+              "$ref": "#/components/schemas/PlanIssue"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "coverage": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PlanCoverage"
+              }
+            ]
+          },
+          "decisionKey": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decisions": {
+            "description": "Once drafted: the decisions, the conflicts and gaps between documents, the rules no\ndecision took, and the coverage.",
+            "items": {
+              "$ref": "#/components/schemas/PlanDecision"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "decisionsDrafted": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "decisionsTotal": {
+            "description": "Decisions found, and drafted so far.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "drafts": {
+            "description": "Drafts made of each decision.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/components/schemas/PlanIssue"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "groupingError": {
+            "description": "Why the rules were not grouped as the model answered: they then all went to one decision.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "inputTokens": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "outputTokens": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "request": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "requestedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "requestedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              }
+            ]
+          },
+          "seconds": {
+            "format": "double",
+            "type": "number"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PlanState"
+          },
+          "unassigned": {
+            "items": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "requestedAt",
+          "drafts",
+          "decisionsTotal",
+          "decisionsDrafted",
+          "inputTokens",
+          "outputTokens",
+          "seconds"
+        ],
+        "type": "object"
+      },
+      "PlanState": {
+        "enum": [
+          "drafting",
+          "ready",
+          "failed"
+        ],
+        "type": "string"
       },
       "ProjectListResponse": {
         "properties": {
@@ -4109,6 +4515,17 @@
           "outputTokens": {
             "format": "int64",
             "type": "integer"
+          },
+          "plan": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PlanResponse",
+                "description": "The latest plan asked of it, once one was (DNK-123); in a list, its state only."
+              }
+            ]
           },
           "requestedAt": {
             "format": "date-time",
@@ -13790,6 +14207,97 @@
           }
         },
         "summary": "Confirms the data, as an editor corrected them (editors): they become the input contract\nthat a proposal asked with this reading is drafted with. Confirming again replaces it.",
+        "tags": [
+          "proposals"
+        ]
+      }
+    },
+    "/projects/{project_id}/readings/{reading_id}/plan": {
+      "post": {
+        "operationId": "plan",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "reading_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "An empty or too long request, or a key that is not a decision key (INVALID_REQUEST)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A viewer (FORBIDDEN); authoring is off (MODULE_NOT_LICENSED, MODULE_OFF)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "READING_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not confirmed yet, or a plan is drafting (READING_NOT_READY); PROJECT_ARCHIVED"
+          }
+        },
+        "summary": "Groups a confirmed reading's rules into decisions and drafts each in the background (editors,\nDNK-123): the conflicts and gaps between documents are listed, each decision is drafted alone\nfrom its rules against the confirmed contract with scenarios at the rules' boundaries\n(`DONKA_AUTHORING_DRAFTS` drafts, the one passing the most scenarios kept), each kept draft\nbecomes a proposal with the table checks' findings, and a coverage report shows which sections\nbecame which rules and which gave none. It replaces the reading's last plan.",
         "tags": [
           "proposals"
         ]

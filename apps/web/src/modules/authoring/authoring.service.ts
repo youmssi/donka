@@ -94,6 +94,21 @@ export function getReading(projectId: string, id: string): Promise<ActionResult<
   });
 }
 
+/**
+ * Groups a confirmed reading's rules into decisions and drafts each into a proposal, with a
+ * coverage report (DNK-123). The plan runs in the background: read the reading to follow it.
+ */
+export function planDecisions(
+  projectId: string,
+  id: string,
+  body: { request: string; decisionKey: string },
+): Promise<ActionResult<Reading>> {
+  return attempt(async () => {
+    const response = await http.post(`${readings(projectId)}/${encodeURIComponent(id)}/plan`, { json: body });
+    return response.ok ? success(await response.json<Reading>()) : failure(response);
+  });
+}
+
 /** Confirms the data as corrected: they become the input contract a proposal is drafted with. */
 export function confirmFields(projectId: string, id: string, fields: ReadingField[]): Promise<ActionResult<Reading>> {
   return attempt(async () => {

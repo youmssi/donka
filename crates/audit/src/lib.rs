@@ -247,6 +247,11 @@ pub enum Action {
     #[serde(rename = "authoring_reading.confirmed")]
     #[sqlx(rename = "authoring_reading.confirmed")]
     ReadingConfirmed,
+    /// An editor had a confirmed reading's rules grouped into decisions and each drafted; the
+    /// documents went to the model (DNK-123).
+    #[serde(rename = "authoring_reading.planned")]
+    #[sqlx(rename = "authoring_reading.planned")]
+    ReadingPlanned,
     /// A member asked the assistant about a decision; the documents went with the question (DNK-112).
     #[serde(rename = "authoring_conversation.asked")]
     #[sqlx(rename = "authoring_conversation.asked")]
@@ -425,6 +430,7 @@ impl Action {
             Self::ProposalDiscarded => "authoring_proposal.discarded",
             Self::ReadingRequested => "authoring_reading.requested",
             Self::ReadingConfirmed => "authoring_reading.confirmed",
+            Self::ReadingPlanned => "authoring_reading.planned",
             Self::ConversationAsked => "authoring_conversation.asked",
             Self::DecisionLogPurged => "decision_log.purged",
             Self::DecisionLogResealed => "decision_log.resealed",

@@ -1,6 +1,8 @@
 //! Documents read section by section before drafting (DNK-122, ADR-015): an editor starts a
 //! reading, members follow it and read what each section gave, and an editor corrects and
-//! confirms the data, which become the input contract a proposal is drafted with.
+//! confirms the data, which become the input contract a proposal is drafted with. From a
+//! confirmed reading, an editor can ask for a plan (DNK-123): the rules grouped into decisions,
+//! each drafted alone into a proposal, and a coverage report.
 
 use crate::error::{ApiError, ErrorBody};
 use crate::extract::{ApiJson, ProjectAccess, ReadingId};
@@ -11,8 +13,12 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use axum::Json;
 use chrono::{DateTime, Utc};
+use donka_authoring::decisions::{self, PlanAsk};
+use donka_authoring::proposals::DocumentRef;
 use donka_authoring::reading::{self, DataField, SectionRead};
-use donka_authoring::readings::{ReadingRecord, Status};
+use donka_authoring::readings::{
+    PlanOutcome, PlanStatus, PlanSummary, PlannedOutcome, ReadingRecord, Status, StoredPlan,
+};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use utoipa::ToSchema;
@@ -22,6 +28,16 @@ use uuid::Uuid;
 pub struct ReadingRequest {
     /// The library documents to read (their latest versions), 1 to 10.
     pub documents: Vec<Uuid>,
+}
+
+/// A plan asked of a confirmed reading (DNK-123).
+#[derive(Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct PlanRequest {
+    /// What to draft, in the editor's words.
+    pub request: String,
+    /// The key the decisions' keys are made from: one decision keeps it, several add their name.
+    pub decision_key: String,
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -179,6 +195,249 @@ impl From<SectionRead> for ReadingSection {
     }
 }
 
+#[derive(Debug, Clone, Copy, Serialize, ToSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum PlanState {
+    Drafting,
+    Ready,
+    Failed,
+}
+
+/// How one draft of a decision fared on the scenarios of all its drafts.
+#[derive(Serialize, ToSchema)]
+pub struct PlanDraftScore {
+    pub passed: usize,
+    pub total: usize,
+    /// It loaded and passed its own checks.
+    pub valid: bool,
+}
+
+/// A gap or an overlap the table checks find in a kept graph (DNK-76).
+#[derive(Serialize, ToSchema)]
+pub struct PlanFinding {
+    /// `gap`, `overlap`, `neverMatches` or `incomplete`.
+    pub kind: String,
+    pub text: String,
+}
+
+/// A decision of the plan: its rules and, once drafted, its proposal.
+#[derive(Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct PlanDecision {
+    pub key: String,
+    pub name: String,
+    /// The rules it implements, by their place in the reading (from 0).
+    pub rules: Vec<usize>,
+    /// The proposal its kept draft became.
+    pub proposal_id: Option<Uuid>,
+    pub scores: Vec<PlanDraftScore>,
+    /// The kept draft's place in `scores`.
+    pub kept: usize,
+    pub findings: Vec<PlanFinding>,
+    /// Why it could not be drafted.
+    pub error: Option<String>,
+}
+
+/// A conflict or a gap between documents.
+#[derive(Serialize, ToSchema)]
+pub struct PlanIssue {
+    pub text: String,
+    /// The rules concerned, by their place in the reading (from 0).
+    pub rules: Vec<usize>,
+}
+
+/// A rule in the coverage report.
+#[derive(Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct CoveredRule {
+    pub condition: String,
+    pub action: String,
+    /// The decision that took it, by key.
+    pub decision: Option<String>,
+    /// Its decision's kept draft cites its section.
+    pub cited: bool,
+}
+
+#[derive(Serialize, ToSchema)]
+pub struct CoveredSection {
+    /// `document#section`.
+    pub reference: String,
+    pub heading: Option<String>,
+    pub rules: Vec<CoveredRule>,
+}
+
+/// A question still open.
+#[derive(Serialize, ToSchema)]
+pub struct OpenQuestion {
+    /// `question` (a draft asked it), `conflict` or `gap` (between documents), or a table check's
+    /// finding: `gap`, `overlap`, `neverMatches`, `incomplete`.
+    pub kind: String,
+    pub text: String,
+    /// The decision it is about, by key.
+    pub decision: Option<String>,
+    /// The sections concerned, as `document#section`.
+    pub sources: Vec<String>,
+}
+
+/// Which sections became which rules and decisions, which gave none, and what is still open.
+#[derive(Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct PlanCoverage {
+    pub sections: Vec<CoveredSection>,
+    /// Sections that stated no rule.
+    pub without_rules: Vec<String>,
+    pub questions: Vec<OpenQuestion>,
+    /// Sections with a rule, and of those the sections a kept draft cites.
+    pub with_rules: usize,
+    pub covered: usize,
+}
+
+/// The reading's latest plan (DNK-123).
+#[derive(Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct PlanResponse {
+    pub status: PlanState,
+    pub requested_by: Option<PersonRef>,
+    pub requested_at: DateTime<Utc>,
+    /// Drafts made of each decision.
+    pub drafts: i32,
+    /// Decisions found, and drafted so far.
+    pub decisions_total: i32,
+    pub decisions_drafted: i32,
+    pub input_tokens: i64,
+    pub output_tokens: i64,
+    pub seconds: f64,
+    pub error: Option<String>,
+    pub request: Option<String>,
+    pub decision_key: Option<String>,
+    /// Once drafted: the decisions, the conflicts and gaps between documents, the rules no
+    /// decision took, and the coverage.
+    pub decisions: Option<Vec<PlanDecision>>,
+    pub conflicts: Option<Vec<PlanIssue>>,
+    pub gaps: Option<Vec<PlanIssue>>,
+    pub unassigned: Option<Vec<usize>>,
+    /// Why the rules were not grouped as the model answered: they then all went to one decision.
+    pub grouping_error: Option<String>,
+    pub coverage: Option<PlanCoverage>,
+}
+
+fn plan_response(
+    emails: &HashMap<Uuid, String>,
+    summary: PlanSummary,
+    stored: Option<StoredPlan>,
+) -> PlanResponse {
+    let (request, decision_key, outcome) = match stored {
+        Some(plan) => (Some(plan.request), Some(plan.base_key), plan.outcome),
+        None => (None, None, None),
+    };
+    let issues = |list: Vec<decisions::Issue>| {
+        list.into_iter()
+            .map(|i| PlanIssue {
+                text: i.text,
+                rules: i.rules,
+            })
+            .collect()
+    };
+    let mut response = PlanResponse {
+        status: match summary.status {
+            PlanStatus::Drafting => PlanState::Drafting,
+            PlanStatus::Ready => PlanState::Ready,
+            PlanStatus::Failed => PlanState::Failed,
+        },
+        requested_by: person(emails, Some(summary.requested_by)),
+        requested_at: summary.requested_at,
+        drafts: summary.drafts,
+        decisions_total: summary.decisions,
+        decisions_drafted: summary.drafted,
+        input_tokens: summary.input_tokens,
+        output_tokens: summary.output_tokens,
+        seconds: summary.seconds,
+        error: summary.error,
+        request,
+        decision_key,
+        decisions: None,
+        conflicts: None,
+        gaps: None,
+        unassigned: None,
+        grouping_error: None,
+        coverage: None,
+    };
+    if let Some(PlanOutcome {
+        grouping,
+        decisions,
+        coverage,
+    }) = outcome
+    {
+        response.decisions = Some(decisions.into_iter().map(plan_decision).collect());
+        response.conflicts = Some(issues(grouping.conflicts));
+        response.gaps = Some(issues(grouping.gaps));
+        response.unassigned = Some(grouping.unassigned);
+        response.grouping_error = grouping.error;
+        response.coverage = Some(PlanCoverage {
+            sections: coverage
+                .sections
+                .into_iter()
+                .map(|s| CoveredSection {
+                    reference: s.reference,
+                    heading: s.heading,
+                    rules: s
+                        .rules
+                        .into_iter()
+                        .map(|r| CoveredRule {
+                            condition: r.condition,
+                            action: r.action,
+                            decision: r.decision,
+                            cited: r.cited,
+                        })
+                        .collect(),
+                })
+                .collect(),
+            without_rules: coverage.without_rules,
+            questions: coverage
+                .questions
+                .into_iter()
+                .map(|q| OpenQuestion {
+                    kind: q.kind,
+                    text: q.text,
+                    decision: q.decision,
+                    sources: q.sources,
+                })
+                .collect(),
+            with_rules: coverage.with_rules,
+            covered: coverage.covered,
+        });
+    }
+    response
+}
+
+fn plan_decision(d: PlannedOutcome) -> PlanDecision {
+    PlanDecision {
+        key: d.planned.key,
+        name: d.planned.name,
+        rules: d.planned.rules,
+        proposal_id: d.proposal_id,
+        scores: d
+            .scores
+            .into_iter()
+            .map(|s| PlanDraftScore {
+                passed: s.passed,
+                total: s.total,
+                valid: s.valid,
+            })
+            .collect(),
+        kept: d.kept,
+        findings: d
+            .findings
+            .into_iter()
+            .map(|f| PlanFinding {
+                kind: f.kind,
+                text: f.text,
+            })
+            .collect(),
+        error: d.error,
+    }
+}
+
 #[derive(Serialize, ToSchema)]
 pub struct ReadingDocument {
     pub id: Uuid,
@@ -218,11 +477,21 @@ pub struct ReadingResponse {
     pub confirmed: Option<Vec<ReadingField>>,
     #[schema(value_type = Option<Object>)]
     pub contract: Option<serde_json::Value>,
+    /// The latest plan asked of it, once one was (DNK-123); in a list, its state only.
+    pub plan: Option<PlanResponse>,
 }
 
 async fn response(state: &AppState, record: ReadingRecord) -> Result<ReadingResponse, ApiError> {
     let s = record.summary;
-    let emails = emails(state, [Some(s.requested_by), s.confirmed_by]).await?;
+    let emails = emails(
+        state,
+        [
+            Some(s.requested_by),
+            s.confirmed_by,
+            s.plan.as_ref().map(|p| p.requested_by),
+        ],
+    )
+    .await?;
     let found = record.found;
     Ok(response_with(&emails, s, found))
 }
@@ -232,7 +501,7 @@ fn response_with(
     s: donka_authoring::readings::ReadingSummary,
     found: Option<donka_authoring::readings::Found>,
 ) -> ReadingResponse {
-    let (sections, data, confirmed, contract) = match found {
+    let (sections, data, confirmed, contract, stored_plan) = match found {
         Some(found) => (
             Some(found.sections.into_iter().map(Into::into).collect()),
             Some(found.data.into_iter().map(Into::into).collect()),
@@ -240,9 +509,14 @@ fn response_with(
                 .confirmed
                 .map(|fields| fields.into_iter().map(Into::into).collect()),
             found.contract,
+            found.plan,
         ),
-        None => (None, None, None, None),
+        None => (None, None, None, None, None),
     };
+    let plan = s
+        .plan
+        .clone()
+        .map(|summary| plan_response(emails, summary, stored_plan));
     ReadingResponse {
         id: s.id,
         status: s.status.into(),
@@ -273,6 +547,7 @@ fn response_with(
         data,
         confirmed,
         contract,
+        plan,
     }
 }
 
@@ -355,9 +630,13 @@ pub async fn list(
     let readings = state.readings.list(&access).await?;
     let emails = emails(
         &state,
-        readings
-            .iter()
-            .flat_map(|r| [Some(r.requested_by), r.confirmed_by]),
+        readings.iter().flat_map(|r| {
+            [
+                Some(r.requested_by),
+                r.confirmed_by,
+                r.plan.as_ref().map(|p| p.requested_by),
+            ]
+        }),
     )
     .await?;
     Ok(Json(
@@ -417,4 +696,182 @@ pub async fn confirm(
     let fields = req.fields.into_iter().map(Into::into).collect();
     let record = state.readings.confirm(&access, reading, fields).await?;
     Ok(Json(response(&state, record).await?))
+}
+
+/// Groups a confirmed reading's rules into decisions and drafts each in the background (editors,
+/// DNK-123): the conflicts and gaps between documents are listed, each decision is drafted alone
+/// from its rules against the confirmed contract with scenarios at the rules' boundaries
+/// (`DONKA_AUTHORING_DRAFTS` drafts, the one passing the most scenarios kept), each kept draft
+/// becomes a proposal with the table checks' findings, and a coverage report shows which sections
+/// became which rules and which gave none. It replaces the reading's last plan.
+#[utoipa::path(
+    post,
+    path = "/projects/{project_id}/readings/{reading_id}/plan",
+    tag = "proposals",
+    params(("project_id" = Uuid, Path), ("reading_id" = Uuid, Path)),
+    request_body = PlanRequest,
+    responses(
+        (status = 202, body = ReadingResponse),
+        (status = 400, description = "An empty or too long request, or a key that is not a decision key (INVALID_REQUEST)", body = ErrorBody),
+        (status = 403, description = "A viewer (FORBIDDEN); authoring is off (MODULE_NOT_LICENSED, MODULE_OFF)", body = ErrorBody),
+        (status = 404, description = "READING_NOT_FOUND", body = ErrorBody),
+        (status = 409, description = "Not confirmed yet, or a plan is drafting (READING_NOT_READY); PROJECT_ARCHIVED", body = ErrorBody),
+    )
+)]
+pub async fn plan(
+    State(state): State<AppState>,
+    ProjectAccess(access): ProjectAccess,
+    ReadingId(reading): ReadingId,
+    ApiJson(req): ApiJson<PlanRequest>,
+) -> Result<(StatusCode, Json<ReadingResponse>), ApiError> {
+    let client = model(&state)?;
+    let base_key = donka_decision::check_key(&req.decision_key)?;
+    let drafts = state.authoring_drafts;
+    let start = state
+        .readings
+        .request_plan(
+            &access,
+            reading,
+            &req.request,
+            &base_key,
+            drafts,
+            &client.settings().model,
+        )
+        .await?;
+    let chosen: Vec<Uuid> = start.documents.iter().map(|d| d.id).collect();
+    let (_, sources, headings) = match chosen_documents(chosen) {
+        Ok(chosen) => gather(&state, &access, chosen).await,
+        Err(err) => Err(err),
+    }
+    .inspect_err(
+        |err| tracing::warn!(reading = %reading, ?err, "the plan's documents could not be read"),
+    )
+    .unwrap_or_default();
+    let request = req.request.trim().to_owned();
+    let readings = state.readings.clone();
+    let proposals = state.proposals.clone();
+    let runtime = state.runtime.clone();
+    let attempts = state.authoring_attempts;
+    tokio::spawn(async move {
+        let documents: Vec<DocumentRef> = start.documents.clone();
+        // Each decision becomes a proposal as soon as it is drafted, so editors can review the
+        // first while the next are drafted.
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<(
+            usize,
+            usize,
+            Result<decisions::DecisionDraft, String>,
+        )>();
+        let keeper = {
+            let readings = readings.clone();
+            let proposals = proposals.clone();
+            let request = request.clone();
+            let model = client.settings().model.clone();
+            tokio::spawn(async move {
+                let mut made: HashMap<String, Uuid> = HashMap::new();
+                while let Some((done, total, outcome)) = rx.recv().await {
+                    if let Ok(draft) = outcome {
+                        let asked = proposals
+                            .request(
+                                &access,
+                                &draft.planned.key,
+                                None,
+                                &format!("{request}\n{}", draft.planned.name),
+                                &documents,
+                                &model,
+                                Some(reading),
+                            )
+                            .await;
+                        match asked {
+                            Ok(id) => {
+                                if let Err(err) = proposals
+                                    .finish(id, Ok(draft.drafted), headings.clone())
+                                    .await
+                                {
+                                    tracing::error!(proposal = %id, %err, "a plan's proposal could not be stored");
+                                }
+                                made.insert(draft.planned.key, id);
+                            }
+                            Err(err) => {
+                                tracing::warn!(reading = %reading, %err, "a plan's proposal could not be recorded");
+                            }
+                        }
+                    }
+                    if let Err(err) = readings.plan_progress(reading, done, total).await {
+                        tracing::warn!(reading = %reading, %err, "the plan's progress was not kept");
+                    }
+                }
+                made
+            })
+        };
+        let plan = decisions::plan(
+            &client,
+            runtime.as_ref(),
+            &PlanAsk {
+                request: &request,
+                base_key: &base_key,
+                contract: &start.contract,
+                attempts,
+                drafts,
+            },
+            &start.sections,
+            &sources,
+            &mut |done, total, outcome| {
+                let _ = tx.send((done, total, outcome.cloned().map_err(|f| f.error.clone())));
+            },
+        )
+        .await;
+        drop(tx);
+        let made = keeper.await.unwrap_or_default();
+        let mut outcomes: Vec<PlannedOutcome> = plan
+            .drafts
+            .iter()
+            .map(|d| PlannedOutcome {
+                planned: d.planned.clone(),
+                proposal_id: made.get(&d.planned.key).copied(),
+                scores: d.scores.clone(),
+                kept: d.kept,
+                findings: d.findings.clone(),
+                error: None,
+            })
+            .collect();
+        outcomes.extend(plan.failed.iter().map(|f| PlannedOutcome {
+            planned: f.planned.clone(),
+            proposal_id: None,
+            scores: Vec::new(),
+            kept: 0,
+            findings: Vec::new(),
+            error: Some(f.error.clone()),
+        }));
+        // In the order the rules were grouped.
+        let order: Vec<&str> = plan
+            .grouping
+            .decisions
+            .iter()
+            .map(|d| d.key.as_str())
+            .collect();
+        outcomes.sort_by_key(|o| order.iter().position(|k| *k == o.planned.key));
+        let outcome = if plan.drafts.is_empty() {
+            Err(plan
+                .failed
+                .first()
+                .map_or_else(|| "no rule to draft from".to_owned(), |f| f.error.clone()))
+        } else {
+            Ok(PlanOutcome {
+                grouping: plan.grouping.clone(),
+                decisions: outcomes,
+                coverage: plan.coverage.clone(),
+            })
+        };
+        if let Err(err) = &outcome {
+            tracing::warn!(reading = %reading, %err, "the plan drafted nothing");
+        }
+        if let Err(err) = readings
+            .finish_plan(reading, outcome, plan.tokens, plan.elapsed.as_secs_f64())
+            .await
+        {
+            tracing::error!(reading = %reading, %err, "the plan could not be stored");
+        }
+    });
+    let record = state.readings.get(&access, reading).await?;
+    Ok((StatusCode::ACCEPTED, Json(response(&state, record).await?)))
 }

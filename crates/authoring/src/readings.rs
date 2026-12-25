@@ -4,7 +4,12 @@
 //!
 //! What each section gave and the data quote the library's documents, so they are sealed
 //! together; the state, the documents' names and the counts are in clear.
+//!
+//! A confirmed reading also keeps its latest plan (DNK-123): its rules grouped into decisions,
+//! each drafted alone into a proposal, and the coverage report. The plan's findings are sealed
+//! with the rest; its state and counts are in clear.
 
+use crate::decisions::{Coverage, DraftScore, Finding, Grouping, PlannedDecision};
 use crate::proposals::{DocumentRef, MAX_DOCUMENTS};
 use crate::reading::{
     check_fields, contract, Agreed, DataField, FieldsError, Progress, Reading, SectionRead,
@@ -33,6 +38,11 @@ pub enum ReadingsError {
     /// Only a read (or confirmed) reading is confirmed, and only a confirmed one drafts.
     #[error("the reading is {0}")]
     NotReady(Status),
+    /// A plan is being drafted from it: the data are not changed, nor another plan asked, meanwhile.
+    #[error("a plan is being drafted from the reading")]
+    Planning,
+    #[error("the plan's request is empty or too long")]
+    InvalidRequest,
     #[error("the reading could not be sealed or opened")]
     Cipher(#[from] CipherError),
     #[error(transparent)]
@@ -94,6 +104,97 @@ pub struct ReadingSummary {
     pub error: Option<String>,
     pub confirmed_by: Option<Uuid>,
     pub confirmed_at: Option<DateTime<Utc>>,
+    /// The latest plan's state, when one was asked (DNK-123).
+    pub plan: Option<PlanSummary>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PlanStatus {
+    Drafting,
+    Ready,
+    Failed,
+}
+
+impl PlanStatus {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Drafting => "drafting",
+            Self::Ready => "ready",
+            Self::Failed => "failed",
+        }
+    }
+
+    fn parse(text: &str) -> Self {
+        match text {
+            "ready" => Self::Ready,
+            "failed" => Self::Failed,
+            _ => Self::Drafting,
+        }
+    }
+}
+
+/// How far a plan has gone.
+#[derive(Debug, Clone)]
+pub struct PlanSummary {
+    pub status: PlanStatus,
+    pub requested_by: Uuid,
+    pub requested_at: DateTime<Utc>,
+    pub drafts: i32,
+    /// Decisions the rules were grouped into, once grouped.
+    pub decisions: i32,
+    /// Of those, drafted (or failed) so far.
+    pub drafted: i32,
+    pub input_tokens: i64,
+    pub output_tokens: i64,
+    pub seconds: f64,
+    pub error: Option<String>,
+}
+
+/// A decision of a plan, once drafted: its kept draft is the proposal `proposal_id`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlannedOutcome {
+    #[serde(flatten)]
+    pub planned: PlannedDecision,
+    #[serde(default)]
+    pub proposal_id: Option<Uuid>,
+    #[serde(default)]
+    pub scores: Vec<DraftScore>,
+    #[serde(default)]
+    pub kept: usize,
+    #[serde(default)]
+    pub findings: Vec<Finding>,
+    /// Why it could not be drafted.
+    #[serde(default)]
+    pub error: Option<String>,
+}
+
+/// What a plan found.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlanOutcome {
+    pub grouping: Grouping,
+    pub decisions: Vec<PlannedOutcome>,
+    pub coverage: Coverage,
+}
+
+/// The sealed part of a plan: what was asked and, once drafted, what it found.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StoredPlan {
+    pub request: String,
+    pub base_key: String,
+    #[serde(default)]
+    pub outcome: Option<PlanOutcome>,
+}
+
+/// What a plan is asked with, once checked.
+#[derive(Debug, Clone)]
+pub struct PlanStart {
+    pub sections: Vec<SectionRead>,
+    pub contract: Value,
+    pub documents: Vec<DocumentRef>,
 }
 
 /// The sealed part: what each section gave, the data merged, and once confirmed what an editor
@@ -107,6 +208,9 @@ pub struct Found {
     pub confirmed: Option<Vec<DataField>>,
     #[serde(default)]
     pub contract: Option<Value>,
+    /// The latest plan (DNK-123).
+    #[serde(default)]
+    pub plan: Option<StoredPlan>,
 }
 
 impl Found {
@@ -145,6 +249,16 @@ struct Row {
     error: Option<String>,
     confirmed_by: Option<Uuid>,
     confirmed_at: Option<DateTime<Utc>>,
+    plan_status: Option<String>,
+    plan_requested_by: Option<Uuid>,
+    plan_requested_at: Option<DateTime<Utc>>,
+    plan_drafts: i32,
+    plan_decisions: i32,
+    plan_drafted: i32,
+    plan_input_tokens: i64,
+    plan_output_tokens: i64,
+    plan_seconds: f64,
+    plan_error: Option<String>,
 }
 
 impl From<Row> for ReadingSummary {
@@ -167,19 +281,39 @@ impl From<Row> for ReadingSummary {
             error: row.error,
             confirmed_by: row.confirmed_by,
             confirmed_at: row.confirmed_at,
+            plan: match (
+                row.plan_status,
+                row.plan_requested_by,
+                row.plan_requested_at,
+            ) {
+                (Some(status), Some(requested_by), Some(requested_at)) => Some(PlanSummary {
+                    status: PlanStatus::parse(&status),
+                    requested_by,
+                    requested_at,
+                    drafts: row.plan_drafts,
+                    decisions: row.plan_decisions,
+                    drafted: row.plan_drafted,
+                    input_tokens: row.plan_input_tokens,
+                    output_tokens: row.plan_output_tokens,
+                    seconds: row.plan_seconds,
+                    error: row.plan_error,
+                }),
+                _ => None,
+            },
         }
     }
 }
 
 const COLUMNS: &str = "id, status, documents, requested_by, requested_at, model, sections_total, \
      sections_read, rules, fields, calls, input_tokens, output_tokens, seconds, error, \
-     confirmed_by, confirmed_at";
+     confirmed_by, confirmed_at, plan_status, plan_requested_by, plan_requested_at, plan_drafts, \
+     plan_decisions, plan_drafted, plan_input_tokens, plan_output_tokens, plan_seconds, plan_error";
 
 fn count(n: impl TryInto<i32>) -> i32 {
     n.try_into().unwrap_or(i32::MAX)
 }
 
-fn tokens(n: u64) -> i64 {
+fn tokens_of(n: u64) -> i64 {
     i64::try_from(n).unwrap_or(i64::MAX)
 }
 
@@ -258,8 +392,8 @@ impl Readings {
         .bind(id)
         .bind(count(progress.read))
         .bind(count(progress.calls))
-        .bind(tokens(progress.tokens.input))
-        .bind(tokens(progress.tokens.output))
+        .bind(tokens_of(progress.tokens.input))
+        .bind(tokens_of(progress.tokens.output))
         .execute(&self.pool)
         .await?;
         Ok(())
@@ -278,6 +412,7 @@ impl Readings {
                     data: reading.data.clone(),
                     confirmed: None,
                     contract: None,
+                    plan: None,
                 };
                 let sealed = self.seal(id, &found)?;
                 sqlx::query(
@@ -292,8 +427,8 @@ impl Readings {
                 .bind(count(reading.rules().count()))
                 .bind(count(reading.data.len()))
                 .bind(count(reading.calls))
-                .bind(tokens(reading.tokens.input))
-                .bind(tokens(reading.tokens.output))
+                .bind(tokens_of(reading.tokens.input))
+                .bind(tokens_of(reading.tokens.output))
                 .bind(reading.elapsed.as_secs_f64())
                 .bind(&sealed.key_id)
                 .bind(&sealed.nonce)
@@ -315,15 +450,181 @@ impl Readings {
         Ok(())
     }
 
-    /// Readings left running when Studio stopped are marked failed; it returns how many.
+    /// Readings and plans left running when Studio stopped are marked failed; it returns how
+    /// many.
     pub async fn interrupted(&self) -> Result<u64, ReadingsError> {
-        Ok(sqlx::query(
+        let readings = sqlx::query(
             "UPDATE authoring_readings SET status = 'failed', \
              error = 'Studio restarted while reading; read again' WHERE status = 'reading'",
         )
         .execute(&self.pool)
         .await?
-        .rows_affected())
+        .rows_affected();
+        let plans = sqlx::query(
+            "UPDATE authoring_readings SET plan_status = 'failed', \
+             plan_error = 'Studio restarted while drafting; ask again' \
+             WHERE plan_status = 'drafting'",
+        )
+        .execute(&self.pool)
+        .await?
+        .rows_affected();
+        Ok(readings + plans)
+    }
+
+    /// Records a request for a plan (editors, DNK-123): only from a confirmed reading, and not
+    /// while another is drafting. It replaces the reading's last plan. Audited, with the
+    /// documents, since they leave Studio for the model.
+    pub async fn request_plan(
+        &self,
+        access: &Access,
+        id: Uuid,
+        request: &str,
+        base_key: &str,
+        drafts: u32,
+        model: &str,
+    ) -> Result<PlanStart, ReadingsError> {
+        let request = request.trim();
+        if request.is_empty() || request.chars().count() > crate::proposals::MAX_REQUEST_CHARS {
+            return Err(ReadingsError::InvalidRequest);
+        }
+        let now = self.clock.now();
+        let mut tx = self.pool.begin().await?;
+        authorize_change(&mut tx, access, Role::Editor).await?;
+        let (row, stored) = self.fetch_locked(&mut tx, access, id).await?;
+        let status = Status::parse(&row.status);
+        if status != Status::Confirmed {
+            return Err(ReadingsError::NotReady(status));
+        }
+        if row.plan_status.as_deref() == Some("drafting") {
+            return Err(ReadingsError::Planning);
+        }
+        let summary: ReadingSummary = row.into();
+        let mut found = self.open(id, stored)?;
+        let contract = found
+            .contract
+            .clone()
+            .ok_or(ReadingsError::NotReady(Status::Ready))?;
+        found.plan = Some(StoredPlan {
+            request: request.to_owned(),
+            base_key: base_key.to_owned(),
+            outcome: None,
+        });
+        let sealed = self.seal(id, &found)?;
+        sqlx::query(
+            "UPDATE authoring_readings SET plan_status = 'drafting', plan_requested_by = $2, \
+             plan_requested_at = $3, plan_drafts = $4, plan_decisions = 0, plan_drafted = 0, \
+             plan_input_tokens = 0, plan_output_tokens = 0, plan_seconds = 0, plan_error = NULL, \
+             key_id = $5, nonce = $6, payload = $7 WHERE id = $1",
+        )
+        .bind(id)
+        .bind(access.user_id())
+        .bind(now)
+        .bind(count(drafts))
+        .bind(&sealed.key_id)
+        .bind(&sealed.nonce)
+        .bind(&sealed.ciphertext)
+        .execute(&mut *tx)
+        .await?;
+        donka_audit::record(
+            &mut tx,
+            Event::new(now, Some(access.user_id()), Action::ReadingPlanned)
+                .in_project(access.project_id())
+                .with_details(json!({
+                    "readingId": id,
+                    "decisionKey": base_key,
+                    "documents": summary.documents,
+                    "drafts": drafts,
+                    "model": model,
+                })),
+        )
+        .await?;
+        tx.commit().await?;
+        Ok(PlanStart {
+            sections: found.sections,
+            contract,
+            documents: summary.documents,
+        })
+    }
+
+    /// Keeps how far a plan has gone: decisions found, and drafted so far.
+    pub async fn plan_progress(
+        &self,
+        id: Uuid,
+        drafted: usize,
+        decisions: usize,
+    ) -> Result<(), ReadingsError> {
+        sqlx::query(
+            "UPDATE authoring_readings SET plan_drafted = $2, plan_decisions = $3 \
+             WHERE id = $1 AND plan_status = 'drafting'",
+        )
+        .bind(id)
+        .bind(count(drafted))
+        .bind(count(decisions))
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
+    /// Stores what the plan found, or why it stopped, with what it cost.
+    pub async fn finish_plan(
+        &self,
+        id: Uuid,
+        outcome: Result<PlanOutcome, String>,
+        tokens: donka_model::Tokens,
+        seconds: f64,
+    ) -> Result<(), ReadingsError> {
+        let mut tx = self.pool.begin().await?;
+        let stored: Option<StoredPayload> = sqlx::query_as(
+            "SELECT key_id, nonce, payload FROM authoring_readings \
+             WHERE id = $1 AND plan_status = 'drafting' FOR UPDATE",
+        )
+        .bind(id)
+        .fetch_optional(&mut *tx)
+        .await?;
+        let Some(stored) = stored else {
+            return Ok(());
+        };
+        match outcome {
+            Ok(outcome) => {
+                let mut found = self.open(id, stored)?;
+                let decisions = outcome.decisions.len();
+                if let Some(plan) = found.plan.as_mut() {
+                    plan.outcome = Some(outcome);
+                }
+                let sealed = self.seal(id, &found)?;
+                sqlx::query(
+                    "UPDATE authoring_readings SET plan_status = 'ready', plan_decisions = $2, \
+                     plan_drafted = $2, plan_input_tokens = $3, plan_output_tokens = $4, \
+                     plan_seconds = $5, key_id = $6, nonce = $7, payload = $8 WHERE id = $1",
+                )
+                .bind(id)
+                .bind(count(decisions))
+                .bind(tokens_of(tokens.input))
+                .bind(tokens_of(tokens.output))
+                .bind(seconds)
+                .bind(&sealed.key_id)
+                .bind(&sealed.nonce)
+                .bind(&sealed.ciphertext)
+                .execute(&mut *tx)
+                .await?;
+            }
+            Err(error) => {
+                sqlx::query(
+                    "UPDATE authoring_readings SET plan_status = 'failed', plan_error = $2, \
+                     plan_input_tokens = $3, plan_output_tokens = $4, plan_seconds = $5 \
+                     WHERE id = $1",
+                )
+                .bind(id)
+                .bind(error.chars().take(1000).collect::<String>())
+                .bind(tokens_of(tokens.input))
+                .bind(tokens_of(tokens.output))
+                .bind(seconds)
+                .execute(&mut *tx)
+                .await?;
+            }
+        }
+        tx.commit().await?;
+        Ok(())
     }
 
     /// The project's readings, newest first (any member).
@@ -366,6 +667,9 @@ impl Readings {
         let status = Status::parse(&row.status);
         if !matches!(status, Status::Ready | Status::Confirmed) {
             return Err(ReadingsError::NotReady(status));
+        }
+        if row.plan_status.as_deref() == Some("drafting") {
+            return Err(ReadingsError::Planning);
         }
         let mut found = self.open(id, stored)?;
         let names: Vec<&str> = fields.iter().map(|f| f.name.as_str()).collect();
@@ -432,6 +736,24 @@ impl Readings {
         .bind(access.project_id())
         .bind(id)
         .fetch_optional(executor)
+        .await?;
+        let found = found.ok_or(ReadingsError::NotFound)?;
+        Ok((found.row, found.stored))
+    }
+
+    async fn fetch_locked(
+        &self,
+        tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+        access: &Access,
+        id: Uuid,
+    ) -> Result<(Row, StoredPayload), ReadingsError> {
+        let found: Option<RowWithPayload> = sqlx::query_as(sql(format!(
+            "SELECT {COLUMNS}, key_id, nonce, payload FROM authoring_readings \
+             WHERE project_id = $1 AND id = $2 FOR UPDATE"
+        )))
+        .bind(access.project_id())
+        .bind(id)
+        .fetch_optional(&mut **tx)
         .await?;
         let found = found.ok_or(ReadingsError::NotFound)?;
         Ok((found.row, found.stored))
