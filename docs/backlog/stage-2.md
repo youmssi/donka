@@ -959,11 +959,13 @@ Built 2026-12-20: `donka-admin authoring-eval` (set built into the binary, `--se
 the drafting loop is `donka_authoring::proposal`, shared with DNK-111. Nightly: `qwen3:1.7b` on
 the runner's CPU, margin 10 points, baseline the committed file for the model or else the last
 passing night. Results are not published until they have run, with no figure claimed before.
+Measured 2026-12-25 on three free models at the owner's choice (no paid API): no proposal passed
+its checks, which ADR-015's pipeline (DNK-122, DNK-123) addresses.
 
 #### Acceptance criteria
 - [x] A fixed set of fictional policies (credit, KYC, mobile money, SME), each with the expected decision, scenarios and the points the policy leaves open
 - [x] One command runs the set against a configured model and reports: proposals valid on the first and last attempt, scenarios passed, changes with a correct source, open points raised as questions, time and tokens
-- [ ] Results for Ollama (a small and a recommended model) and at least one paid API are published in the documentation with the date and model versions
+- [x] Results for Ollama (a small and a recommended model) and at least one paid API are published in the documentation with the date and model versions: `qwen3:1.7b`, `gemma3:4b` and `qwen3:8b` on 2026-12-25; the owner chose free models only on 2026-12-25, so no paid API is measured
 - [x] CI runs the set nightly on a small Ollama model and fails on a drop beyond a margin; the paid run is manual, with a key the owner adds
 
 ### DNK-114 — The playground: form, rules and proposal side by side
@@ -1050,11 +1052,10 @@ performance check and publishes `docs/limits.md` (Studio and the Runtime: images
 rest, at the target rate and after peak load, the largest decision table up to 100,000 rules);
 Fieldkit's `scripts/measure-limits.sh` runs in its Image job (`docs/limits.md` there: forms up to
 1,000 questions, submissions a second). The CLI runs on the bank's machines, outside this
-measure. The first criterion stays open on one item: AI accuracy per model is DNK-113's page,
-whose published results wait for the owner's paid-API runs.
+measure. AI accuracy per model is DNK-113's page, published 2026-12-25 for three free models.
 
 #### Acceptance criteria
-- [ ] Per service, a page lists its measured limits (latency and throughput, memory at rest and under load, start time, image size, the largest decision or form it handles, AI accuracy per model where it applies) with the method to reproduce each figure
+- [x] Per service, a page lists its measured limits (latency and throughput, memory at rest and under load, start time, image size, the largest decision or form it handles, AI accuracy per model where it applies) with the method to reproduce each figure
 - [x] Each limit says whether it can be raised and roughly at what cost, or why it is already at its best
 - [x] The figures come from scripts in the repositories, run in CI or on the documented reference machine; none is estimated
 
@@ -1142,12 +1143,15 @@ giving the model the agreed inputs first is the largest gain measured (ADR-015).
 
 #### Decisions
 Agreed with the owner on 2026-12-25 (ADR-015).
+Built 2026-12-25: `donka_authoring::reading` and `readings`, the `/readings` routes, the reading
+panel in the assistant, and the reading measures of `authoring-eval`. The measure takes the merged
+data as confirmed, where an editor would correct them.
 
 #### Acceptance criteria
-- [ ] Each section is read alone and returns its rules (condition, action, source) and the data they use; a section with no rule is recorded
-- [ ] The data across all rules is merged into one list (name, type, unit, values, sections) that an editor confirms and that becomes the input contract
-- [ ] A manual of any length is read whole; the calls and tokens it took are shown
-- [ ] The evaluation set scores rules found and data agreed, per model
+- [x] Each section is read alone and returns its rules (condition, action, source) and the data they use; a section with no rule is recorded
+- [x] The data across all rules is merged into one list (name, type, unit, values, sections) that an editor confirms and that becomes the input contract
+- [x] A manual of any length is read whole; the calls and tokens it took are shown
+- [x] The evaluation set scores rules found and data agreed, per model
 
 ### DNK-123 — Decisions found across documents, drafted one by one, with coverage
 

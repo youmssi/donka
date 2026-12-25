@@ -293,7 +293,7 @@ async fn finish(
                 .change
                 .clone()
                 .unwrap_or_else(|| question.text.clone());
-            proposal_id = Some(start(state, access, &client, &key, &request, chosen).await?);
+            proposal_id = Some(start(state, access, &client, &key, &request, chosen, None).await?);
         }
     }
     let answer = state

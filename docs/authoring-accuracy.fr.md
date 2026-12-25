@@ -14,8 +14,11 @@ demande qu'un éditeur ferait, les sections qui énoncent une règle, les scéna
 doit réussir et les points que la politique laisse ouverts ou contredit. Les politiques et tous les
 noms qu'elles contiennent sont inventés.
 
-Pour chaque politique, le modèle rédige une décision comme un éditeur la recevrait : la politique
-découpée en sections, la réponse du modèle vérifiée par Studio (le graphe JDM, le moteur, les
+Pour chaque politique, le modèle lit d'abord la politique section par section, comme le fait la
+lecture d'un éditeur (DNK-122) : chaque section seule donne les règles qu'elle énonce et les
+données qu'elles utilisent, et les données sont fusionnées en une liste. La mesure prend cette
+liste comme confirmée, là où un éditeur la corrigerait, et le modèle rédige la décision avec elle
+comme contrat d'entrée, comme un éditeur la recevrait : la politique découpée en sections, la réponse du modèle vérifiée par Studio (le graphe JDM, le moteur, les
 scénarios de la proposition, ses sources) et les échecs renvoyés au modèle, au plus
 `DONKA_AUTHORING_ATTEMPTS` fois. Ensuite :
 
@@ -25,7 +28,10 @@ scénarios de la proposition, ses sources) et les échecs renvoyés au modèle, 
 | Scénarios réussis | Les scénarios du cas, joués sur le graphe proposé : la précision principale |
 | Changements bien sourcés | Les changements qui citent une section énonçant une règle ; les autres sont des suppositions du modèle |
 | Points ouverts posés | Les points laissés ouverts par la politique revenus sous forme de questions |
-| Secondes, jetons | Le temps et les jetons indiqués par le service, en entrée et en sortie |
+| Sections de règles lues | Les sections énonçant une règle dans lesquelles la lecture en a trouvé une |
+| Données convenues | Les champs d'entrée des scénarios que nomment les données de la lecture, casse et séparateurs mis à part |
+| Appels de lecture | Les appels faits par la lecture section par section |
+| Secondes, jetons | Le temps et les jetons indiqués par le service, en entrée et en sortie, lecture comprise |
 
 ## Lancer la mesure
 
@@ -45,14 +51,32 @@ jetons utilisés : environ quatre propositions, davantage quand une proposition 
 
 Le workflow [Authoring accuracy](../.github/workflows/authoring-eval.yml) lance le jeu chaque nuit
 sur un petit modèle Ollama (`qwen3:1.7b`, sur le processeur du runner) et échoue quand une mesure
-baisse de plus de 10 points sous la référence. Une API payante n'est mesurée qu'à la main : le
+baisse de plus de 10 points sous la référence. Une pull request qui modifie la rédaction ou le
+client du modèle est mesurée sur `qwen3:1.7b` et `gemma3:4b` avant d'être fusionnée ; `qwen3:8b`,
+environ deux heures sur le runner, se lance à la main. Une API payante n'est mesurée qu'à la main : le
 propriétaire ajoute la clé dans le secret `AUTHORING_EVAL_API_KEY` et le service dans les variables
 `AUTHORING_EVAL_URL`, `AUTHORING_EVAL_API` et `AUTHORING_EVAL_MODEL`, puis lance le workflow avec
 `provider: paid`.
 
 ## Résultats
 
-Pas encore mesurés. L'outil, le jeu et la mesure de nuit sont en place (20 décembre 2026) ; les
-premiers résultats, pour `qwen3:1.7b`, `qwen3:8b` et une API payante, seront publiés ici avec leur
-date et la version des modèles dès qu'ils auront tourné. D'ici là, aucun chiffre de précision n'est
-annoncé.
+Mesuré le 25 décembre 2026 sur le runner Linux hébergé de GitHub (processeur seul, sans GPU), avec
+Ollama 0.40.25 et `DONKA_AUTHORING_ATTEMPTS=2`, une exécution chacun. Le propriétaire a retenu les
+modèles gratuits seulement : aucune API payante n'est mesurée ; l'exécution `paid` du workflow en
+mesure une quand une clé est ajoutée.
+
+| Modèle | Valide au premier / dernier essai | Scénarios réussis | Changements bien sourcés | Points ouverts posés | Secondes (4 cas) | Jetons en sortie |
+| --- | --- | --- | --- | --- | --- | --- |
+| `qwen3:1.7b` | 0 % / 0 % | 0 % | 44 % | 12 % | 1 361 | 12 581 |
+| `gemma3:4b` | 0 % / 0 % | 0 % | 75 % | 25 % | 1 168 | 11 323 |
+| `qwen3:8b` | 0 % / 0 % | 0 % | 42 % | 12 % | 6 341 | 36 161 |
+
+Aucun modèle gratuit de cette taille ne rédige en une requête une décision entière qui passe les
+vérifications de Studio : chaque graphe a été refusé ou a échoué à ses scénarios, donc aucune
+proposition n'arrive prête chez un éditeur. Ils citent la bonne section pour la moitié environ de
+leurs changements, et posent une partie des questions que les politiques laissent ouvertes. C'est la
+limite que l'ADR-015 veut lever : lire section par section et convenir des données avant de rédiger
+(DNK-122), puis rédiger une décision à la fois (DNK-123). La mesure est refaite à mesure qu'elles
+arrivent, et les chiffres suivants remplacent ceux-ci. Tant qu'aucun modèle gratuit ne passe,
+utilisez pour la rédaction un modèle local plus grand sur GPU, ou une API payante ; la conversation
+(DNK-112) et les lecteurs de documents (DNK-121) n'en dépendent pas.

@@ -13,8 +13,11 @@ per domain (salary loan, KYC, mobile-money limits, SME credit). Each comes with 
 editor would make, the sections that state a rule, the scenarios the decision must pass, and the
 points the policy leaves open or contradicts. The policies and every name in them are invented.
 
-For each policy the model drafts a decision exactly as an editor would get it: the policy split
-into sections, the model's answer checked by Studio (the JDM graph, the engine, the proposal's own
+For each policy the model first reads the policy section by section, as an editor's reading does
+(DNK-122): each section alone gives the rules it states and the data they use, and the data are
+merged into one list. The measure takes that list as confirmed, where an editor would correct it,
+and the model drafts the decision with it as the input contract, exactly as an editor would get
+it: the policy split into sections, the model's answer checked by Studio (the JDM graph, the engine, the proposal's own
 scenarios, its sources) and the failures sent back to it, `DONKA_AUTHORING_ATTEMPTS` times at most.
 Then:
 
@@ -24,7 +27,10 @@ Then:
 | Scenarios passed | The case's own scenarios, run on the proposed graph: the headline accuracy |
 | Changes with a correct source | Changes citing a section that states a rule; the rest are the model's assumptions |
 | Open points asked | Points the policy leaves open that came back as questions |
-| Seconds, tokens | Time and the tokens the endpoint reported, input and output |
+| Rule sections read | Sections that state a rule in which the reading found one |
+| Data agreed | The scenarios' input fields that the reading's data name, case and separators aside |
+| Reading calls | Calls the section-by-section reading made |
+| Seconds, tokens | Time and the tokens the endpoint reported, input and output, the reading's included |
 
 ## Run it
 
@@ -43,13 +49,30 @@ uses: about four proposals, more when a proposal fails its checks.
 
 The [Authoring accuracy](../.github/workflows/authoring-eval.yml) workflow runs the set every
 night on a small Ollama model (`qwen3:1.7b`, on the runner's CPU) and fails when a measure falls
-more than 10 points below the baseline. A paid API is measured only by hand: the owner adds the
+more than 10 points below the baseline. A pull request that changes authoring or the model client
+is measured on `qwen3:1.7b` and `gemma3:4b` before it merges; `qwen3:8b`, about two hours on the
+runner, runs by hand. A paid API is measured only by hand: the owner adds the
 key as the `AUTHORING_EVAL_API_KEY` secret and the endpoint as the `AUTHORING_EVAL_URL`,
 `AUTHORING_EVAL_API` and `AUTHORING_EVAL_MODEL` variables, then runs the workflow with
 `provider: paid`.
 
 ## Results
 
-Not measured yet. The tool, the set and the nightly run are in place (20 December 2026); the
-first results, for `qwen3:1.7b`, `qwen3:8b` and a paid API, will be published here with their
-date and model versions once they have run. Until then, no accuracy figure is claimed.
+Measured on 25 December 2026 on GitHub's hosted Linux runner (CPU only, no GPU), with Ollama
+0.40.25 and `DONKA_AUTHORING_ATTEMPTS=2`, one run each. The owner chose free models only, so no
+paid API is measured; the `paid` run of the workflow measures one when a key is added.
+
+| Model | Valid first / last | Scenarios passed | Changes with a correct source | Open points asked | Seconds (4 cases) | Tokens out |
+| --- | --- | --- | --- | --- | --- | --- |
+| `qwen3:1.7b` | 0 % / 0 % | 0 % | 44 % | 12 % | 1,361 | 12,581 |
+| `gemma3:4b` | 0 % / 0 % | 0 % | 75 % | 25 % | 1,168 | 11,323 |
+| `qwen3:8b` | 0 % / 0 % | 0 % | 42 % | 12 % | 6,341 | 36,161 |
+
+No free model of this size drafts a whole decision that passes Studio's checks in one request:
+every graph was refused or failed its scenarios, so no proposal reaches an editor as ready. They do
+cite the right sections for about half of their changes, and ask about some of the points the
+policies leave open. This is the limit ADR-015 sets out to remove: reading section by section and
+agreeing the data before drafting (DNK-122), then drafting one decision at a time (DNK-123). The
+measure is run again as those land, and the next figures replace these. Until a free model passes,
+use a larger local model on a GPU, or a paid API, for drafting; the conversation (DNK-112) and the
+document readers (DNK-121) do not depend on it.

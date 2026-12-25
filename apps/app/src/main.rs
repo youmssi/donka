@@ -139,6 +139,15 @@ async fn main() -> anyhow::Result<()> {
         config.document_max_bytes,
     );
     let proposals = donka_authoring::Proposals::new(db.clone(), clock.clone(), cipher.clone());
+    let readings = donka_authoring::Readings::new(db.clone(), clock.clone(), cipher.clone());
+    match readings.interrupted().await {
+        Ok(0) => {}
+        Ok(count) => tracing::warn!(
+            count,
+            "readings left running by the last stop were marked failed"
+        ),
+        Err(err) => tracing::error!(%err, "readings left running could not be marked failed"),
+    }
     let conversations =
         donka_authoring::Conversations::new(db.clone(), clock.clone(), cipher.clone());
     match proposals.interrupted().await {
@@ -398,6 +407,7 @@ async fn main() -> anyhow::Result<()> {
             }),
             authoring_attempts: config.authoring_attempts,
             library,
+            readings,
             proposals,
             conversations,
             explainer,

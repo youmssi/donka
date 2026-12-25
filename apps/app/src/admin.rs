@@ -92,8 +92,10 @@ const USAGE: &str = "usage:
       is read from DONKA_RUNTIME_TOKEN.
   donka-admin authoring-eval [--set <dir>] [--json <file>] [--baseline <file>] [--margin <points>]
       Measures how well the authoring model drafts rules (DNK-113): for each fictional policy
-      of the set (the one built in by default, or the case folders in --set), it drafts a
-      decision as an editor would ask for it, then prints whether the proposal passed its
+      of the set (the one built in by default, or the case folders in --set), it reads the
+      policy section by section (the rule sections it finds a rule in, the scenarios' fields its
+      data name: DNK-122), drafts the decision with those data as an editor would ask for it,
+      then prints whether the proposal passed its
       checks at the first and last attempt, how many of the case's scenarios it passes, how
       many changes cite a correct section, how many open points came back as questions, the
       time and the tokens. The model is Studio's: DONKA_EXPLAIN_URL, DONKA_EXPLAIN_API,
