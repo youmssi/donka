@@ -220,10 +220,11 @@ fn authoring_eval(args: &[String]) -> Result<(), String> {
     let runtime = tokio::runtime::Runtime::new().map_err(|err| err.to_string())?;
     // With DONKA_OTEL_ENABLED, each model call of the measure is a span (DNK-124), so a run can be
     // followed in Langfuse, Arize Phoenix or OpenObserve.
-    let flag = |name: &str| std::env::var(name).is_ok_and(|v| v.trim() == "true");
-    let telemetry = if flag("DONKA_OTEL_ENABLED") {
+    let (otel, content) = donka_app::config::tracing_from_lookup(|key| std::env::var(key).ok())
+        .map_err(|err| err.to_string())?;
+    let telemetry = if otel {
         let _entered = runtime.enter();
-        donka_model::trace::record_content(flag("DONKA_MODEL_TRACE_CONTENT"));
+        donka_model::trace::record_content(content);
         Some(
             donka_app::telemetry::init_traces()
                 .map_err(|err| format!("DONKA_OTEL_ENABLED: {err}"))?,
