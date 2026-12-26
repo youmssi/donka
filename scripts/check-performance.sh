@@ -15,10 +15,12 @@
 #    and decisions still keep their latency.
 #
 # The results go to performance.json (or $DONKA_PERFORMANCE_OUT) and are checked against the
-# published targets (docs/performance.json) and, when available, the baseline for the same
-# hardware: a Runtime maximum throughput more than 20% below its baseline, or Studio pooled p95
-# more than 20% (at least 10 ms) above its baseline, fails. Unknown hardware must meet absolute
-# targets and reports that the relative comparison was skipped. Runtime latency at the
+# published targets (docs/performance.json) and against references: a Runtime maximum throughput
+# more than 30% below the latest released Runtime, measured right after it on the same machine,
+# or Studio pooled p95 more than 20% (at least 10 ms) above the baseline for the same hardware,
+# fails. When the released Runtime cannot be measured, the Runtime is compared with the baseline
+# for the same hardware instead. Unknown hardware must meet absolute targets and reports that the
+# relative comparison was skipped. Runtime latency at the
 # target rate is held to the targets only: on a shared runner it moves between runs (2 to 20 ms
 # at p99) far more than a regression would. `full` runs longer, for the published figures; CI
 # runs the short version. The Studio image's donka-admin generates the load.
@@ -70,14 +72,33 @@ load() {
 }
 # ready <project> <decision>: the release reaches the Runtime within a few seconds of its
 # deployment.
-ready() {
+served() {
   for _ in $(seq 1 60); do
     curl -sf -X POST "$RUNTIME_URL/api/projects/$1/evaluate/$2" \
       -H "X-Access-Token: ${tokens[$1]}" -H 'content-type: application/json' \
       --data "$(jq -c '{context: .[0]}' "$work/$1-$2.json")" >/dev/null && return 0
     sleep 1
   done
-  fail "$1/$2 is not served by the Runtime"
+  return 1
+}
+ready() { served "$1" "$2" || fail "$1/$2 is not served by the Runtime"; }
+# maximum <project> <decision>: the median of three windows at maximum throughput.
+maximum() {
+  local samples=()
+  for _ in 1 2 3; do
+    samples+=("$(load "$1" "$2" "$1-$2.json" --concurrency 32 "$max_seconds")")
+  done
+  printf '%s\n' "${samples[@]}" | node "$root/scripts/performance-throughput.mjs"
+}
+# The newest released Runtime image (x.y.z), or DONKA_PERFORMANCE_REFERENCE.
+reference_image() {
+  if [ -n "${DONKA_PERFORMANCE_REFERENCE:-}" ]; then echo "$DONKA_PERFORMANCE_REFERENCE"; return 0; fi
+  local repo=youmssi/donka-runtime token tag
+  token=$(curl -sSf "https://ghcr.io/token?scope=repository:$repo:pull" | jq -r .token) || return 1
+  tag=$(curl -sSf -H "Authorization: Bearer $token" "https://ghcr.io/v2/$repo/tags/list" \
+    | jq -r '.tags[] | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))' | sort -V | tail -1) || return 1
+  [ -n "$tag" ] || return 1
+  echo "ghcr.io/$repo:$tag"
 }
 logged() { studio GET "/projects/${ids[$1]}/decision-log?limit=1" | jq .total; }
 # wait_logged <project> <count>: seconds until the log holds <count> records, or fails after 60.
@@ -213,17 +234,45 @@ for target in "${measured[@]}"; do
   [ "$(jq length "$work/$pack-$decision.json")" -gt 0 ] || fail "$target has no scenario to send"
   ready "$pack" "$decision"
   at_rate=$(load "$pack" "$decision" "$pack-$decision.json" --rate "$rate" "$seconds")
-  maximum_samples=()
-  for _ in 1 2 3; do
-    sample_report=$(load "$pack" "$decision" "$pack-$decision.json" --concurrency 32 "$max_seconds")
-    maximum_samples+=("$sample_report")
-  done
-  maximum=$(printf '%s\n' "${maximum_samples[@]}" | node "$root/scripts/performance-throughput.mjs")
+  maximum=$(maximum "$pack" "$decision")
   connector=$(grep -q '"donka.connector"' "$root/packs/$pack/decisions/$decision.json" && echo true || echo false)
   echo "check-performance: $target at $rate/s: $at_rate; maximum median: $maximum"
   results=$(jq --arg t "$target" --argjson r "$at_rate" --argjson m "$maximum" --argjson c "$connector" \
     '.runtime[$t] = {connector: $c, atRate: $r, maximum: $m}' <<<"$results")
 done
+
+# Then the latest released Runtime, on the same machine a few minutes later (ADR-008): GitHub's
+# runners differ by tens of percent from one run to the next, even on one processor model, while
+# two Runtimes measured back to back share whatever the machine gives them. Without the release
+# (no registry, an image that cannot serve these releases, or an error in a window), the
+# candidate is compared with the baseline for the same hardware.
+reference=$(jq -n '{image: null, runtime: null, unavailable: null}')
+if ! image_ref=$(reference_image); then
+  reference=$(jq '.unavailable = "the registry did not list a released Runtime"' <<<"$reference")
+elif ! docker pull -q "$image_ref" >/dev/null 2>&1; then
+  reference=$(jq --arg i "$image_ref" '.image = $i | .unavailable = "the image could not be pulled"' <<<"$reference")
+else
+  printf 'services:\n  runtime:\n    image: %s\n' "$image_ref" > docker-compose.reference.yml
+  COMPOSE_FILE=docker-compose.yml:docker-compose.reference.yml docker compose up -d runtime >/dev/null 2>&1
+  measured_reference='{}'
+  for target in "${measured[@]}"; do
+    pack="${target%/*}"; decision="${target#*/}"
+    if ! served "$pack" "$decision"; then
+      measured_reference="\"it does not serve $target\""; break
+    fi
+    reference_maximum=$(maximum "$pack" "$decision")
+    if ! jq -e '.errors == 0 and .sent == .answered' <<<"$reference_maximum" >/dev/null; then
+      measured_reference="\"it failed requests on $target\""; break
+    fi
+    echo "check-performance: released Runtime, $target maximum median: $reference_maximum"
+    measured_reference=$(jq --arg t "$target" --argjson m "$reference_maximum" '.[$t] = {maximum: $m}' <<<"$measured_reference")
+  done
+  rm docker-compose.reference.yml
+  docker compose up -d runtime >/dev/null 2>&1
+  reference=$(jq --arg i "$image_ref" --argjson r "$measured_reference" \
+    '.image = $i | if ($r | type) == "string" then .unavailable = $r else .runtime = $r end' <<<"$reference")
+fi
+results=$(jq --argjson r "$reference" '.reference = $r' <<<"$results")
 
 cpu_model=$(grep -m1 '^model name' /proc/cpuinfo | cut -d: -f2- | sed 's/^ *//')
 results=$(jq --arg m "$(uname -m)" --arg c "$(nproc)" --arg model "$cpu_model" --arg full "${full:-short}" \
@@ -237,7 +286,9 @@ if [ "${GITHUB_ACTIONS:-}" = true ]; then
     runtime: (.runtime | map_values({connector,
       atRate: (.atRate | {sent, answered, errors, p95_ms, p99_ms, throughput}),
       maximum: (.maximum | {sent, answered, errors, throughput, sampleCount,
-        sampleThroughputs: [.samples[].throughput]})}))}' "$out")
+        sampleThroughputs: [.samples[].throughput]})})),
+    reference: {image: .reference.image, unavailable: .reference.unavailable,
+      runtime: (.reference.runtime // {} | map_values(.maximum.throughput))}}' "$out")
   notice="${notice//%/%25}"
   echo "::notice title=Runtime performance::$notice"
 fi
@@ -253,6 +304,25 @@ jq -e '.outage.withinQueue | .lost == 0 and .errors == 0' "$out" >/dev/null \
   || fail "records were lost, or decisions failed, while Studio was away: $(jq -c .outage.withinQueue "$out")"
 jq -e '.outage.beyondQueue.errors == 0' "$out" >/dev/null \
   || fail "decisions failed while the Runtime's queue was full: $(jq -c .outage.beyondQueue "$out")"
+# Throughput against the released Runtime measured on this machine, with the same margin.
+if jq -e '.reference.runtime != null' "$out" >/dev/null; then
+  jq -e --slurpfile t "$targets" '
+    ($t[0].baseline.runtime.margin // $t[0].margin) as $margin | .reference.runtime as $ref
+    | [ .runtime | to_entries[] | . as $e
+        | $ref[$e.key] != null
+          and $e.value.maximum.sampleCount == 3
+          and $e.value.maximum.errors == 0
+          and $e.value.maximum.sent == $e.value.maximum.answered
+          and $e.value.maximum.throughput >= $ref[$e.key].maximum.throughput * (1 - $margin) ] | all' \
+    "$out" >/dev/null || fail "a maximum-throughput sample has errors or the median fell more than the margin below the released Runtime ($(jq -r .reference.image "$out")) on the same machine: $(jq -c '{runtime: (.runtime | map_values(.maximum.throughput)), released: (.reference.runtime | map_values(.maximum.throughput))}' "$out")"
+  echo "check-performance: the targets hold, and no throughput fell beyond the margin below $(jq -r .reference.image "$out") ($out)"
+  exit 0
+fi
+message="The released Runtime was not measured: $(jq -r .reference.unavailable "$out"); throughput is compared with the baseline for this hardware."
+echo "check-performance: $message"
+if [ "${GITHUB_ACTIONS:-}" = true ]; then
+  echo "::notice title=Runtime performance reference::$message"
+fi
 # Throughput is compared only with the profile of the same CPU model, core count and
 # architecture (ADR-008): GitHub assigns different processors, about twice as fast as each other.
 profile=$(jq -c --slurpfile t "$targets" '
