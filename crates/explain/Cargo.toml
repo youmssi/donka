@@ -7,11 +7,9 @@ license-file.workspace = true
 publish = false
 
 [dependencies]
-reqwest = { workspace = true }
-serde = { workspace = true }
+donka-model = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
-tracing = { workspace = true }
 
 [dev-dependencies]
 axum = { workspace = true }

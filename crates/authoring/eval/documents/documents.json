@@ -1,0 +1,55 @@
+{
+  "documents": [
+    {
+      "file": "tables/policy.pdf",
+      "about": "A credit policy whose thresholds are in two tables, with text",
+      "pages": 1,
+      "tables": 2,
+      "facts": [
+        "Article 1 - Montant maximal selon le revenu",
+        "1 500 000 à 3 000 000",
+        "25 000 000",
+        "Plus de 6 000 000",
+        "Comité",
+        "13 à 24",
+        "16 %",
+        "entre 21 et 60 ans"
+      ],
+      "rows": [
+        ["1 500 000 à 3 000 000", "10 000 000", "Accord"],
+        ["3 000 001 à 6 000 000", "25 000 000", "Accord"],
+        ["25 à 36", "18 %", "Obligatoire"]
+      ]
+    },
+    {
+      "file": "scanned/policy.pdf",
+      "about": "A two-page agricultural microcredit procedure, scanned: pictures with no text",
+      "pages": 2,
+      "tables": 0,
+      "facts": [
+        "Procédure de microcrédit agricole",
+        "Article 2 - Montant",
+        "12 mois",
+        "500 000 GNF",
+        "5 000 000 GNF",
+        "2 000 000 GNF",
+        "caution solidaire",
+        "30 jours"
+      ],
+      "rows": []
+    },
+    {
+      "file": "photo/page.jpg",
+      "about": "A photographed KYC page",
+      "pages": 1,
+      "tables": 0,
+      "facts": [
+        "pièces demandées",
+        "Article 1 - Identité",
+        "en cours de validité",
+        "moins de 3 mois"
+      ],
+      "rows": []
+    }
+  ]
+}

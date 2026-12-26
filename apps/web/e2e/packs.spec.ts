@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { ApiSchemas } from '../src/components/shared/api';
 import { test, expect, newUser, unique } from './fixtures';
+import { guideShot } from './guides';
 import { openPage } from './navigation';
 import { importCatalogue, nameProject } from './pack-actions';
 import { issueToken, snapshot, stage } from './release-fixtures';
@@ -40,6 +41,7 @@ test('catalogue, draft/release copies and exported pack files are independent; i
     key,
     'Pack verification',
     m,
+    (step) => guideShot(page, testInfo, 'import-pack', step),
   );
   const path = `/api/v1/projects/${imported.project.id}`;
   const list: ApiSchemas['DecisionListResponse'] = await (await admin.get(`${path}/decisions`)).json();

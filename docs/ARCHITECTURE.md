@@ -122,7 +122,10 @@ Studio logs to standard output. With `DONKA_OTEL_ENABLED=true` it also exports t
 `OTEL_EXPORTER_OTLP_*` variables point; nothing leaves the process otherwise
 (`apps/app/src/telemetry.rs`). Every span carries the request id (`donka.request_id`, the
 `x-request-id` a user can quote) and the route template (`/projects/{id}`), never the raw path,
-the query string, headers or bodies. The Runtime has its own switch (`OTEL_ENABLED`).
+the query string, headers or bodies. Each language model call is an OpenTelemetry GenAI span
+(`crates/model/src/trace.rs`), its prompts and answers left out unless
+`DONKA_MODEL_TRACE_CONTENT=true`; [model-traces.md](model-traces.md) shows Langfuse, Arize Phoenix
+and OpenObserve receiving them. The Runtime has its own switch (`OTEL_ENABLED`).
 
 ## Security baseline
 

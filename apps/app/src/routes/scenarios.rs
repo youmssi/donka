@@ -186,7 +186,7 @@ pub struct TestResultListResponse {
     pub items: Vec<TestResultResponse>,
 }
 
-fn object_schema() -> impl Into<RefOr<Schema>> {
+pub(crate) fn object_schema() -> impl Into<RefOr<Schema>> {
     ObjectBuilder::new()
         .schema_type(Type::Object)
         .additional_properties(Some(AdditionalProperties::FreeForm(true)))

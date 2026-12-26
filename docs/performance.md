@@ -16,7 +16,7 @@ CI checks every pull request against them.
 | Studio stopped, within the Runtime's queue | no decision fails, no record lost |
 | Studio stopped, beyond the queue | no decision fails; dropped records are counted in the Runtime's log |
 | Studio decision-log search and replay | p95 1 s and 2 s on the documented sample |
-| Regression | Runtime maximum throughput more than 30% below the same CPU model's baseline, or Studio pooled p95 more than 20% (at least 10 ms) above its baseline, fails CI |
+| Regression | Runtime maximum throughput more than 30% below the latest released Runtime measured right after it on the same machine (or, when the release cannot be measured, below the same CPU model's baseline), or Studio pooled p95 more than 20% (at least 10 ms) above its baseline, fails CI |
 
 The latency is measured from when each request was due, not from when it left, so a slow
 Runtime cannot hide its own queueing.
@@ -60,6 +60,19 @@ only passed 4 of its 7 runs against it. Measured run-to-run spread on one model 
 relative standard deviation, which is why one run cannot set a baseline. The AMD 7763 baseline is
 unchanged: its seven-run mean is within 3.2% of the mean of all thirty runs now recorded, which is
 the independent check that the method is sound.
+
+**Since 26 December 2026 the Runtime is compared with its latest release on the same machine.**
+After measuring the candidate, CI replaces the staging Runtime with the newest released image
+(`x.y.z` on `ghcr.io/youmssi/donka-runtime`, or `DONKA_PERFORMANCE_REFERENCE`), measures the same
+decisions the same way, three windows each, then puts the candidate back. Each decision must reach
+at least 70% of the release's median: the margin is unchanged, but both measures share whatever the
+machine gives them. On 25 December 2026 the same Runtime build measured 7,026/s on one AMD EPYC
+9V45 and, the next run, about 30% under its profile on an AMD EPYC 9V74 whose other runs were
+normal: one processor model does not make two runners equally fast. The release's figures go in
+`reference` in `performance.json` and in the check notice. When the release cannot be measured
+(the registry does not answer, the image cannot be pulled, it cannot serve these releases, or a
+window has an error), CI says why and compares with the per-model baseline below. This adds about
+four minutes to the image job.
 
 The throughput baseline is kept **per CPU model**, as for Studio
 ([ADR-008](adr/008-hardware-matched-performance-baselines.md)): GitHub assigns different processors,

@@ -16,7 +16,7 @@ le mesurer sur vos propres serveurs. Les objectifs et la référence sont dans
 | Studio arrêté, dans la file du Runtime | aucune décision en échec, aucun enregistrement perdu |
 | Studio arrêté, au-delà de la file | aucune décision en échec ; les enregistrements abandonnés sont comptés dans le journal du Runtime |
 | Recherche et rejeu du journal dans Studio | p95 1 s et 2 s sur l'échantillon documenté |
-| Régression | débit maximal Runtime inférieur de plus de 30 % à la référence du même modèle de processeur, ou p95 global Studio supérieur de plus de 20 % (au moins 10 ms) à sa référence, fait échouer la CI |
+| Régression | débit maximal Runtime inférieur de plus de 30 % à la dernière release du Runtime mesurée juste après sur la même machine (ou, quand la release ne peut pas être mesurée, à la référence du même modèle de processeur), ou p95 global Studio supérieur de plus de 20 % (au moins 10 ms) à sa référence, fait échouer la CI |
 
 La latence est mesurée à partir du moment où chaque requête était prévue, pas de celui où elle
 est partie : un Runtime lent ne peut pas masquer sa propre file d'attente.
@@ -63,6 +63,20 @@ modèle est de 5 à 12 % d'écart-type relatif : une seule exécution ne peut pa
 référence. La référence de l'AMD 7763 est inchangée : sa moyenne sur sept exécutions reste à
 3,2 % près de la moyenne des trente exécutions désormais enregistrées, ce qui vérifie la méthode
 de façon indépendante.
+
+**Depuis le 26 décembre 2026, le Runtime est comparé à sa dernière release sur la même machine.**
+Après avoir mesuré le candidat, la CI remplace le Runtime de staging par la dernière image publiée
+(`x.y.z` sur `ghcr.io/youmssi/donka-runtime`, ou `DONKA_PERFORMANCE_REFERENCE`), mesure les mêmes
+décisions de la même façon, trois fenêtres chacune, puis remet le candidat. Chaque décision doit
+atteindre au moins 70 % de la médiane de la release : la marge ne change pas, mais les deux mesures
+partagent ce que la machine leur donne. Le 25 décembre 2026, le même Runtime a mesuré 7 026/s sur
+un AMD EPYC 9V45 puis, à l'exécution suivante, environ 30 % sous son profil sur un AMD EPYC 9V74
+dont les autres exécutions étaient normales : un même modèle de processeur ne rend pas deux
+machines aussi rapides. Les chiffres de la release vont dans `reference` de `performance.json` et
+dans la notice du contrôle. Quand la release ne peut pas être mesurée (le registre ne répond pas,
+l'image ne se télécharge pas, elle ne sert pas ces releases, ou une fenêtre a une erreur), la CI
+dit pourquoi et compare avec la référence par modèle ci-dessous. Le job image prend environ quatre
+minutes de plus.
 
 La référence de débit est tenue **par modèle de processeur**, comme pour Studio
 ([ADR-008](adr/008-hardware-matched-performance-baselines.md)) : GitHub attribue des processeurs

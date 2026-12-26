@@ -13,6 +13,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Link } from '@/i18n/navigation';
+import { FollowUp, Verification } from '@/modules/intake';
 import { ProjectFrame, projectHref, recordHref, type Project } from '@/modules/project';
 
 import { EnvironmentBadge } from './decision-log-page';
@@ -41,7 +42,7 @@ function RequestView({ project, id }: { project: Project; id: string }) {
       <div className="grid gap-4">
         <ErrorAlert error={{ code: 'REQUEST_NOT_FOUND' }} title={t('requestNotFoundTitle')} />
         <Button asChild variant="outline" className="w-fit">
-          <Link href={projectHref('decision-log', project.key)}>{t('backToLog')}</Link>
+          <Link href={projectHref('intake', project.key)}>{t('backToQueue')}</Link>
         </Button>
       </div>
     );
@@ -80,8 +81,17 @@ function RequestView({ project, id }: { project: Project; id: string }) {
         <AlertDescription>{t('requestAudited')}</AlertDescription>
       </Alert>
       <div className="grid items-start gap-6 lg:grid-cols-3">
-        <RequestSummary request={request} />
+        <div className="grid min-w-0 gap-6">
+          <RequestSummary request={request} />
+          <FollowUp project={project} id={request.id} />
+        </div>
         <div className="grid min-w-0 gap-6 lg:col-span-2">
+          <Verification
+            project={project}
+            id={request.id}
+            answers={request.answers}
+            verification={request.verification}
+          />
           <JsonCard title={t('answers')} description={t('answersDescription')} value={request.answers} />
           <JsonCard title={t('output')} description={t('outputDescription')} value={request.result} />
         </div>
@@ -95,6 +105,11 @@ interface Consent {
   text?: Partial<Record<'en' | 'fr', string>>;
 }
 
+interface Callback {
+  phone?: string;
+  consent?: Consent;
+}
+
 interface Agent {
   name?: string;
   email?: string;
@@ -105,6 +120,7 @@ function RequestSummary({ request }: { request: IntakeRequest }) {
   const locale = useLocale() as 'en' | 'fr';
   const consent = (request.consent ?? null) as Consent | null;
   const agent = (request.agent ?? null) as Agent | null;
+  const callback = (request.callback ?? null) as Callback | null;
   return (
     <Card>
       <CardHeader>
@@ -141,6 +157,9 @@ function RequestSummary({ request }: { request: IntakeRequest }) {
               <span className="text-muted-foreground">{t('noConsent')}</span>
             )}
           </Detail>
+          <Detail label={t('callback')}>
+            <CallbackDetail request={request} callback={callback} locale={locale} />
+          </Detail>
           <Detail label={t('requestId')}>
             <span className="font-mono text-xs break-all">{request.id}</span>
           </Detail>
@@ -148,4 +167,47 @@ function RequestSummary({ request }: { request: IntakeRequest }) {
       </CardContent>
     </Card>
   );
+}
+
+/** The number the applicant left for a call back, the consent they gave, and when it goes. */
+function CallbackDetail({
+  request,
+  callback,
+  locale,
+}: {
+  request: IntakeRequest;
+  callback: Callback | null;
+  locale: 'en' | 'fr';
+}) {
+  const t = useTranslations('decisionLog');
+  if (callback?.phone) {
+    const consent = callback.consent;
+    return (
+      <span className="grid gap-1">
+        <a
+          className="font-mono break-all underline-offset-4 hover:underline"
+          href={`tel:${callback.phone.replace(/[^+\d]/g, '')}`}
+        >
+          {callback.phone}
+        </a>
+        {consent?.at ? <When value={consent.at} as="dateTime" /> : null}
+        {consent?.text?.[locale] ? (
+          <span className="text-muted-foreground">{t('consentText', { text: consent.text[locale] })}</span>
+        ) : null}
+        {request.callbackEraseAt ? (
+          <span className="text-muted-foreground">
+            {t('callbackErases')} <When value={request.callbackEraseAt} as="dateTime" />
+          </span>
+        ) : null}
+      </span>
+    );
+  }
+  if (request.callbackErasedAt) {
+    return (
+      <span className="text-muted-foreground">
+        {t('callbackErased')} <When value={request.callbackErasedAt} as="dateTime" />
+      </span>
+    );
+  }
+  return <span className="text-muted-foreground">{t('noCallback')}</span>;
 }

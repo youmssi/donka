@@ -9,14 +9,15 @@ exclude a source file to make it pass.
 
 | Repository | Measured business logic | Gate |
 | --- | --- | --- |
-| Studio Rust | The twelve business crates listed in `scripts/rust-coverage.json`: analysis, audit, decision, decision-log, engine, explain, identity, installation, licence, pack, project and release, and the document layout `crates/shared/src/pdf.rs` that two of them share | Each entry independently reaches 70% |
+| Studio Rust | The entries of `scripts/rust-coverage.json`: the business crates analysis, audit, authoring, decision, decision-log, engine, explain, identity, installation, licence, model, pack, project and release; the shared crate (document layout, encryption, secrets); the mail and storage adapters; and the app's routes, configuration, errors, sign-in, installation, licence, load test, rate limits, request ids, resealing and update checks | Each entry independently reaches 70% |
 | Studio web | All `.ts` files under `src/modules` and `src/components/shared/api`, including service responses, schemas, hooks and transformations | Combined executable lines reach 70% |
 | Runtime | Connectors, contracts, release/access data, immutable loading, engine access, decision records, throttling, rule specifications, schema derivation, secret-file resolution, ZIP publication and prefix handling, listed in its `scripts/rust-coverage.json` | Each listed file or module independently reaches 70% |
 | CLI | All executable `src/**/*.ts`, including commands, artifact handling, forms and the MCP bridge | Combined executable lines reach 70% |
 
-Rust tests run across the whole workspace. Framework routing, process startup, telemetry,
-database plumbing, mail and remote storage adapters retain compilation, integration and live
-checks; their coverage does not dilute a business module's floor. The full LLVM report is
+Rust tests run across the whole workspace. Process startup (`main.rs`, `admin.rs`), the
+background workers, telemetry, OIDC sign-in, the support bundle and the upgrade runner retain
+compilation, integration and live checks (OIDC and upgrades in the browser and install journeys);
+their coverage does not dilute a measured entry's floor. The full LLVM report is
 retained, including files outside the gate's module list. Unit-test bodies live in companion
 `tests.rs` files: [cargo-llvm-cov excludes these from the report](https://github.com/taiki-e/cargo-llvm-cov#exclude-code-from-coverage),
 while still running them. Keeping assertions outside production source avoids counting the
@@ -107,6 +108,13 @@ The [editor fork build](https://github.com/youmssi/jdm-editor/releases/tag/v1.52
 keeps the upstream MIT source and resolves Zod 4 instead of the vulnerable Zod 3 range.
 The web lockfile verifies the released tarball's integrity. Return to a compatible upstream
 release when it carries the same security fix and passes the editor's live feature checks.
+
+Advisories below the threshold are still read, and the ones that stay are named here with
+their reason:
+
+| Advisory | Crate | Why it stays |
+| --- | --- | --- |
+| [RUSTSEC-2023-0071](https://rustsec.org/advisories/RUSTSEC-2023-0071) (medium) | `rsa` 0.9, through `openidconnect` and Zen's `reqsign-azure-storage` | No fixed release exists. The flaw is a timing leak when a private RSA key decrypts or signs. Studio and the Runtime only verify signatures with public keys (OIDC ID tokens), and neither signs with an Azure client certificate. Revisit when `rsa` 0.10 is released and the parents adopt it. |
 
 Same-major package overrides must name the cause and be removed when the parent dependency
 adopts the patched range. A clean audit describes the advisory database at execution time;

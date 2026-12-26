@@ -20,7 +20,8 @@ Studio publie les versions dans le volume `releases`, que le Runtime de staging 
 recharge quand un déploiement le modifie ; Studio relie le Runtime à son journal des décisions
 au premier démarrage (le jeton est dans le volume `wiring`). Exposez Studio et le Runtime
 derrière votre proxy inverse (TLS), pas directement. Pour construire Donka depuis les sources,
-voir [CONTRIBUTING.md](../CONTRIBUTING.md).
+voir [CONTRIBUTING.md](../CONTRIBUTING.md). Pour tout essayer sur votre ordinateur en deux
+commandes, démo et Fieldkit compris, voir [Donka sur votre machine](local.fr.md).
 
 ## 1. Installer
 
@@ -46,6 +47,11 @@ docker compose up -d
    avant d'écrire quoi que ce soit. Chaque réponse peut aussi être donnée en option
    (`--public-url`, `--admin-email`, `--role`…, voir `donka-admin --help`) ; avec `--yes`, ou
    sans terminal (sans `-it`), init ne pose aucune question et prend les valeurs par défaut.
+   Le modèle de langage se règle avec `--explain anthropic|openai --explain-url <url>
+   --explain-model <modèle>`, sa clé passée dans la variable `DONKA_EXPLAIN_API_KEY`
+   (`docker run -e DONKA_EXPLAIN_API_KEY …`), jamais sur la ligne de commande. `openai` couvre
+   toute API compatible OpenAI : OpenAI, Mistral, ou un Ollama sur votre propre serveur
+   (`http://<hôte>:11434/v1/chat/completions`, clé au choix).
 2. Il écrit, dans le dossier :
 
    | Fichier | Contenu |
@@ -185,7 +191,7 @@ l'image fournit dans `/srv/packs`. Pour proposer les vôtres, montez un dossier 
 indiquez-le dans `DONKA_PACKS_DIR` ; Studio ne démarre pas si l'un d'eux est invalide, et le nomme.
 
 **Licence.** Donka envoie à chaque installation un fichier de licence qui nomme l'organisation,
-les jours de validité et les modules inclus (explications, connecteurs, analyse). Studio le
+les jours de validité et les modules inclus (explications, connecteurs, analyse, assistant de rédaction). Studio le
 vérifie sans accès réseau, au démarrage puis chaque jour. Donnez son chemin quand init le
 demande, ou copiez-le dans `secrets/licence.json`, mettez `licence: true` dans `donka.yaml` et
 lancez `init --config donka.yaml`.
@@ -438,6 +444,50 @@ qu'un document qui dit ce qu'il ne montre pas.
 L'export est journalisé (`release.document_exported`) avec la version, les environnements où elle
 était en service et la langue, et le document porte l'instant qui a été enregistré, pour qu'un
 fichier retrouvé plus tard puisse être rattaché à l'export qui l'a produit.
+
+### Procédures scannées, photos et tableaux (DNK-121)
+
+L'assistant de rédaction tire les règles de la bibliothèque de documents du projet. Studio lit
+lui-même un PDF avec du texte, un fichier Word, du Markdown et du texte brut. Les procédures d'une
+banque sont souvent des scans, des photos de pages ou de longs tableaux, et Studio seul refuse un
+fichier sans texte plutôt que de deviner. Deux lecteurs, tous deux facultatifs et tous deux sur vos
+propres serveurs, prennent ces fichiers :
+
+- **Docling** (`donka-admin init --document-reader`, ou le profil Compose `documents` et
+  `DONKA_DOCUMENT_READER_URL`) : un lecteur de documents libre (IBM Research, Linux Foundation AI
+  & Data) qui lit tous les formats avec sa propre reconnaissance de texte, en français et en
+  anglais, et garde les tableaux en tableaux. Son image pèse environ 4,4 Go et n'est pas dans le
+  paquet hors ligne : chargez-la depuis votre propre miroir et réglez `DONKA_DOCLING_IMAGE`.
+  Docling répond avec le document entier ; Studio l'attend `DONKA_DOCUMENT_READER_TIMEOUT_SECONDS`
+  (300) secondes et lit le fichier lui-même quand Docling échoue ou ne répond pas.
+- **Un modèle de vision** (`DONKA_DOCUMENT_VISION_MODEL`, sur le service des explications) : pour
+  un scan ou une photo qui n'a donné aucun texte, Studio envoie au modèle une page à la fois,
+  60 pages au plus, et lui demande le texte de la page en Markdown, tableaux compris. Avec Ollama en
+  local, `qwen2.5vl:7b` est un choix gratuit ; avec une API payante, le scan quitte votre réseau :
+  choisissez-le en connaissance de cause.
+
+Chaque version note qui l'a lue (Studio, Docling ou le modèle de vision) et combien de texte chaque
+page a donné. Une page qui n'a presque rien donné est **signalée** : la bibliothèque indique combien
+de pages vérifier et les nomme, car une règle tirée d'une page que personne n'a pu lire aurait l'air
+aussi fondée que les autres. Docling ne dit pas à quel point sa reconnaissance est sûre : le
+signalement se fonde sur le texte obtenu, pas sur un score de confiance. Les documents restent
+scellés et audités comme avant ; l'audit nomme le lecteur et les pages signalées.
+
+### Les réponses de l'assistant au fil de l'eau (DNK-119)
+
+L'assistant affiche sa réponse à mesure que le modèle l'écrit : avec un modèle local sur un
+processeur ordinaire, une réponse prend 30 à 60 secondes, et les premiers mots arrivent en une ou
+deux secondes. Studio demande au modèle une réponse en flux (l'API Messages comme le protocole
+compatible OpenAI le permettent) et la transmet en événements serveur, au format de flux de
+messages de l'AI SDK (`POST /api/v1/projects/{id}/conversation/stream`). Il vérifie toujours la
+réponse entière avant de la garder, et l'écran affiche alors la réponse gardée avec ses sources.
+**Arrêter** ferme la connexion et Studio cesse d'interroger le modèle ; la question reste dans la
+conversation.
+
+Un proxy inverse devant Studio doit transmettre les événements au fil de l'eau plutôt que garder
+la réponse jusqu'à la fin. Studio envoie `X-Accel-Buffering: no`, que nginx respecte ; pour un
+autre proxy, désactivez la mise en mémoire tampon des réponses sur ce chemin. Son délai de lecture
+doit aussi dépasser la réponse la plus lente du modèle (`DONKA_EXPLAIN_TIMEOUT_SECONDS`).
 
 ## 2. Test de fumée après chaque déploiement
 

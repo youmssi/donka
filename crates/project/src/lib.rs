@@ -427,6 +427,17 @@ impl Projects {
         Ok(project)
     }
 
+    /// The project's owners, for notices sent without a member asking (DNK-81).
+    pub async fn owner_ids(&self, project_id: Uuid) -> Result<Vec<Uuid>, ProjectError> {
+        Ok(sqlx::query_scalar(
+            "SELECT user_id FROM project_members WHERE project_id = $1 AND role = 'owner' \
+             ORDER BY added_at, user_id",
+        )
+        .bind(project_id)
+        .fetch_all(&self.pool)
+        .await?)
+    }
+
     pub async fn members(&self, access: &Access) -> Result<Vec<Member>, ProjectError> {
         Ok(sqlx::query_as(
             "SELECT user_id, role, added_at FROM project_members WHERE project_id = $1 \
@@ -683,3 +694,16 @@ fn check_description(description: &str) -> Result<String, ProjectError> {
 
 #[cfg(test)]
 mod tests;
+
+/// A project's key, for another module that holds only its id: no other module reads the
+/// `projects` table (docs/engineering/backend.md §1).
+pub async fn key_of<'e>(
+    executor: impl sqlx::PgExecutor<'e>,
+    id: Uuid,
+) -> Result<String, ProjectError> {
+    sqlx::query_scalar("SELECT key FROM projects WHERE id = $1")
+        .bind(id)
+        .fetch_optional(executor)
+        .await?
+        .ok_or(ProjectError::NotFound)
+}

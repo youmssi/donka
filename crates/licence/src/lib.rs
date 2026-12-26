@@ -81,16 +81,25 @@ pub enum Module {
     Connectors,
     /// Analysis on recorded decisions (DNK-56, DNK-57, DNK-58).
     Analysis,
+    /// The assistant that drafts and revises rules from the project's documents (DNK-109 to
+    /// DNK-114, ADR-013).
+    Authoring,
 }
 
 impl Module {
-    pub const ALL: [Self; 3] = [Self::Explain, Self::Connectors, Self::Analysis];
+    pub const ALL: [Self; 4] = [
+        Self::Explain,
+        Self::Connectors,
+        Self::Analysis,
+        Self::Authoring,
+    ];
 
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Explain => "explain",
             Self::Connectors => "connectors",
             Self::Analysis => "analysis",
+            Self::Authoring => "authoring",
         }
     }
 

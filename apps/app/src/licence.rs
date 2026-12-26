@@ -227,3 +227,6 @@ pub async fn watch(licensing: Licensing) {
         licensing.reload();
     }
 }
+
+#[cfg(test)]
+mod tests;

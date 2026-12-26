@@ -5,3 +5,4 @@ export { RefusedConnectors } from './refused-connectors';
 export { FindingList } from './table-findings';
 export { TestBadge } from './test-results';
 export { VersionDiffDialog } from './versions';
+export { useDecisionList } from './useDecisions';

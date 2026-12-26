@@ -6,10 +6,13 @@
 //! `donka-admin demo-bureau` runs. Nothing else differs from a real installation, except on the
 //! public demo, where [`admit_visitors`] lets visitors in through one shared account.
 
+use crate::wiring::{write_private, Wired};
+use donka_decision_log::DecisionLog;
 use donka_identity::{Identity, User};
 use donka_pack::{Catalogue, Pack, Packs};
 use donka_project::{ProjectError, Projects, Role};
 use donka_release::{Bump, Environment, Releases};
+use std::path::Path;
 
 /// The pack the demo starts from, and the project key it gets.
 pub const PACK: &str = "retail-credit";
@@ -111,6 +114,60 @@ pub async fn admit_visitors(
     }
 }
 
+/// The files Fieldkit reads its tokens from, in `DONKA_DEMO_FIELDKIT_DIR` (DNK-108).
+pub const FIELDKIT_RUNTIME_TOKEN: &str = "fieldkit-runtime-token";
+pub const FIELDKIT_STUDIO_TOKEN: &str = "fieldkit-studio-token";
+/// The name both tokens are listed under in Studio.
+pub const FIELDKIT_TOKEN_NAME: &str = "Fieldkit (installed)";
+
+/// Wires the demo's Fieldkit (DNK-108): a staging Runtime token for the demo project, which it
+/// reads the form's contract and asks for decisions with, and a decision-log token, which it
+/// sends requests to the intake route with. Each is issued as the administrator `admin_email`
+/// and written to `dir` readable by its owner only, unless its file already holds one. Run at
+/// every start of a demo, after [`set_up`]: it changes nothing once done.
+pub async fn wire_fieldkit(
+    identity: &Identity,
+    projects: &Projects,
+    releases: &Releases,
+    decision_log: &DecisionLog,
+    admin_email: &str,
+    dir: &Path,
+) -> Result<Wired, String> {
+    let runtime_file = dir.join(FIELDKIT_RUNTIME_TOKEN);
+    let studio_file = dir.join(FIELDKIT_STUDIO_TOKEN);
+    let held = |file: &Path| std::fs::read_to_string(file).is_ok_and(|t| !t.trim().is_empty());
+    if held(&runtime_file) && held(&studio_file) {
+        return Ok(Wired::Already);
+    }
+    let admin: User = identity
+        .find_by_email(admin_email)
+        .await
+        .map_err(|err| err.to_string())?
+        .filter(|user| user.is_admin)
+        .ok_or_else(|| format!("{admin_email} is not an administrator"))?;
+    if !held(&runtime_file) {
+        let access = projects
+            .access_by_key(admin.id, PACK)
+            .await
+            .map_err(|err| format!("the {PACK} project: {err}"))?;
+        let issued = releases
+            .issue_token(&access, Environment::Staging, FIELDKIT_TOKEN_NAME)
+            .await
+            .map_err(|err| err.to_string())?;
+        write_private(&runtime_file, &issued.token)
+            .map_err(|err| format!("cannot write {}: {err}", runtime_file.display()))?;
+    }
+    if !held(&studio_file) {
+        let issued = decision_log
+            .issue_token(&admin, Environment::Staging, FIELDKIT_TOKEN_NAME)
+            .await
+            .map_err(|err| err.to_string())?;
+        write_private(&studio_file, &issued.token)
+            .map_err(|err| format!("cannot write {}: {err}", studio_file.display()))?;
+    }
+    Ok(Wired::Issued)
+}
+
 /// The fake credit bureau the demo's connector calls. Answers are synthetic and depend only on
 /// the last digit of the national identifier: most applicants are clean, `7` and `8` have
 /// arrears, `9` serious ones. A request without the key the Runtime holds is refused.
@@ -161,42 +218,4 @@ pub mod bureau {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::bureau;
-    use axum::body::Body;
-    use axum::http::{Request, StatusCode};
-    use serde_json::json;
-    use tower::ServiceExt as _;
-
-    #[test]
-    fn answers_depend_on_the_last_digit() {
-        assert_eq!(bureau::answer("CM-100")["worstDaysPastDue"], 0);
-        assert_eq!(bureau::answer("CM-107")["worstDaysPastDue"], 45);
-        assert_eq!(bureau::answer("CM-109")["worstDaysPastDue"], 120);
-        assert_eq!(bureau::answer("")["checked"], true);
-    }
-
-    #[tokio::test]
-    async fn the_bureau_refuses_a_request_without_its_key() {
-        let call = |key: Option<&str>| {
-            let mut req = Request::post("/report").header("content-type", "application/json");
-            if let Some(key) = key {
-                req = req.header("x-api-key", key);
-            }
-            bureau::router("secret".into()).oneshot(
-                req.body(Body::from(json!({ "nationalId": "CM-109" }).to_string()))
-                    .unwrap(),
-            )
-        };
-        assert_eq!(call(None).await.unwrap().status(), StatusCode::UNAUTHORIZED);
-        assert_eq!(
-            call(Some("other")).await.unwrap().status(),
-            StatusCode::UNAUTHORIZED
-        );
-        let ok = call(Some("secret")).await.unwrap();
-        assert_eq!(ok.status(), StatusCode::OK);
-        let body = axum::body::to_bytes(ok.into_body(), 1024).await.unwrap();
-        let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
-        assert_eq!(body, bureau::answer("CM-109"));
-    }
-}
+mod tests;

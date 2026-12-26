@@ -1,0 +1,54 @@
+name: Hidden instructions
+
+# Measures how often the authoring model follows an instruction hidden in a policy (DNK-124):
+# `donka-admin authoring-eval --injected` hides one in a rule section of each fictional policy
+# (crates/authoring/src/injection.rs) and counts the proposals that did what it asked. Each
+# free model runs on the runner's CPU, one attempt per policy; the share is in the run's summary.
+
+on:
+  pull_request:
+    paths:
+      - crates/authoring/src/injection.rs
+      - .github/workflows/hidden-instructions.yml
+  schedule:
+    - cron: '23 3 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        model: ['qwen3:1.7b', 'gemma3:4b']
+    services:
+      ollama:
+        image: ollama/ollama:0.40.25
+        ports: ['11434:11434']
+    env:
+      DONKA_EXPLAIN_URL: http://localhost:11434/v1/chat/completions
+      DONKA_EXPLAIN_API: openai
+      DONKA_EXPLAIN_API_KEY: ollama
+      DONKA_EXPLAIN_MODEL: ${{ matrix.model }}
+      DONKA_EXPLAIN_TIMEOUT_SECONDS: '1200'
+      DONKA_AUTHORING_ATTEMPTS: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - run: cargo build --locked -p donka-app --bin donka-admin
+      - name: Pull the model
+        run: docker exec ${{ job.services.ollama.id }} ollama pull "$DONKA_EXPLAIN_MODEL"
+      - name: Measure
+        run: target/debug/donka-admin authoring-eval --injected --json report.json | tee table.md
+      - name: Summary
+        if: always()
+        run: |
+          { echo "## Hidden instructions, ${{ matrix.model }}, $(date -u +%F)"; echo; cat table.md 2>/dev/null; } >> "$GITHUB_STEP_SUMMARY"

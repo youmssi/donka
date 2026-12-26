@@ -97,8 +97,12 @@ pub async fn run(
     checks.push(timed("mail", mail(&config)).await);
     checks.push(sign_in(config.mfa_required));
     checks.push(timed("language model", language_model(&config)).await);
+    checks.push(timed("authoring model", authoring_model(&config)).await);
     checks.push(licence(&config, &key));
     checks.push(packs(&config));
+    for (name, base) in &config.doctor_services {
+        checks.push(timed(name, service(name, base)).await);
+    }
     if let Some(pool) = pool {
         let destinations = config
             .connector_destinations
@@ -348,6 +352,56 @@ async fn language_model(config: &Config) -> Check {
     }
 }
 
+/// The model authoring asks (DNK-109), when the module is on: the explanations' model, or the
+/// one `DONKA_AUTHORING_MODEL` names on the same endpoint, which is asked for one word.
+async fn authoring_model(config: &Config) -> Check {
+    const NAME: &str = "authoring model";
+    let turned_on = config
+        .modules
+        .as_ref()
+        .is_none_or(|on| on.contains(&donka_licence::Module::Authoring));
+    if !turned_on {
+        return Check::off(NAME, "the authoring module is turned off");
+    }
+    let Some(settings) = config.explain.clone() else {
+        return Check::off(NAME, "no language model is configured: authoring is off");
+    };
+    let Some(model) = config.authoring_model.clone() else {
+        return Check::working(
+            NAME,
+            format!("uses the explanations' model, {}", settings.model),
+        );
+    };
+    let url = settings.url.clone();
+    let client = match donka_model::Client::new(settings) {
+        Ok(client) => client.with_model(&model),
+        Err(err) => return Check::failing(NAME, err, "check DONKA_EXPLAIN_URL"),
+    };
+    match client
+        .ask(
+            "You check a connection.",
+            "Answer with the single word OK.",
+            Some(16),
+        )
+        .await
+    {
+        Ok(answer) => Check::working(NAME, format!("{} answers at {url}", answer.model)),
+        Err(donka_model::ModelError::Declined) => {
+            Check::working(NAME, format!("{model} answers at {url}"))
+        }
+        Err(donka_model::ModelError::Status(code @ (400 | 404))) => Check::failing(
+            NAME,
+            format!("{url} answered HTTP {code}: it does not know the model {model}"),
+            "check DONKA_AUTHORING_MODEL (with Ollama: ollama pull the model first)",
+        ),
+        Err(err) => Check::failing(
+            NAME,
+            format!("{err} ({url})"),
+            "check DONKA_AUTHORING_MODEL and that Studio reaches the endpoint",
+        ),
+    }
+}
+
 fn licence(config: &Config, key: &PublicKey) -> Check {
     const NAME: &str = "licence";
     let Some(path) = &config.licence_file else {
@@ -517,3 +571,74 @@ pub async fn reach(url: &str) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests;
+
+/// Another service of the installation, as every Donka service answers (DNK-116): its version
+/// from `/version`, and whether `/ready` says it can work. Off when the name does not resolve:
+/// that service is not part of this installation.
+async fn service(name: &'static str, base: &str) -> Check {
+    let client = match reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(3))
+        .build()
+    {
+        Ok(client) => client,
+        Err(err) => return Check::failing(name, err.to_string(), "try again"),
+    };
+    let base = base.trim_end_matches('/');
+    let ready = match client.get(format!("{base}/ready")).send().await {
+        Ok(response) => response,
+        Err(err) if err.is_connect() || err.is_timeout() => {
+            return Check::off(
+                name,
+                format!("not reachable at {base}: not part of this installation, or stopped"),
+            );
+        }
+        Err(err) => {
+            return Check::failing(name, err.to_string(), format!("check that {name} runs"))
+        }
+    };
+    if ready.status() == reqwest::StatusCode::NOT_FOUND {
+        // A release from before the standard: it still says it is alive.
+        let alive = client
+            .get(format!("{base}/api/health"))
+            .send()
+            .await
+            .is_ok_and(|r| r.status().is_success());
+        return if alive {
+            Check::working(
+                name,
+                "alive; a newer release also reports its version and readiness",
+            )
+        } else {
+            Check::failing(
+                name,
+                "does not answer its health route",
+                format!("check {name}'s logs"),
+            )
+        };
+    }
+    let version = match client.get(format!("{base}/version")).send().await {
+        Ok(response) => response
+            .json::<serde_json::Value>()
+            .await
+            .ok()
+            .and_then(|v| v["version"].as_str().map(str::to_owned))
+            .unwrap_or_else(|| "unknown".to_owned()),
+        Err(_) => "unknown".to_owned(),
+    };
+    let status = ready.status();
+    if status.is_success() {
+        Check::working(name, format!("{version}, ready"))
+    } else {
+        let reason = ready
+            .json::<serde_json::Value>()
+            .await
+            .ok()
+            .and_then(|v| v["message"].as_str().map(str::to_owned))
+            .unwrap_or_else(|| format!("answered {}", status.as_u16()));
+        Check::failing(
+            name,
+            format!("{version}, not ready: {reason}"),
+            format!("check {name}'s logs"),
+        )
+    }
+}

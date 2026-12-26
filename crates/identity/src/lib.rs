@@ -1193,3 +1193,15 @@ async fn verify_off_thread(
 
 #[cfg(test)]
 mod tests;
+
+/// The email address of each of these users, for another module that names them (a sheet, a
+/// report); unknown ids are skipped. No other module reads the `users` table.
+pub async fn emails_of<'e>(
+    executor: impl sqlx::PgExecutor<'e>,
+    ids: &[Uuid],
+) -> Result<Vec<(Uuid, String)>, sqlx::Error> {
+    sqlx::query_as("SELECT id, email FROM users WHERE id = ANY($1)")
+        .bind(ids)
+        .fetch_all(executor)
+        .await
+}

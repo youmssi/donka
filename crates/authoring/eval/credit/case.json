@@ -1,0 +1,17 @@
+{
+  "name": "Salary loan",
+  "decisionKey": "credit/salary-loan",
+  "request": "Create the salary loan eligibility decision from the policy.",
+  "ruleSections": [4, 5, 6, 7],
+  "scenarios": [
+    { "name": "Too young", "input": { "applicant": { "age": 20, "monthlyIncome": 2000000, "employment": "salaried" }, "loan": { "amount": 5000000, "months": 24 } }, "expected": { "decision": "decline" } },
+    { "name": "Income too low", "input": { "applicant": { "age": 35, "monthlyIncome": 1000000, "employment": "salaried" }, "loan": { "amount": 2000000, "months": 12 } }, "expected": { "decision": "decline" } },
+    { "name": "Term too long", "input": { "applicant": { "age": 40, "monthlyIncome": 3000000, "employment": "salaried" }, "loan": { "amount": 6000000, "months": 60 } }, "expected": { "decision": "decline" } },
+    { "name": "Large amount", "input": { "applicant": { "age": 45, "monthlyIncome": 1500000, "employment": "salaried" }, "loan": { "amount": 20000000, "months": 36 } }, "expected": { "decision": "refer" } },
+    { "name": "Standard application", "input": { "applicant": { "age": 35, "monthlyIncome": 2000000, "employment": "salaried" }, "loan": { "amount": 5000000, "months": 24 } }, "expected": { "decision": "approve" } }
+  ],
+  "openPoints": [
+    { "about": "Self-employed applicants are named in the data but no rule says how to treat them", "keywords": ["self-employed", "self employed", "indépendant"] },
+    { "about": "Civil servants' 48 months contradict the 36-month maximum, and the request does not say who is a civil servant", "keywords": ["civil servant", "48"] }
+  ]
+}

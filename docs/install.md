@@ -19,6 +19,8 @@ Studio publishes releases to the `releases` volume, which the staging Runtime se
 when a deployment changes it; Studio wires the Runtime to its decision log at first start
 (the token is in the `wiring` volume). Expose Studio and the Runtime through your reverse proxy
 (TLS), not directly. To build Donka from source instead, see [CONTRIBUTING.md](../CONTRIBUTING.md).
+To try everything on your own computer in two commands, demo and Fieldkit included, see
+[Donka on your machine](local.md).
 
 ## 1. Install
 
@@ -42,6 +44,11 @@ docker compose up -d
    unattended upgrades. It shows a summary before writing anything. Every answer can also be
    given as an option (`--public-url`, `--admin-email`, `--role`…, see `donka-admin --help`);
    with `--yes`, or without a terminal (no `-it`), init asks nothing and takes the defaults.
+   The language model is set with `--explain anthropic|openai --explain-url <url>
+   --explain-model <model>`, its key passed in the `DONKA_EXPLAIN_API_KEY` variable
+   (`docker run -e DONKA_EXPLAIN_API_KEY …`), never on the command line. `openai` covers every
+   OpenAI-compatible endpoint: OpenAI, Mistral, or an Ollama on your own server
+   (`http://<host>:11434/v1/chat/completions`, any key).
 2. It writes, in the folder:
 
    | File | What it holds |
@@ -171,7 +178,7 @@ ships in `/srv/packs`. To offer your own, mount a folder of packs and point `DON
 it; Studio does not start if one of them is invalid, and names it.
 
 **Licence.** Donka sends each installation a licence file naming the organisation, the days it
-is valid and the modules it includes (explanations, connectors, analysis). Studio verifies it
+is valid and the modules it includes (explanations, connectors, analysis, authoring). Studio verifies it
 without network access, at start and every day. Give its path when init asks, or copy it to
 `secrets/licence.json`, set `licence: true` in `donka.yaml` and run `init --config donka.yaml`.
 
@@ -406,6 +413,47 @@ that silently omitted part of the policy would be worse than one that says what 
 Exporting is audited (`release.document_exported`) with the release, where it was live and the
 language, and the document carries the same instant it was recorded at, so a file found later can
 be matched to the export that produced it.
+
+### Scanned procedures, pictures and tables (DNK-121)
+
+The authoring assistant drafts rules from the project's document library. Studio reads a PDF with
+text, a Word file, Markdown and plain text itself. A bank's procedures are often scans, photos of
+pages or long tables, and Studio alone refuses a file with no text rather than guess at it. Two
+readers, both optional and both running on your own servers, take those files:
+
+- **Docling** (`donka-admin init --document-reader`, or the `documents` Compose profile and
+  `DONKA_DOCUMENT_READER_URL`): an open-source document reader (IBM Research, Linux Foundation AI
+  & Data) that reads every format with its own text recognition, in French and English, and keeps
+  tables as tables. Its image is about 4.4 GB and is not in the offline bundle: load it from your
+  own mirror and set `DONKA_DOCLING_IMAGE`. Docling answers with the whole document; Studio waits
+  `DONKA_DOCUMENT_READER_TIMEOUT_SECONDS` (300) for it and reads the file itself when Docling
+  fails or does not answer.
+- **A vision model** (`DONKA_DOCUMENT_VISION_MODEL`, on the explanations' endpoint): for a scan or
+  a picture that gave no text, Studio sends the model one page at a time, 60 pages at most, and
+  asks for the page's text as Markdown, tables included. With a local Ollama, `qwen2.5vl:7b` is a
+  free choice; with a paid API, the scan leaves your network, so choose it knowingly.
+
+Each version records who read it (Studio, Docling or the vision model) and how much text each page
+gave. A page that gave almost no text is **flagged**: the library shows how many pages to check and
+names them, because a rule drafted from a page nobody could read would look as grounded as any
+other. Docling does not say how sure its text recognition was, so flagging goes by the text that
+came out, not by a confidence score. Uploads stay sealed and audited as before; the audit record
+names the reader and the flagged pages.
+
+### The assistant's answers as they are written (DNK-119)
+
+The assistant shows its answer as the model writes it: on a local model and an ordinary processor
+an answer takes 30 to 60 seconds, and the first words appear in a second or two. Studio asks the
+model for a streamed answer (both the Messages API and the OpenAI-compatible protocol stream) and
+sends it on as server-sent events in the AI SDK's UI message stream
+(`POST /api/v1/projects/{id}/conversation/stream`). It still checks the whole answer before it keeps
+it, and the screen then shows the kept answer with its sources. **Stop** closes the connection and
+Studio stops asking the model; the question stays in the conversation.
+
+A reverse proxy in front of Studio must pass the events on as they come rather than hold the
+response until it is whole. Studio sends `X-Accel-Buffering: no`, which nginx honours; for another
+proxy, turn response buffering off for that path. Its read timeout must also be longer than the
+model's slowest answer (`DONKA_EXPLAIN_TIMEOUT_SECONDS`).
 
 ## 2. Smoke test after each deploy
 

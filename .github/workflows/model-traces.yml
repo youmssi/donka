@@ -1,0 +1,73 @@
+name: Model traces
+
+# Checks that each model call reaches the OTLP backends the documentation names (DNK-124):
+# Langfuse, Arize Phoenix and OpenObserve each run here, `donka-admin authoring-eval` sends its
+# calls to each against a fake OpenAI-compatible endpoint (no model, no cost), and
+# eval/traces/check.py reads them back through each backend's API: a model call with its model
+# and tokens, and never the prompts.
+
+on:
+  pull_request:
+    paths:
+      - crates/model/**
+      - apps/app/src/telemetry.rs
+      - apps/app/src/admin.rs
+      - eval/traces/**
+      - .github/workflows/model-traces.yml
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  traces:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services:
+      phoenix:
+        image: arizephoenix/phoenix:version-23.3.0
+        ports: ['6006:6006']
+        env:
+          PHOENIX_ENABLE_AUTH: 'false'
+          PHOENIX_TELEMETRY_ENABLED: 'false'
+      openobserve:
+        image: openobserve/openobserve:v1.3.0
+        ports: ['5080:5080']
+        env:
+          ZO_ROOT_USER_EMAIL: ci@donka.local
+          ZO_ROOT_USER_PASSWORD: 'Complexpass#123'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Start Langfuse
+        env:
+          LANGFUSE_IMAGE_TAG: 4.105.0
+        run: docker compose -f eval/traces/langfuse.compose.yml -p langfuse up -d
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - run: cargo build --locked -p donka-app --bin donka-admin
+      - name: Start the fake model
+        run: |
+          python3 eval/traces/fake-model.py 8099 crates/authoring/tests/recorded/credit-good.json &
+          for _ in $(seq 1 20); do curl -s -o /dev/null http://127.0.0.1:8099/ && break; sleep 1; done
+      - name: Wait for the backends
+        run: |
+          for url in http://127.0.0.1:3000/api/public/health http://127.0.0.1:6006/healthz http://127.0.0.1:5080/healthz; do
+            for _ in $(seq 1 90); do curl -sf -o /dev/null "$url" && break; sleep 2; done
+            curl -sf -o /dev/null "$url" || { echo "::error::$url never answered"; exit 1; }
+          done
+      - name: Send the model calls
+        run: MODEL=traces-check eval/traces/send.sh
+      - name: Read them back
+        run: python3 eval/traces/check.py traces-check | tee checked.txt
+      - name: Summary
+        if: always()
+        run: |
+          { echo "## Model traces, $(date -u +%F)"; echo; sed 's/^/- /' checked.txt 2>/dev/null; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Langfuse logs
+        if: failure()
+        run: docker compose -f eval/traces/langfuse.compose.yml -p langfuse logs --tail 80 langfuse-web langfuse-worker

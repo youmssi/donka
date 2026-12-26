@@ -287,3 +287,73 @@ async fn an_installation_without_the_bureau_key_serves_no_bureau(db: PgPool) {
     .await;
     assert_ne!(reply.status, StatusCode::OK, "{}", reply.body);
 }
+
+/// The demo on one machine (DNK-108): Studio writes the two tokens Fieldkit needs, once.
+#[sqlx::test(migrator = "donka_db::MIGRATOR")]
+async fn the_demo_wires_fieldkit_once(db: PgPool) {
+    let app = with_database(db);
+    let admin = signed_in_admin(&app).await;
+    demo::set_up(
+        &app.identity,
+        &app.projects,
+        &app.packs,
+        &app.releases,
+        &catalogue(),
+        ADMIN_EMAIL,
+        None,
+    )
+    .await
+    .unwrap();
+    let dir = std::env::temp_dir().join(format!("donka-fieldkit-{}", uuid::Uuid::new_v4()));
+    let wire = || {
+        demo::wire_fieldkit(
+            &app.identity,
+            &app.projects,
+            &app.releases,
+            &app.decision_log,
+            ADMIN_EMAIL,
+            &dir,
+        )
+    };
+    assert_eq!(wire().await.unwrap(), donka_app::wiring::Wired::Issued);
+    let read = |name: &str| std::fs::read_to_string(dir.join(name)).unwrap();
+    let runtime_token = read(demo::FIELDKIT_RUNTIME_TOKEN);
+    let studio_token = read(demo::FIELDKIT_STUDIO_TOKEN);
+    assert!(runtime_token.starts_with("dnk_"), "{runtime_token}");
+    assert!(!studio_token.is_empty() && studio_token != runtime_token);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        let mode = std::fs::metadata(dir.join(demo::FIELDKIT_STUDIO_TOKEN))
+            .unwrap()
+            .permissions()
+            .mode();
+        assert_eq!(mode & 0o077, 0, "readable by its owner only");
+    }
+
+    // A second start changes nothing.
+    assert_eq!(wire().await.unwrap(), donka_app::wiring::Wired::Already);
+    assert_eq!(read(demo::FIELDKIT_RUNTIME_TOKEN), runtime_token);
+
+    // Both are listed under Fieldkit's name: the Runtime token on the demo project's staging,
+    // the decision-log token among the installation's.
+    let project = json(&app, "/projects/by-key/retail-credit", &admin).await;
+    let id = project["id"].as_str().unwrap();
+    for path in [
+        format!("/projects/{id}/environments/staging/tokens"),
+        "/decision-log/tokens".to_owned(),
+    ] {
+        let tokens = json(&app, &path, &admin).await;
+        let names: Vec<_> = tokens
+            .as_array()
+            .or(tokens["items"].as_array())
+            .unwrap()
+            .iter()
+            .map(|t| t["name"].as_str().unwrap_or_default().to_owned())
+            .collect();
+        assert!(
+            names.contains(&demo::FIELDKIT_TOKEN_NAME.to_owned()),
+            "{path}: {names:?}"
+        );
+    }
+}

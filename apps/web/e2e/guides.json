@@ -1,0 +1,14 @@
+{
+  "import-pack": 2,
+  "edit-decision": 3,
+  "release": 1,
+  "tokens": 3,
+  "deploy-staging": 1,
+  "approve-production": 3,
+  "decision-records": 3,
+  "explain-decision": 2,
+  "run-scenarios": 2,
+  "draft-with-the-assistant": 3,
+  "try-in-the-playground": 2,
+  "follow-up-requests": 3
+}

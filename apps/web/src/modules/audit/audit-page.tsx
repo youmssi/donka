@@ -392,6 +392,48 @@ function useSentence(event: AuditEvent): string {
       return t('decisionRecordReplayed', { key: detail(event, 'decisionKey'), reference: detail(event, 'reference') });
     case 'intake_request.viewed':
       return t('intakeRequestViewed', { key: detail(event, 'decisionKey'), reference: detail(event, 'reference') });
+    case 'intake_request.assigned':
+      return t('intakeRequestAssigned', { reference: detail(event, 'reference') });
+    case 'intake_request.status_changed':
+      return t('intakeRequestStatusChanged', { reference: detail(event, 'reference'), to: detail(event, 'to') });
+    case 'intake_call.logged':
+      return t('intakeCallLogged', { reference: detail(event, 'reference') });
+    case 'intake_rule.created':
+      return t('intakeRuleCreated');
+    case 'intake_rule.removed':
+      return t('intakeRuleRemoved');
+    case 'verification_settings.changed':
+      return t('verificationSettingsChanged', { key: detail(event, 'decisionKey') });
+    case 'intake_customer.looked_up':
+      return t('intakeCustomerLookedUp', { reference: detail(event, 'reference') });
+    case 'intake_documents.recorded':
+      return t('intakeDocumentsRecorded', { reference: detail(event, 'reference') });
+    case 'intake_request.verified':
+      return t('intakeRequestVerified', { reference: detail(event, 'reference'), state: detail(event, 'state') });
+    case 'intake_request.screening_hit':
+      return t('intakeScreeningHit', { reference: detail(event, 'reference') });
+    case 'intake_request.overridden':
+      return t('intakeRequestOverridden', { reference: detail(event, 'reference') });
+    case 'intake_override.confirmed':
+      return t('intakeOverrideConfirmed', { reference: detail(event, 'reference') });
+    case 'intake_sheet.exported':
+      return t('intakeSheetExported', { reference: detail(event, 'reference') });
+    case 'intake_callbacks.erased':
+      return t('intakeCallbacksErased', { requests: detail(event, 'requests'), days: detail(event, 'delayDays') });
+    case 'authoring_document.uploaded':
+      return t('documentUploaded', { name: detail(event, 'name'), version: detail(event, 'version') });
+    case 'authoring_document.read':
+      return t('documentRead', { name: detail(event, 'name'), version: detail(event, 'version') });
+    case 'authoring_document.deleted':
+      return t('documentDeleted', { name: detail(event, 'name') });
+    case 'authoring_proposal.requested':
+      return t('proposalRequested', { key: detail(event, 'decisionKey'), documents: documentNames(event) });
+    case 'authoring_proposal.accepted':
+      return t('proposalAccepted', { key: detail(event, 'decisionKey') });
+    case 'authoring_proposal.discarded':
+      return t('proposalDiscarded', { key: detail(event, 'decisionKey') });
+    case 'authoring_conversation.asked':
+      return t('conversationAsked', { key: detail(event, 'decisionKey') });
     case 'ci_token.issued':
       return t('ciTokenIssued', { name: detail(event, 'name') });
     case 'ci_token.revoked':
@@ -457,4 +499,16 @@ function createdSentence(t: ReturnType<typeof useTranslations<'auditSentences'>>
 /** The viewer's time zone, as the times on this page are shown in it. */
 function timeZone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone;
+}
+
+/** The names of the documents a proposal was drafted from, joined. */
+function documentNames(event: AuditEvent): string {
+  const documents = (event.details as { documents?: unknown } | null)?.documents;
+  if (!Array.isArray(documents)) return '';
+  return documents
+    .map((document: unknown) =>
+      document && typeof document === 'object' && 'name' in document ? String(document.name) : '',
+    )
+    .filter(Boolean)
+    .join(', ');
 }

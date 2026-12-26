@@ -79,11 +79,51 @@ test('input field types, validation and raw schema survive a fresh editor load',
   await sheet.getByLabel(m.inputFields.order, { exact: true }).fill(String(catalogue.order));
   await sheet.getByLabel(m.inputFields.minutes, { exact: true }).fill(String(catalogue.minutes));
   await sheet.getByRole('button', { name: m.inputFields.saveCatalogue, exact: true }).click();
+  // Its form's steps, answer labels and result wording are published with it too (DNK-93).
+  const first = { title: { en: 'Your request', fr: 'Votre demande' }, fields: ['input', 'age'] };
+  const steps = [first];
+  const result = {
+    field: 'output',
+    values: {
+      '10': {
+        outcome: 'favourable',
+        text: { en: 'You look eligible.', fr: 'Vous semblez éligible.' },
+        documents: [{ en: 'Payslip', fr: 'Bulletin de paie' }],
+      },
+    },
+  };
+  await sheet.getByRole('tab', { name: m.inputFields.formTab, exact: true }).click();
+  await sheet.getByRole('button', { name: m.inputFields.addStep, exact: true }).click();
+  const step = (label: string) => label.replace('{n}', '1');
+  await sheet.getByLabel(step(m.inputFields.stepTitleEn), { exact: true }).fill(first.title.en);
+  await sheet.getByLabel(step(m.inputFields.stepTitleFr), { exact: true }).fill(first.title.fr);
+  await sheet.getByRole('button', { name: m.inputFields.savePresentation, exact: true }).click();
+  await expect(sheet.getByText(m.validation.stepEmpty, { exact: true })).toBeVisible();
+  for (const path of first.fields) {
+    await sheet.getByRole('combobox', { name: path, exact: true }).click();
+    await page.getByRole('option', { name: first.title.en, exact: true }).click();
+  }
+  const option = (label: string) => label.replace('{path}', 'category').replace('{value}', 'public');
+  await sheet.getByLabel(option(m.inputFields.optionLabelEn), { exact: true }).fill('Public sector');
+  await sheet.getByLabel(option(m.inputFields.optionLabelFr), { exact: true }).fill('Secteur public');
+  await sheet.getByLabel(m.inputFields.resultField, { exact: true }).fill(result.field);
+  await sheet.getByRole('button', { name: m.inputFields.addResult, exact: true }).click();
+  await sheet.getByLabel(m.inputFields.resultValue, { exact: true }).fill('10');
+  await sheet.getByLabel(m.inputFields.resultTextEn, { exact: true }).fill(result.values['10'].text.en);
+  await sheet.getByLabel(m.inputFields.resultTextFr, { exact: true }).fill(result.values['10'].text.fr);
+  await sheet.getByLabel(m.inputFields.documentsEn, { exact: true }).fill('Payslip');
+  await sheet.getByLabel(m.inputFields.documentsFr, { exact: true }).fill('Bulletin de paie');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await testInfo.attach('form-presentation', {
+    body: await page.screenshot({ fullPage: true }),
+    contentType: 'image/png',
+  });
+  await sheet.getByRole('button', { name: m.inputFields.savePresentation, exact: true }).click();
   await sheet.getByRole('tab', { name: m.inputFields.jsonTab, exact: true }).click();
   const raw = sheet.getByLabel(m.inputFields.jsonLabel, { exact: true });
   const schema = JSON.parse(await raw.inputValue());
   expect(schema).toMatchObject({
-    'x-donka': { form: { catalogue } },
+    'x-donka': { form: { catalogue, steps, result } },
     required: ['input', 'age', 'consent'],
     properties: {
       input: { type: 'number', minimum: 0, maximum: 100 },
@@ -93,7 +133,11 @@ test('input field types, validation and raw schema survive a fresh editor load',
         enum: ['public', 'private'],
         minLength: 3,
         maxLength: 20,
-        'x-donka': { label: { en: 'Category', fr: 'Catégorie' }, pii: true },
+        'x-donka': {
+          label: { en: 'Category', fr: 'Catégorie' },
+          pii: true,
+          options: { public: { en: 'Public sector', fr: 'Secteur public' } },
+        },
       },
       consent: { type: 'boolean' },
     },
@@ -157,7 +201,7 @@ test('input field types, validation and raw schema survive a fresh editor load',
       });
     await expect.poll(async () => (await evaluate(valid)).status(), { timeout: 60_000 }).toBe(200);
     expect((await (await evaluate(valid)).json()).result).toEqual({ output: 10 });
-    // The Runtime's rules document carries the portal entry, which Fieldkit lists.
+    // The Runtime's rules document carries the portal entry and the form, which Fieldkit reads.
     const rules = await services.get(`${settings().runtime}/api/rules/${key}`, {
       headers: { 'X-Access-Token': token.token },
     });
@@ -165,7 +209,11 @@ test('input field types, validation and raw schema survive a fresh editor load',
     const document: { paths: Record<string, { post?: { requestBody?: unknown } }> } = await rules.json();
     const operation = Object.entries(document.paths).find(([route]) => /\/table(\.json)?$/.test(route))?.[1];
     expect(operation?.post?.requestBody).toMatchObject({
-      content: { 'application/json': { schema: { properties: { context: { 'x-donka': { form: { catalogue } } } } } } },
+      content: {
+        'application/json': {
+          schema: { properties: { context: { 'x-donka': { form: { catalogue, steps, result } } } } },
+        },
+      },
     });
     for (const [input, field] of [
       [{ ...valid, input: -1 }, 'input'],

@@ -74,6 +74,8 @@ pub fn connector_endpoints(content: &Value) -> Vec<String> {
 }
 
 pub use donka_connectors::Destinations;
+/// The custom node kind of connector nodes.
+pub const CONNECTOR_KIND: &str = donka_connectors::KIND;
 
 /// A connector node the installation's Runtime would refuse to call (DNK-84).
 #[derive(Debug, Clone, PartialEq, Eq)]

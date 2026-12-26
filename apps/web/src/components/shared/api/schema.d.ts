@@ -435,6 +435,28 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/intake/callbacks': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Keeps the number an applicant left for a call back (`Authorization: Bearer <decision-log
+     *     token>` of the request's environment), with the consent they gave. One number per request,
+     *     within 24 hours of the result; it is erased after `DONKA_INTAKE_CALLBACK_DAYS` unless a file
+     *     is opened on the request.
+     */
+    post: operations['callback'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/intake/requests': {
     parameters: {
       query?: never;
@@ -654,6 +676,26 @@ export interface paths {
     patch: operations['update'];
     trace?: never;
   };
+  '/projects/{project_id}/analysis': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Queues the same bounded comparison for a draft from the playground (DNK-58): production's
+     *     release with this decision replaced, against what production decided. The draft is not saved.
+     */
+    post: operations['start_draft'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/projects/{project_id}/analysis/{job_id}': {
     parameters: {
       query?: never;
@@ -815,6 +857,44 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/projects/{project_id}/assignment-rules': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Who new requests go to, by product and branch (any member reads them). */
+    get: operations['rules'];
+    put?: never;
+    /**
+     * Adds a rule (owners): new requests for this product and branch go to a member. The most
+     *     specific rule wins. Audited (`intake_rule.created`).
+     */
+    post: operations['add_rule'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/projects/{project_id}/assignment-rules/{assignment_rule_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Removes a rule (owners); requests already given keep their owner. Audited. */
+    delete: operations['remove_rule'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/projects/{project_id}/audit': {
     parameters: {
       query?: never;
@@ -901,6 +981,53 @@ export interface paths {
      *     outcome. Audited (`decision_contest.reviewed`).
      */
     post: operations['review_contest'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/projects/{project_id}/conversation': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** A decision's conversation, oldest first (any member). */
+    get: operations['read'];
+    put?: never;
+    /**
+     * Asks the assistant about a decision (any member). It answers from the graph, the documents
+     *     sent and the conversation so far, with sources. A request to change something starts a
+     *     proposal for an editor, checked and shown as any proposal; nothing is edited.
+     */
+    post: operations['ask'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/projects/{project_id}/conversation/stream': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * [`ask`], with the answer written as the model writes it (DNK-119): the body is the AI SDK's UI
+     *     message stream (server-sent events), which `useChat` reads. It sends the kept question as a
+     *     `data-question` part, the answer's text as `text-delta` parts (a model that starts again ends
+     *     the text and starts a new one, after a `data-restart` part), then the exchange as a
+     *     `data-exchange` part, exactly what the JSON route returns. A problem found before the model is
+     *     asked is the JSON route's error and status; one after is an `error` part. Closing the
+     *     connection stops the model; the question stays, as when the model does not answer.
+     */
+    post: operations['ask_stream'];
     delete?: never;
     options?: never;
     head?: never;
@@ -1207,6 +1334,68 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/projects/{project_id}/documents': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The project's documents, by name. */
+    get: operations['list'];
+    put?: never;
+    /**
+     * Adds a document to the library, or a new version of one (editors and owners). The body is
+     *     the file: PDF, Word (DOCX), Markdown, plain text, or a PNG or JPEG picture. It is read into
+     *     sections, by Docling or the vision model when the installation has them (scans, pictures and
+     *     tables) or by Studio, and kept sealed; the answer says who read it and which pages gave
+     *     almost no text.
+     */
+    post: operations['upload'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/projects/{project_id}/documents/{document_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Reads a version's sections, the latest unless `version` is given. Audited: documents
+     *     can be confidential.
+     */
+    get: operations['read'];
+    put?: never;
+    post?: never;
+    /** Removes a document and all its versions (owners). Audited. */
+    delete: operations['delete'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/projects/{project_id}/documents/{document_id}/versions': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** A document's versions, newest first. */
+    get: operations['versions'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/projects/{project_id}/duplicate': {
     parameters: {
       query?: never;
@@ -1461,6 +1650,172 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/projects/{project_id}/proposals': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The project's proposals, newest first (any member). */
+    get: operations['list'];
+    put?: never;
+    /**
+     * Asks the assistant for a proposal (editors): a new decision when no decision has the key, a
+     *     change to it otherwise. The answer comes back at once with the proposal drafting; read it
+     *     again until it is ready or failed. The documents' sections are sent to the configured model.
+     */
+    post: operations['request'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/projects/{project_id}/proposals/{proposal_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * One proposal: the request, and once drafted the proposal, its sources and its checks (any
+     *     member).
+     */
+    get: operations['get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/projects/{project_id}/proposals/{proposal_id}/accept': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Takes all or part of a ready proposal into the decision (editors): its graph saved as the
+     *     draft, as an edit of theirs, and the chosen scenarios added. A new decision is created with
+     *     the graph. Audited with the proposal, its sources and its checks.
+     */
+    post: operations['accept'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/projects/{project_id}/proposals/{proposal_id}/discard': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Discards a ready proposal (editors); nothing in the decision changes. Audited. */
+    post: operations['discard'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/projects/{project_id}/readings': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The project's readings, newest first, without what they found (any member). */
+    get: operations['list'];
+    put?: never;
+    /**
+     * Reads the documents section by section in the background (editors): each section alone gives
+     *     the rules it states and the data they use, and the data are merged into one list for an
+     *     editor to confirm. A manual of any length is read whole; the calls and tokens are counted.
+     */
+    post: operations['start'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/projects/{project_id}/readings/{reading_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * One reading: how far it has gone and, once read, what each section gave and the data (any
+     *     member).
+     */
+    get: operations['get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/projects/{project_id}/readings/{reading_id}/fields': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Confirms the data, as an editor corrected them (editors): they become the input contract
+     *     that a proposal asked with this reading is drafted with. Confirming again replaces it.
+     */
+    put: operations['confirm'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/projects/{project_id}/readings/{reading_id}/plan': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Groups a confirmed reading's rules into decisions and drafts each in the background (editors,
+     *     DNK-123): the conflicts and gaps between documents are listed, each decision is drafted alone
+     *     from its rules against the confirmed contract with scenarios at the rules' boundaries
+     *     (`DONKA_AUTHORING_DRAFTS` drafts, the one passing the most scenarios kept), each kept draft
+     *     becomes a proposal with the table checks' findings, and a coverage report shows which sections
+     *     became which rules and which gave none. It replaces the reading's last plan.
+     */
+    post: operations['plan'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/projects/{project_id}/releases': {
     parameters: {
       query?: never;
@@ -1534,6 +1889,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/projects/{project_id}/requests': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * The project's requests from Fieldkit, newest first (any member). Holds no answer and no
+     *     phone number.
+     */
+    get: operations['list'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/projects/{project_id}/requests/{request_id}': {
     parameters: {
       query?: never;
@@ -1546,6 +1921,210 @@ export interface paths {
      *     the applicant's answers.
      */
     get: operations['get'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/projects/{project_id}/requests/{request_id}/assignee': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Gives a request to a member of the project, or to nobody (editors and owners). Audited
+     *     (`intake_request.assigned`).
+     */
+    put: operations['assign'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/projects/{project_id}/requests/{request_id}/calls': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** A request's calls, oldest first (any member). */
+    get: operations['calls'];
+    put?: never;
+    /**
+     * Logs a call to the applicant (editors and owners); the first moves a pre-qualified request
+     *     to contacted. Audited (`intake_call.logged`).
+     */
+    post: operations['log_call'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/projects/{project_id}/requests/{request_id}/follow-up': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** How one request is followed up: status, owner, calls (any member). Holds no answer. */
+    get: operations['follow_up'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/projects/{project_id}/requests/{request_id}/status': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Moves a request on (editors and owners). In verification or sent on opens a file, which
+     *     keeps the call-back number. Audited (`intake_request.status_changed`).
+     */
+    put: operations['status'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/projects/{project_id}/requests/{request_id}/verification': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Screens the applicant and evaluates the verified values on the request's environment's
+     *     Runtime (editors and owners). A screening match sends the request to compliance without
+     *     evaluating it; otherwise gaps above the product's threshold, or documents missing or
+     *     expired, send it to review. The request moves to in verification. Audited
+     *     (`intake_request.verified`, or `intake_request.screening_hit`).
+     */
+    post: operations['verify'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/projects/{project_id}/requests/{request_id}/verification/confirm': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Confirms an override that waits for a second person (editors and owners, not the one who
+     *     made it). Audited (`intake_override.confirmed`).
+     */
+    post: operations['confirm'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/projects/{project_id}/requests/{request_id}/verification/documents': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Records the documents the request has, with their expiry dates (editors and owners).
+     *     Audited (`intake_documents.recorded`).
+     */
+    put: operations['documents'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/projects/{project_id}/requests/{request_id}/verification/lookup': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Finds the applicant in the core banking system by customer number, through the product's
+     *     lookup decision on the request's environment's Runtime (editors and owners). Audited
+     *     without the number (`intake_customer.looked_up`).
+     */
+    post: operations['lookup'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/projects/{project_id}/requests/{request_id}/verification/override': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Overrides the verified result, with a reason (editors and owners; only owners override a
+     *     screening match). When the product asks for a second person, it waits for another member
+     *     to confirm it. Audited (`intake_request.overridden`).
+     */
+    post: operations['override_result'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/projects/{project_id}/requests/{request_id}/verification/sheet': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * The request's pre-assessment sheet, as a PDF (any member): the declared and verified data,
+     *     the gaps, the screening, the result per criterion, the releases and the documents. Audited
+     *     (`intake_sheet.exported`).
+     */
+    get: operations['sheet'];
     put?: never;
     post?: never;
     delete?: never;
@@ -1699,6 +2278,29 @@ export interface paths {
     post?: never;
     /** Deletes a scenario (editors and owners). Results already recorded stay. */
     delete: operations['delete'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/projects/{project_id}/verification-settings': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The products whose verification an owner set (any member). */
+    get: operations['settings'];
+    /**
+     * Saves how a product's requests are verified (owners). The first save for a project issues
+     *     the Runtime token Studio calls each configured environment's Runtime with
+     *     (`Studio verification`, listed with the project's tokens), and re-publishes the environment so
+     *     its Runtime accepts it. Audited (`verification_settings.changed`).
+     */
+    put: operations['save_settings'];
+    post?: never;
+    delete?: never;
     options?: never;
     head?: never;
     patch?: never;
@@ -1889,6 +2491,18 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    AcceptProposalRequest: {
+      /** @description Take the proposed graph, its input contract included. */
+      graph?: boolean;
+      /**
+       * Format: int32
+       * @description The draft's revision as the editor saw it; required to change an existing decision's
+       *     graph, so a save made since is never overwritten (`409 DECISION_CONFLICT`).
+       */
+      revision?: number | null;
+      /** @description The proposed scenarios to add, by their place in `proposal.scenarios`. */
+      scenarios?: number[];
+    };
     AccountListResponse: {
       items: components['schemas']['AccountResponse'][];
       /**
@@ -1968,6 +2582,30 @@ export interface components {
       | 'decision_records.aggregated'
       | 'decision_record.replayed'
       | 'intake_request.viewed'
+      | 'intake_callbacks.erased'
+      | 'intake_request.assigned'
+      | 'intake_request.status_changed'
+      | 'intake_call.logged'
+      | 'intake_rule.created'
+      | 'intake_rule.removed'
+      | 'verification_settings.changed'
+      | 'intake_customer.looked_up'
+      | 'intake_documents.recorded'
+      | 'intake_request.verified'
+      | 'intake_request.screening_hit'
+      | 'intake_request.overridden'
+      | 'intake_override.confirmed'
+      | 'intake_sheet.exported'
+      | 'authoring_document.uploaded'
+      | 'authoring_document.read'
+      | 'authoring_document.deleted'
+      | 'authoring_proposal.requested'
+      | 'authoring_proposal.accepted'
+      | 'authoring_proposal.discarded'
+      | 'authoring_reading.requested'
+      | 'authoring_reading.confirmed'
+      | 'authoring_reading.planned'
+      | 'authoring_conversation.asked'
       | 'decision_log.purged'
       | 'decision_log.resealed'
       | 'decision_log.settings_updated'
@@ -2057,6 +2695,33 @@ export interface components {
     };
     /** @enum {string} */
     ApprovalStatusResponse: 'pending' | 'approved' | 'rejected' | 'withdrawn';
+    AssignRequest: {
+      /**
+       * Format: uuid
+       * @description The member to give the request to; `null` gives it to nobody.
+       */
+      assigneeId?: string | null;
+    };
+    AssignmentRuleRequest: {
+      /** Format: uuid */
+      assigneeId: string;
+      branch?: string | null;
+      decisionKey?: string | null;
+    };
+    AssignmentRuleResponse: {
+      /** Format: uuid */
+      assigneeId: string;
+      /** @description The branch it covers; any when absent. */
+      branch?: string | null;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: uuid */
+      createdBy: string;
+      /** @description The product it covers; any when absent. */
+      decisionKey?: string | null;
+      /** Format: uuid */
+      id: string;
+    };
     AuditEventResponse: {
       action: components['schemas']['Action'];
       actor?: null | components['schemas']['PersonRef'];
@@ -2086,10 +2751,45 @@ export interface components {
      * @enum {string}
      */
     BumpRequest: 'major' | 'minor' | 'patch';
+    /**
+     * @description How a call went.
+     * @enum {string}
+     */
+    CallOutcomeName: 'reached' | 'no_answer' | 'wrong_number' | 'call_back_later';
+    CallRequest: {
+      /**
+       * Format: date-time
+       * @description When the applicant is to be called or seen next.
+       */
+      nextAppointment?: string | null;
+      outcome: components['schemas']['CallOutcomeName'];
+    };
+    CallResponse: {
+      /** Format: date-time */
+      calledAt: string;
+      /** Format: uuid */
+      calledBy: string;
+      /** Format: uuid */
+      id: string;
+      /** Format: date-time */
+      nextAppointment?: string | null;
+      outcome: components['schemas']['CallOutcomeName'];
+    };
     /** @enum {string} */
     ChangeResponse: 'added' | 'changed' | 'removed' | 'unchanged';
     ChangeRoleRequest: {
       role: components['schemas']['Role'];
+    };
+    /** @description One document a product asks for. */
+    ChecklistItemBody: {
+      /** @description The officer records its expiry date; an expired one counts as missing. */
+      expires?: boolean;
+      /** @description A short name, e.g. `payslip`; 1 to 120 characters, once per product. */
+      key: string;
+      /** @description What the officer reads; 1 to 120 characters. */
+      label: string;
+      /** @description Without it, the request goes to review. */
+      required?: boolean;
     };
     ChecklistProject: {
       key: string;
@@ -2119,6 +2819,10 @@ export interface components {
     CodeRequest: {
       /** @description Six digits from the authenticator app, or a recovery code. */
       code: string;
+    };
+    ConfirmFieldsRequest: {
+      /** @description The data, as the editor corrected them: they become the input contract. */
+      fields: components['schemas']['ReadingField'][];
     };
     ContestListResponse: {
       items: components['schemas']['ContestResponse'][];
@@ -2165,6 +2869,71 @@ export interface components {
       node?: string | null;
       /** @description The field, as a dotted path (`customer.age`). */
       path: string;
+    };
+    ConversationDocument: {
+      /** Format: uuid */
+      id: string;
+      name: string;
+      /** Format: int32 */
+      version: number;
+    };
+    ConversationExchange: {
+      answer: components['schemas']['ConversationMessage'];
+      /**
+       * @description The person asked for a change that was not drafted: `viewer` (only editors start
+       *     proposals) or `no_documents` (a proposal is drafted from documents).
+       */
+      changeNotStarted?: string | null;
+      question: components['schemas']['ConversationMessage'];
+    };
+    ConversationMessage: {
+      author?: null | components['schemas']['PersonRef'];
+      /** Format: date-time */
+      createdAt: string;
+      /** @description The documents a question was asked with. */
+      documents: components['schemas']['ConversationDocument'][];
+      /** Format: uuid */
+      id: string;
+      /**
+       * Format: uuid
+       * @description The proposal a change request started.
+       */
+      proposalId?: string | null;
+      role: components['schemas']['ConversationRole'];
+      sources: components['schemas']['ConversationSource'][];
+      text: string;
+    };
+    ConversationQuestion: {
+      decisionKey: string;
+      /**
+       * @description Library documents the assistant reads with the question (their latest versions), at most
+       *     10; a change asked needs at least one.
+       */
+      documents?: string[];
+      question: string;
+    };
+    /** @enum {string} */
+    ConversationRole: 'person' | 'assistant';
+    ConversationSource: {
+      /** @description The section's heading, for a document. */
+      heading?: string | null;
+      /** @description `node:<name>` for a node of the graph, `document#section` for a document's section. */
+      reference: string;
+    };
+    /** @description A rule in the coverage report. */
+    CoveredRule: {
+      action: string;
+      /** @description Its decision's kept draft cites its section. */
+      cited: boolean;
+      condition: string;
+      /** @description The decision that took it, by key. */
+      decision?: string | null;
+    };
+    CoveredSection: {
+      heading?: string | null;
+      /** @description `document#section`. */
+      reference: string;
+      rules: components['schemas']['CoveredRule'][];
     };
     CreateDecisionRequest: {
       /** @description A JDM decision graph. */
@@ -2369,6 +3138,125 @@ export interface components {
     };
     /** @enum {string} */
     DeploymentStatusResponse: 'pending' | 'retrying' | 'failed' | 'published' | 'superseded';
+    DocumentCheckBody: {
+      /** Format: date */
+      expiresOn?: string | null;
+      /** @description A key of the product's checklist. */
+      key: string;
+      received: boolean;
+    };
+    /** @description A version's sections, in order. */
+    DocumentContentResponse: {
+      /** Format: uuid */
+      documentId: string;
+      name: string;
+      sections: components['schemas']['DocumentSectionResponse'][];
+      version: components['schemas']['DocumentVersionResponse'];
+    };
+    /**
+     * @description A file's kind, as the library read it.
+     * @enum {string}
+     */
+    DocumentFormat: 'pdf' | 'docx' | 'markdown' | 'text' | 'image';
+    /** @description How much text one page gave. */
+    DocumentPageResponse: {
+      /** @description Almost no text came out: blank, illegible or not read; a person should check it. */
+      flagged: boolean;
+      /**
+       * Format: int32
+       * @description Letters and digits read on it.
+       */
+      letters: number;
+      /**
+       * Format: int32
+       * @description From 1.
+       */
+      page: number;
+    };
+    /**
+     * @description Who read a document (DNK-121): Studio itself, a Docling service, or the vision model.
+     * @enum {string}
+     */
+    DocumentReader: 'studio' | 'docling' | 'vision';
+    /** @description A document, as its latest version stands. */
+    DocumentResponse: {
+      /** Format: date-time */
+      createdAt: string;
+      /**
+       * Format: int32
+       * @description The latest version's pages a person should check.
+       */
+      flaggedPages: number;
+      format: components['schemas']['DocumentFormat'];
+      /** Format: uuid */
+      id: string;
+      /**
+       * Format: int32
+       * @description The latest version's number.
+       */
+      latest: number;
+      name: string;
+      /** @description Who read the latest version. */
+      readBy: components['schemas']['DocumentReader'];
+      /**
+       * Format: int32
+       * @description How many sections the latest version was split into.
+       */
+      sections: number;
+      /** Format: int32 */
+      sizeBytes: number;
+      /** Format: date-time */
+      updatedAt: string;
+      /** Format: uuid */
+      updatedBy: string;
+      /**
+       * Format: int64
+       * @description How many versions were uploaded.
+       */
+      versions: number;
+    };
+    /** @description A passage of a document: a heading and the text under it. */
+    DocumentSectionResponse: {
+      heading?: string | null;
+      /**
+       * Format: int32
+       * @description Its place in the document, from 1: a proposal cites it.
+       */
+      index: number;
+      /**
+       * Format: int32
+       * @description The page it starts on, where the format has pages.
+       */
+      page?: number | null;
+      text: string;
+    };
+    /** @description One version of a document, without its text. */
+    DocumentVersionResponse: {
+      format: components['schemas']['DocumentFormat'];
+      /** Format: uuid */
+      id: string;
+      /** Format: int32 */
+      number: number;
+      /** @description Per page, where the format has pages. */
+      pages: components['schemas']['DocumentPageResponse'][];
+      /** @description Who read it. */
+      readBy: components['schemas']['DocumentReader'];
+      /** Format: int32 */
+      sections: number;
+      /** @description The file's SHA-256, in hexadecimal: the same file uploaded twice has the same. */
+      sha256: string;
+      /** Format: int32 */
+      sizeBytes: number;
+      /** Format: date-time */
+      uploadedAt: string;
+      /** Format: uuid */
+      uploadedBy: string;
+    };
+    /** @description A document's versions, newest first. */
+    DocumentVersionsResponse: {
+      name: string;
+      versions: components['schemas']['DocumentVersionResponse'][];
+    };
     DuplicateProjectRequest: {
       key: string;
       name: string;
@@ -2451,6 +3339,8 @@ export interface components {
       /** Format: uuid */
       id: string;
     };
+    /** @enum {string} */
+    FieldType: 'number' | 'integer' | 'string' | 'boolean' | 'date';
     GapCaseResponse: {
       conditions: components['schemas']['GapConditionResponse'][];
       /** @description An input, as a request's context would carry it. */
@@ -2462,6 +3352,19 @@ export interface components {
       column: components['schemas']['TableColumnResponse'];
       /** @description The condition, in the table's expression language (`> 60`). */
       condition: string;
+    };
+    GapResponse: {
+      declared: unknown;
+      /** @description Further apart than the product allows. */
+      exceeds: boolean;
+      /** @description The field, as a dotted path. */
+      path: string;
+      /**
+       * Format: double
+       * @description How far apart two numbers are, in percent of the declared one.
+       */
+      percent?: number | null;
+      verified: unknown;
     };
     ImportedResponse: {
       project: components['schemas']['ProjectResponse'];
@@ -2484,6 +3387,15 @@ export interface components {
       /** @description The organisation the installation serves; absent until an administrator names it. */
       organisation?: string | null;
     };
+    /** @description A phone number the applicant left for a call back, after reading the result. */
+    IntakeCallback: {
+      /** @description The consent the applicant gave: `{ "at": <RFC 3339>, "text": { "en": …, "fr": … } }`. */
+      consent: unknown;
+      /** @description 6 to 15 digits, an optional leading `+`, and spaces, dots, dashes or brackets. */
+      phone: string;
+      /** @description The code Fieldkit gave the applicant with the result. */
+      reference: string;
+    };
     /**
      * @description Who filled the form.
      * @enum {string}
@@ -2498,6 +3410,23 @@ export interface components {
     IntakeRequestResponse: {
       agent?: unknown;
       answers: unknown;
+      /** @description The number the applicant left for a call back, with their consent; absent once erased. */
+      callback?: unknown;
+      /**
+       * Format: date-time
+       * @description When the applicant left a call-back number.
+       */
+      callbackAt?: string | null;
+      /**
+       * Format: date-time
+       * @description When it is erased, unless a file is opened first.
+       */
+      callbackEraseAt?: string | null;
+      /**
+       * Format: date-time
+       * @description When it was erased.
+       */
+      callbackErasedAt?: string | null;
       consent?: unknown;
       /**
        * Format: uuid
@@ -2515,6 +3444,8 @@ export interface components {
       /** Format: uuid */
       releaseId: string;
       result?: unknown;
+      /** @description Its verification at the branch, and how its product is verified (DNK-82). */
+      verification: components['schemas']['VerificationResponse'];
     };
     /** @description A request, as fieldkit-server sends it once the Runtime has answered. */
     IntakeSubmission: {
@@ -2522,6 +3453,8 @@ export interface components {
       agent?: unknown;
       /** @description The answers, as the Runtime evaluated them. */
       answers: unknown;
+      /** @description The branch the applicant chose, when the form asks (DNK-81). */
+      branch?: string | null;
       /** @description The consent the applicant gave: when, and the text they read. */
       consent?: unknown;
       /**
@@ -2533,6 +3466,7 @@ export interface components {
       /** @description The language of `link`; English when left out. */
       locale?: components['schemas']['LinkLocale'];
       mode: components['schemas']['IntakeModeName'];
+      outcome?: null | components['schemas']['RequestOutcome'];
       /** @description The code Fieldkit gave the applicant; a request sent again with it is stored once. */
       reference: string;
       /**
@@ -2633,7 +3567,7 @@ export interface components {
      * @description An optional part of Studio a licence includes or not.
      * @enum {string}
      */
-    LicensedModule: 'explain' | 'connectors' | 'analysis';
+    LicensedModule: 'explain' | 'connectors' | 'analysis' | 'authoring';
     /**
      * @description The language of the link back, as the form was filled.
      * @enum {string}
@@ -2665,6 +3599,14 @@ export interface components {
       /** Format: date-time */
       revokedAt?: string | null;
       revokedBy?: null | components['schemas']['PersonRef'];
+    };
+    LookupRequest: {
+      customerNumber: string;
+    };
+    LookupResponse: {
+      /** @description The fields the core banking system answered, shaped like the request's answers. */
+      fields: unknown;
+      found: boolean;
     };
     /**
      * @description How much of the output a scenario pins down.
@@ -2743,8 +3685,27 @@ export interface components {
       /** @description Every step, in order. */
       steps: components['schemas']['StepResponse'][];
     };
+    /** @description A question still open. */
+    OpenQuestion: {
+      /** @description The decision it is about, by key. */
+      decision?: string | null;
+      /**
+       * @description `question` (a draft asked it), `conflict` or `gap` (between documents), or a table check's
+       *     finding: `gap`, `overlap`, `neverMatches`, `incomplete`.
+       */
+      kind: string;
+      /** @description The sections concerned, as `document#section`. */
+      sources: string[];
+      text: string;
+    };
     OrganisationRequest: {
       organisation: string;
+    };
+    OverrideRequest: {
+      /** @description The result the officer keeps instead of the verified one. */
+      outcome: components['schemas']['RequestOutcome'];
+      /** @description Why; 1 to 2000 characters. */
+      reason: string;
     };
     PackListResponse: {
       items: components['schemas']['PackResponse'][];
@@ -2796,6 +3757,101 @@ export interface components {
        */
       identifier: string;
     };
+    /** @description Which sections became which rules and decisions, which gave none, and what is still open. */
+    PlanCoverage: {
+      covered: number;
+      questions: components['schemas']['OpenQuestion'][];
+      sections: components['schemas']['CoveredSection'][];
+      /** @description Sections with a rule, and of those the sections a kept draft cites. */
+      withRules: number;
+      /** @description Sections that stated no rule. */
+      withoutRules: string[];
+    };
+    /** @description A decision of the plan: its rules and, once drafted, its proposal. */
+    PlanDecision: {
+      /** @description Why it could not be drafted. */
+      error?: string | null;
+      findings: components['schemas']['PlanFinding'][];
+      /** @description The kept draft's place in `scores`. */
+      kept: number;
+      key: string;
+      name: string;
+      /**
+       * Format: uuid
+       * @description The proposal its kept draft became.
+       */
+      proposalId?: string | null;
+      /** @description The rules it implements, by their place in the reading (from 0). */
+      rules: number[];
+      scores: components['schemas']['PlanDraftScore'][];
+    };
+    /** @description How one draft of a decision fared on the scenarios of all its drafts. */
+    PlanDraftScore: {
+      passed: number;
+      total: number;
+      /** @description It loaded and passed its own checks. */
+      valid: boolean;
+    };
+    /** @description A gap or an overlap the table checks find in a kept graph (DNK-76). */
+    PlanFinding: {
+      /** @description `gap`, `overlap`, `neverMatches` or `incomplete`. */
+      kind: string;
+      text: string;
+    };
+    /** @description A conflict or a gap between documents. */
+    PlanIssue: {
+      /** @description The rules concerned, by their place in the reading (from 0). */
+      rules: number[];
+      text: string;
+    };
+    /** @description A plan asked of a confirmed reading (DNK-123). */
+    PlanRequest: {
+      /** @description The key the decisions' keys are made from: one decision keeps it, several add their name. */
+      decisionKey: string;
+      /** @description What to draft, in the editor's words. */
+      request: string;
+    };
+    /** @description The reading's latest plan (DNK-123). */
+    PlanResponse: {
+      conflicts?: components['schemas']['PlanIssue'][] | null;
+      coverage?: null | components['schemas']['PlanCoverage'];
+      decisionKey?: string | null;
+      /**
+       * @description Once drafted: the decisions, the conflicts and gaps between documents, the rules no
+       *     decision took, and the coverage.
+       */
+      decisions?: components['schemas']['PlanDecision'][] | null;
+      /** Format: int32 */
+      decisionsDrafted: number;
+      /**
+       * Format: int32
+       * @description Decisions found, and drafted so far.
+       */
+      decisionsTotal: number;
+      /**
+       * Format: int32
+       * @description Drafts made of each decision.
+       */
+      drafts: number;
+      error?: string | null;
+      gaps?: components['schemas']['PlanIssue'][] | null;
+      /** @description Why the rules were not grouped as the model answered: they then all went to one decision. */
+      groupingError?: string | null;
+      /** Format: int64 */
+      inputTokens: number;
+      /** Format: int64 */
+      outputTokens: number;
+      request?: string | null;
+      /** Format: date-time */
+      requestedAt: string;
+      requestedBy?: null | components['schemas']['PersonRef'];
+      /** Format: double */
+      seconds: number;
+      status: components['schemas']['PlanState'];
+      unassigned?: number[] | null;
+    };
+    /** @enum {string} */
+    PlanState: 'drafting' | 'ready' | 'failed';
     ProjectListResponse: {
       items: components['schemas']['ProjectSummaryResponse'][];
       /**
@@ -2831,6 +3887,132 @@ export interface components {
       name: string;
       role: components['schemas']['Role'];
     };
+    ProposalBodyResponse: {
+      changes: components['schemas']['ProposalChangeResponse'][];
+      /** @description The checks of the proposal shown, after any correction. */
+      checks: components['schemas']['ProposalChecks'];
+      /** @description A JDM decision graph. */
+      graph: {
+        [key: string]: unknown;
+      };
+      /** @description Whether the first proposal passed, before any correction. */
+      passedFirst: boolean;
+      /** @description Requirements the documents leave missing or contradict. */
+      questions: components['schemas']['ProposalQuestion'][];
+      scenarios: components['schemas']['ProposedScenarioResponse'][];
+      summary: string;
+    };
+    ProposalChangeResponse: {
+      /** @description It cites no section the model was given: the model's assumption. */
+      assumption: boolean;
+      description: string;
+      sources: components['schemas']['ProposalCitation'][];
+      /** @description What changed: a node, the contract, a rule. */
+      target: string;
+    };
+    ProposalChecks: {
+      /** @description Why the graph or its contract was refused; absent when it loads. */
+      graph?: string | null;
+      scenarios: components['schemas']['ProposalScenarioCheck'][];
+      /** @description Cited references that name no section the model was given. */
+      unknownSources: string[];
+    };
+    ProposalCitation: {
+      /** @description The section's heading, when the reference names a section the model was given. */
+      heading?: string | null;
+      /** @description `document#section`, as the model cites it. */
+      reference: string;
+    };
+    ProposalDocument: {
+      /** Format: uuid */
+      id: string;
+      name: string;
+      /** Format: int32 */
+      version: number;
+    };
+    ProposalQuestion: {
+      sources: components['schemas']['ProposalCitation'][];
+      text: string;
+    };
+    ProposalRequest: {
+      /** @description The decision to change, or the key of a new one. */
+      decisionKey: string;
+      /**
+       * @description The library documents to draft from (their latest versions), 1 to 10; with a reading,
+       *     its documents when none are named.
+       */
+      documents?: string[];
+      /**
+       * Format: uuid
+       * @description A confirmed reading (DNK-122): the proposal is drafted with the data an editor agreed as
+       *     its input contract and the rules found section by section.
+       */
+      readingId?: string | null;
+      /** @description What the editor asks, in their words. */
+      request: string;
+    };
+    ProposalResponse: components['schemas']['ProposalSummaryResponse'] & {
+      proposal?: null | components['schemas']['ProposalBodyResponse'];
+      request: string;
+    };
+    ProposalScenarioCheck: {
+      name: string;
+      passed: boolean;
+      /** @description The fields that differ, or the engine's error. */
+      problems: string[];
+    };
+    /** @enum {string} */
+    ProposalStatus: 'drafting' | 'ready' | 'failed' | 'accepted' | 'discarded';
+    ProposalSummaryResponse: {
+      /**
+       * Format: int32
+       * @description Proposals the model was asked for, corrections included.
+       */
+      attempts: number;
+      /** Format: date-time */
+      decidedAt?: string | null;
+      decidedBy?: null | components['schemas']['PersonRef'];
+      /**
+       * Format: uuid
+       * @description The decision it changes, or the one created when it was accepted.
+       */
+      decisionId?: string | null;
+      decisionKey: string;
+      documents: components['schemas']['ProposalDocument'][];
+      /** @description Why no proposal came back, when it failed. */
+      error?: string | null;
+      /** Format: uuid */
+      id: string;
+      /** Format: int64 */
+      inputTokens: number;
+      model?: string | null;
+      /** Format: int64 */
+      outputTokens: number;
+      /** @description Whether the last proposal passed every check; absent until drafted. */
+      passed?: boolean | null;
+      /** Format: date-time */
+      requestedAt: string;
+      requestedBy: components['schemas']['PersonRef'];
+      /** Format: double */
+      seconds: number;
+      status: components['schemas']['ProposalStatus'];
+      taken?: null | components['schemas']['ProposalTaken'];
+    };
+    ProposalTaken: {
+      graph: boolean;
+      scenarios: number[];
+    };
+    ProposedScenarioResponse: {
+      /** @description A JSON object. */
+      expected: {
+        [key: string]: unknown;
+      };
+      /** @description A JSON object. */
+      input: {
+        [key: string]: unknown;
+      };
+      name: string;
+    };
     PublishedRelease: {
       /** Format: date-time */
       publishedAt?: string | null;
@@ -2839,6 +4021,133 @@ export interface components {
       /** @example 1.6.0 */
       version: string;
     };
+    QueueItemResponse: {
+      /** Format: uuid */
+      assigneeId?: string | null;
+      branch?: string | null;
+      /** @description Whether the applicant left a call-back number (DNK-80); the number is on the request. */
+      callback: boolean;
+      /** Format: int64 */
+      calls: number;
+      /**
+       * Format: date-time
+       * @description The first call, reached or not.
+       */
+      contactedAt?: string | null;
+      decisionKey: string;
+      /** Format: uuid */
+      id: string;
+      /** Format: date-time */
+      nextAppointment?: string | null;
+      outcome?: null | components['schemas']['RequestOutcome'];
+      /** @description Still waiting for a first call past the target delay. */
+      overdue: boolean;
+      /** Format: date-time */
+      receivedAt: string;
+      reference: string;
+      status: components['schemas']['RequestStatus'];
+    };
+    QueueResponse: {
+      items: components['schemas']['QueueItemResponse'][];
+      /**
+       * Format: int64
+       * @description How long a request may wait for its first call, in hours.
+       */
+      targetHours: number;
+      /** Format: int64 */
+      total: number;
+    };
+    ReadingDocument: {
+      /** Format: uuid */
+      id: string;
+      name: string;
+      /** Format: int32 */
+      version: number;
+    };
+    /** @description One piece of data the rules read. */
+    ReadingField: {
+      description?: string;
+      /** @description A dotted field name of the request: `applicant.age`. */
+      name: string;
+      /** @description The sections that use it, as `document#section`. */
+      sections?: string[];
+      type: components['schemas']['FieldType'];
+      unit?: string | null;
+      /** @description The values it takes, when the documents list them. */
+      values?: string[];
+    };
+    ReadingRequest: {
+      /** @description The library documents to read (their latest versions), 1 to 10. */
+      documents: string[];
+    };
+    /** @description A reading: how far it has gone and, once read, what it found. */
+    ReadingResponse: {
+      /**
+       * Format: int32
+       * @description Calls to the model so far.
+       */
+      calls: number;
+      /** @description The data an editor confirmed, and the input contract they make. */
+      confirmed?: components['schemas']['ReadingField'][] | null;
+      /** Format: date-time */
+      confirmedAt?: string | null;
+      confirmedBy?: null | components['schemas']['PersonRef'];
+      contract?: Record<string, never> | null;
+      /** @description The data merged across sections, once read. */
+      data?: components['schemas']['ReadingField'][] | null;
+      documents: components['schemas']['ReadingDocument'][];
+      error?: string | null;
+      /**
+       * Format: int32
+       * @description Fields in the merged data, once read.
+       */
+      fields: number;
+      /** Format: uuid */
+      id: string;
+      /** Format: int64 */
+      inputTokens: number;
+      model?: string | null;
+      /** Format: int64 */
+      outputTokens: number;
+      plan?: null | components['schemas']['PlanResponse'];
+      /** Format: date-time */
+      requestedAt: string;
+      requestedBy?: null | components['schemas']['PersonRef'];
+      /**
+       * Format: int32
+       * @description Rules found, once read.
+       */
+      rules: number;
+      /** Format: double */
+      seconds: number;
+      /** @description What each section gave, once read. */
+      sections?: components['schemas']['ReadingSection'][] | null;
+      /** Format: int32 */
+      sectionsRead: number;
+      /** Format: int32 */
+      sectionsTotal: number;
+      status: components['schemas']['ReadingStatus'];
+    };
+    /** @description A rule a section states. */
+    ReadingRule: {
+      action: string;
+      condition: string;
+    };
+    /** @description What one section gave. */
+    ReadingSection: {
+      /** @description The data its rules read, by name. */
+      data: string[];
+      /** @description Why the model's answer for it could not be used. */
+      error?: string | null;
+      heading?: string | null;
+      /** @description `document#section`. */
+      reference: string;
+      rules: components['schemas']['ReadingRule'][];
+      /** @description Too short to hold a rule, so it was not sent to the model. */
+      skipped: boolean;
+    };
+    /** @enum {string} */
+    ReadingStatus: 'reading' | 'ready' | 'failed' | 'confirmed';
     RecordListResponse: {
       items: components['schemas']['RecordSummaryResponse'][];
       /**
@@ -2996,6 +4305,16 @@ export interface components {
       releaseId: string;
       timeZone?: string;
     };
+    /**
+     * @description The result Fieldkit showed the applicant.
+     * @enum {string}
+     */
+    RequestOutcome: 'favourable' | 'review' | 'unfavourable';
+    /**
+     * @description Where a request stands.
+     * @enum {string}
+     */
+    RequestStatus: 'pre_qualified' | 'contacted' | 'in_verification' | 'sent_on' | 'abandoned' | 'not_eligible';
     RestoreRequest: {
       /**
        * Format: int32
@@ -3193,6 +4512,11 @@ export interface components {
       password: string;
     };
     SimulateDecisionRequest: {
+      /**
+       * @description Responses set by hand for this run, by connector node id: the node answers with it instead
+       *     of its mock, and no connector is called (DNK-114).
+       */
+      connectorResponses?: Record<string, never> | null;
       /** @description A JDM decision graph. */
       content?: {
         [key: string]: unknown;
@@ -3272,6 +4596,18 @@ export interface components {
       from: string;
       /** Format: date-time */
       until: string;
+    };
+    StartDraftAnalysisBody: {
+      /** @description The decision as the playground has it: the editor's draft or a proposal's graph. */
+      content: Record<string, never>;
+      decisionKey: string;
+      /** Format: date-time */
+      from: string;
+      /** Format: date-time */
+      until: string;
+    };
+    StatusRequest: {
+      status: components['schemas']['RequestStatus'];
     };
     /**
      * @description A step from an empty Studio to a decision a Runtime answers, in order.
@@ -3523,7 +4859,93 @@ export interface components {
       isAdmin: boolean;
       locale: components['schemas']['Locale'];
     };
+    /** @description A request's verification: where it stands and what was verified. */
+    VerificationResponse: {
+      customerNumber?: string | null;
+      documents: components['schemas']['DocumentCheckBody'][];
+      gaps: components['schemas']['GapResponse'][];
+      /** @description What the core banking system answered for the customer. */
+      lookup?: unknown;
+      /** @description The documents asked for that are missing or expired. */
+      missingDocuments: string[];
+      /** Format: date-time */
+      overrideAt?: string | null;
+      /** Format: uuid */
+      overrideBy?: string | null;
+      /** Format: date-time */
+      overrideConfirmedAt?: string | null;
+      /** Format: uuid */
+      overrideConfirmedBy?: string | null;
+      overrideOutcome?: null | components['schemas']['RequestOutcome'];
+      overrideReason?: string | null;
+      /** @description The release the Runtime evaluated them with. */
+      releaseId?: string | null;
+      /** @description What the release answered on the verified values. */
+      result?: unknown;
+      /** @description What the screening decision answered. */
+      screening?: unknown;
+      /** @description How the product is verified. */
+      settings: components['schemas']['VerificationSettingsResponse'];
+      state?: null | components['schemas']['VerificationStateName'];
+      verified?: unknown;
+      /** Format: date-time */
+      verifiedAt?: string | null;
+      /** Format: uuid */
+      verifiedBy?: string | null;
+    };
+    VerificationSettingsRequest: {
+      checklist?: components['schemas']['ChecklistItemBody'][];
+      /** @description The product: the decision key the requests are for. */
+      decisionKey: string;
+      /**
+       * Format: int32
+       * @description 0 to 1000; 10 by default.
+       */
+      gapPercent?: number;
+      lookupDecision?: string | null;
+      screeningDecision?: string | null;
+      secondPerson?: boolean;
+    };
+    /** @description How a product's requests are verified. */
+    VerificationSettingsResponse: {
+      checklist: components['schemas']['ChecklistItemBody'][];
+      decisionKey: string;
+      /**
+       * Format: int32
+       * @description A declared number further than this from the verified one, in percent, sends the
+       *     request to review.
+       */
+      gapPercent: number;
+      /** @description The decision that finds a customer in the core banking system by customer number. */
+      lookupDecision?: string | null;
+      /**
+       * @description The decision that screens the applicant before the evaluation; it answers `hit: true`
+       *     on a match.
+       */
+      screeningDecision?: string | null;
+      /** @description An override waits for a second person. */
+      secondPerson: boolean;
+      /**
+       * Format: date-time
+       * @description When an owner last saved them; absent for the defaults.
+       */
+      updatedAt?: string | null;
+    };
+    /**
+     * @description Where a request's verification stands.
+     * @enum {string}
+     */
+    VerificationStateName: 'review' | 'passed' | 'compliance' | 'pending_confirmation' | 'overridden';
+    VerifyRequest: {
+      /** @description The values the officer verified, shaped like the request's answers. */
+      verified: unknown;
+    };
     VersionResponse: {
+      /**
+       * @description Always `donka-studio`: every Donka service answers `/version` the same way (DNK-116).
+       * @example donka-studio
+       */
+      service: string;
       /**
        * @description Release version baked in at build time, or `unknown` for a local build.
        * @example 1.4.0
@@ -4479,6 +5901,64 @@ export interface operations {
       };
     };
   };
+  callback: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['IntakeCallback'];
+      };
+    };
+    responses: {
+      /** @description The number is kept with the request */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not a phone number, or no consent with its time and text (INVALID_REQUEST) */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description Missing, unknown or revoked token (INVALID_TOKEN) */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description No request with this reference in the token's environment in the last 24 hours (REQUEST_NOT_FOUND) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description The request already has a number (CALLBACK_TAKEN) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
   receive: {
     parameters: {
       query?: never;
@@ -5062,6 +6542,58 @@ export interface operations {
       };
     };
   };
+  start_draft: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['StartDraftAnalysisBody'];
+      };
+    };
+    responses: {
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Job'];
+        };
+      };
+      /** @description Only project owners can start analyses */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description The draft cannot be read, or no outcome field is configured */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description Analysis is disabled */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
   get: {
     parameters: {
       query?: never;
@@ -5576,6 +7108,117 @@ export interface operations {
       };
     };
   };
+  rules: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AssignmentRuleResponse'][];
+        };
+      };
+    };
+  };
+  add_rule: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AssignmentRuleRequest'];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AssignmentRuleResponse'];
+        };
+      };
+      /** @description Not a member, or a name longer than 200 characters (INVALID_REQUEST) */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description Owners only (FORBIDDEN) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description A rule already covers this product and branch (RULE_TAKEN) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  remove_rule: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+        assignment_rule_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Owners only (FORBIDDEN) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description No such rule (ASSIGNMENT_RULE_NOT_FOUND) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
   list: {
     parameters: {
       query?: {
@@ -5871,6 +7514,162 @@ export interface operations {
       };
       /** @description Already reviewed (CONTEST_REVIEWED) */
       409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  read: {
+    parameters: {
+      query: {
+        /** @description The decision the conversation is about. */
+        decisionKey: string;
+      };
+      header?: never;
+      path: {
+        project_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ConversationMessage'][];
+        };
+      };
+      /** @description Authoring is off (MODULE_NOT_LICENSED, MODULE_OFF) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description Not a member (PROJECT_NOT_FOUND) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  ask: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ConversationQuestion'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ConversationExchange'];
+        };
+      };
+      /** @description An empty or long question, an invalid key, more than 10 documents (INVALID_REQUEST) */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description Authoring is off (MODULE_NOT_LICENSED, MODULE_OFF) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description A document is not in the library (DOCUMENT_NOT_FOUND) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description The model did not answer (ASSISTANT_UNAVAILABLE); the question is kept */
+      502: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  ask_stream: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ConversationQuestion'];
+      };
+    };
+    responses: {
+      /** @description The AI SDK UI message stream (text/event-stream): start, data-question, text-start, text-delta…, text-end, data-exchange (a ConversationExchange), finish, then [DONE]; or an error part whose errorText is an error body */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'text/event-stream': string;
+        };
+      };
+      /** @description An empty or long question, an invalid key, more than 10 documents (INVALID_REQUEST) */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description Authoring is off (MODULE_NOT_LICENSED, MODULE_OFF) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description A document is not in the library (DOCUMENT_NOT_FOUND) */
+      404: {
         headers: {
           [name: string]: unknown;
         };
@@ -6851,6 +8650,217 @@ export interface operations {
       };
     };
   };
+  list: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DocumentResponse'][];
+        };
+      };
+      /** @description The licence leaves authoring out, or no language model is configured (MODULE_NOT_LICENSED, MODULE_OFF) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description Not a member (PROJECT_NOT_FOUND) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  upload: {
+    parameters: {
+      query: {
+        /**
+         * @description The document's name, with its extension (e.g. `credit-policy.pdf`). A name already in
+         *     the library makes a new version of that document.
+         */
+        name: string;
+      };
+      header?: never;
+      path: {
+        project_id: string;
+      };
+      cookie?: never;
+    };
+    /** @description The file, 10 MB at most unless the installation sets another bound */
+    requestBody?: {
+      content: {
+        'application/octet-stream': unknown;
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DocumentContentResponse'];
+        };
+      };
+      /** @description Invalid name (INVALID_REQUEST) */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description A viewer (FORBIDDEN); authoring is off (MODULE_NOT_LICENSED, MODULE_OFF) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description Too large (DOCUMENT_TOO_LARGE); details.maxBytes */
+      413: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description Not read; details.reason is unknown_format, no_text (a scan or a picture, and no document reader is set), unreadable or too_long (DOCUMENT_UNREADABLE) */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  read: {
+    parameters: {
+      query?: {
+        /** @description The version to read; the latest when left out. */
+        version?: number | null;
+      };
+      header?: never;
+      path: {
+        project_id: string;
+        document_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DocumentContentResponse'];
+        };
+      };
+      /** @description No such document or version (DOCUMENT_NOT_FOUND, DOCUMENT_VERSION_NOT_FOUND) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+        document_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Removed */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not an owner (FORBIDDEN) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description No such document (DOCUMENT_NOT_FOUND) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  versions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+        document_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DocumentVersionsResponse'];
+        };
+      };
+      /** @description No such document (DOCUMENT_NOT_FOUND) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
   duplicate: {
     parameters: {
       query?: never;
@@ -7704,6 +9714,525 @@ export interface operations {
   list: {
     parameters: {
       query?: {
+        /** @description Only the proposals for this decision key. */
+        decisionKey?: string | null;
+      };
+      header?: never;
+      path: {
+        project_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ProposalSummaryResponse'][];
+        };
+      };
+      /** @description Authoring is off (MODULE_NOT_LICENSED, MODULE_OFF) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description Not a member (PROJECT_NOT_FOUND) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  request: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ProposalRequest'];
+      };
+    };
+    responses: {
+      /** @description Drafting */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ProposalResponse'];
+        };
+      };
+      /** @description An empty or long request, an invalid key, or 0 or more than 10 documents (INVALID_REQUEST, INVALID_KEY) */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description A viewer (FORBIDDEN); authoring is off (MODULE_NOT_LICENSED, MODULE_OFF) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description A document is not in the library (DOCUMENT_NOT_FOUND) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description PROJECT_ARCHIVED */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+        proposal_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ProposalResponse'];
+        };
+      };
+      /** @description Authoring is off (MODULE_NOT_LICENSED, MODULE_OFF) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description PROPOSAL_NOT_FOUND */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  accept: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+        proposal_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AcceptProposalRequest'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ProposalResponse'];
+        };
+      };
+      /** @description Nothing chosen, an unknown scenario, a missing revision, or scenarios without the graph of a new decision (INVALID_REQUEST) */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description A viewer (FORBIDDEN); authoring is off (MODULE_NOT_LICENSED, MODULE_OFF) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description PROPOSAL_NOT_FOUND */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description Not ready (PROPOSAL_NOT_READY); saved since (DECISION_CONFLICT); the key was taken meanwhile (DECISION_KEY_TAKEN) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description The graph is not a decision model (INVALID_DECISION) */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  discard: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+        proposal_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ProposalResponse'];
+        };
+      };
+      /** @description A viewer (FORBIDDEN); authoring is off (MODULE_NOT_LICENSED, MODULE_OFF) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description PROPOSAL_NOT_FOUND */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description Not ready (PROPOSAL_NOT_READY) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  list: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ReadingResponse'][];
+        };
+      };
+      /** @description Authoring is off (MODULE_NOT_LICENSED, MODULE_OFF) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  start: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ReadingRequest'];
+      };
+    };
+    responses: {
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ReadingResponse'];
+        };
+      };
+      /** @description No document, or more than 10 (INVALID_REQUEST) */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description A viewer (FORBIDDEN); authoring is off (MODULE_NOT_LICENSED, MODULE_OFF) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description A document is not in the library (DOCUMENT_NOT_FOUND) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description PROJECT_ARCHIVED */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+        reading_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ReadingResponse'];
+        };
+      };
+      /** @description Authoring is off (MODULE_NOT_LICENSED, MODULE_OFF) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description READING_NOT_FOUND */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  confirm: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+        reading_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ConfirmFieldsRequest'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ReadingResponse'];
+        };
+      };
+      /** @description A field name, type or duplicate is refused (INVALID_REQUEST) */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description A viewer (FORBIDDEN); authoring is off (MODULE_NOT_LICENSED, MODULE_OFF) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description READING_NOT_FOUND */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description Still reading, or failed (READING_NOT_READY); PROJECT_ARCHIVED */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  plan: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+        reading_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PlanRequest'];
+      };
+    };
+    responses: {
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ReadingResponse'];
+        };
+      };
+      /** @description An empty or too long request, or a key that is not a decision key (INVALID_REQUEST) */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description A viewer (FORBIDDEN); authoring is off (MODULE_NOT_LICENSED, MODULE_OFF) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description READING_NOT_FOUND */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description Not confirmed yet, or a plan is drafting (READING_NOT_READY); PROJECT_ARCHIVED */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  list: {
+    parameters: {
+      query?: {
         /** @description Page size, 1 to 100 (default 50). */
         limit?: number;
         offset?: number;
@@ -7905,6 +10434,61 @@ export interface operations {
       };
     };
   };
+  list: {
+    parameters: {
+      query?: {
+        /** @description Only this product (decision key). */
+        decisionKey?: string;
+        /** @description Only this branch. */
+        branch?: string;
+        outcome?: components['schemas']['RequestOutcome'];
+        status?: components['schemas']['RequestStatus'];
+        /** @description Only requests given to this member. */
+        assigneeId?: string;
+        /** @description Only requests received at least this many hours ago. */
+        olderThanHours?: number;
+        /** @description Only requests waiting for a first call past the target delay. */
+        overdue?: boolean;
+        /** @description Page size, 1 to 100 (default 50). */
+        limit?: number;
+        offset?: number;
+      };
+      header?: never;
+      path: {
+        project_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['QueueResponse'];
+        };
+      };
+      /** @description A product or branch longer than 200 characters (INVALID_REQUEST) */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description Not a member (PROJECT_NOT_FOUND) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
   get: {
     parameters: {
       query?: never;
@@ -7926,6 +10510,568 @@ export interface operations {
         };
       };
       /** @description Not a member, or no such request in this project (PROJECT_NOT_FOUND, REQUEST_NOT_FOUND) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  assign: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+        request_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AssignRequest'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['QueueItemResponse'];
+        };
+      };
+      /** @description Not a member of the project (INVALID_REQUEST) */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description Viewers follow requests up only by reading (FORBIDDEN) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description No such request (REQUEST_NOT_FOUND) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  calls: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+        request_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CallResponse'][];
+        };
+      };
+      /** @description No such request (REQUEST_NOT_FOUND) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  log_call: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+        request_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CallRequest'];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CallResponse'];
+        };
+      };
+      /** @description Next appointment in the past (INVALID_REQUEST) */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description Viewers cannot (FORBIDDEN) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description No such request (REQUEST_NOT_FOUND) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  follow_up: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+        request_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['QueueItemResponse'];
+        };
+      };
+      /** @description No such request (REQUEST_NOT_FOUND) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  status: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+        request_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['StatusRequest'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['QueueItemResponse'];
+        };
+      };
+      /** @description Viewers cannot (FORBIDDEN) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description No such request (REQUEST_NOT_FOUND) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  verify: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+        request_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['VerifyRequest'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['VerificationResponse'];
+        };
+      };
+      /** @description Verified values not an object, or more than 128 KiB (INVALID_REQUEST) */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description Viewers cannot (FORBIDDEN) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description No such request (REQUEST_NOT_FOUND) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description No Runtime address, no token yet, or a decision not served (RUNTIME_NOT_CONFIGURED, VERIFICATION_TOKEN_MISSING, VERIFICATION_TOKEN_REFUSED, DECISION_NOT_SERVED) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description The Runtime refused the values (EVALUATION_REFUSED) */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description The Runtime could not be reached (RUNTIME_UNAVAILABLE) */
+      502: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  confirm: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+        request_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['VerificationResponse'];
+        };
+      };
+      /** @description Viewers cannot (FORBIDDEN) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description No such request (REQUEST_NOT_FOUND) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description No override waits, or the same member (NOTHING_TO_CONFIRM, SECOND_PERSON_NEEDED) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  documents: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+        request_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentCheckBody'][];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['VerificationResponse'];
+        };
+      };
+      /** @description A document not in the checklist, or twice (INVALID_REQUEST) */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description Viewers cannot (FORBIDDEN) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description No such request (REQUEST_NOT_FOUND) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  lookup: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+        request_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['LookupRequest'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['LookupResponse'];
+        };
+      };
+      /** @description No customer number, or longer than 64 characters (INVALID_REQUEST) */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description Viewers cannot (FORBIDDEN) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description No such request (REQUEST_NOT_FOUND) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description No lookup decision, no Runtime address, no token yet, or the decision not served (LOOKUP_NOT_CONFIGURED, RUNTIME_NOT_CONFIGURED, VERIFICATION_TOKEN_MISSING, VERIFICATION_TOKEN_REFUSED, DECISION_NOT_SERVED) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description The Runtime could not be reached (RUNTIME_UNAVAILABLE) */
+      502: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  override_result: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+        request_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['OverrideRequest'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['VerificationResponse'];
+        };
+      };
+      /** @description No reason, or longer than 2000 characters (INVALID_REQUEST) */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description Viewers cannot; only owners override a screening match (FORBIDDEN) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description No such request (REQUEST_NOT_FOUND) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description Not verified yet, or an override already made (NOT_OVERRIDABLE) */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  sheet: {
+    parameters: {
+      query?: {
+        /** @description The sheet's language; English by default. */
+        language?: components['schemas']['ExplainLanguage'];
+      };
+      header?: never;
+      path: {
+        project_id: string;
+        request_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The sheet, `pre-assessment-<reference>.pdf` */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/pdf': unknown;
+        };
+      };
+      /** @description No such request (REQUEST_NOT_FOUND) */
       404: {
         headers: {
           [name: string]: unknown;
@@ -8521,6 +11667,70 @@ export interface operations {
       };
       /** @description PROJECT_ARCHIVED */
       409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  settings: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['VerificationSettingsResponse'][];
+        };
+      };
+    };
+  };
+  save_settings: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['VerificationSettingsRequest'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['VerificationSettingsResponse'];
+        };
+      };
+      /** @description Too many documents, a key twice, a gap out of range (INVALID_REQUEST) */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description Owners only (FORBIDDEN) */
+      403: {
         headers: {
           [name: string]: unknown;
         };

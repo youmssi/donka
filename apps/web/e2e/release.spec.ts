@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { test, expect, unique } from './fixtures';
+import { guideShot } from './guides';
 import { settings } from './settings';
 
 test('project, field persistence, version and staging release reach the real Runtime', async ({
@@ -54,6 +55,7 @@ test('project, field persistence, version and staging release reach the real Run
   await page.getByRole('button', { name: m.inputFields.open }).click();
   await page.getByRole('button', { name: m.inputFields.add, exact: true }).click();
   await page.getByPlaceholder('customer.age', { exact: true }).fill('customer.id');
+  await guideShot(page, testInfo, 'edit-decision', 1);
   await page.getByRole('button', { name: m.inputFields.saveField, exact: true }).click();
   await expect
     .poll(async () => {
@@ -67,11 +69,13 @@ test('project, field persistence, version and staging release reach the real Run
   // The button's accessible name also includes the saved-field count badge.
   await page.getByRole('button', { name: m.inputFields.open }).click();
   await expect(page.getByRole('cell', { name: /^customer\.id\b/ })).toBeVisible();
+  await guideShot(page, testInfo, 'edit-decision', 2);
   await page.keyboard.press('Escape');
 
   await page.getByRole('button', { name: m.versions.save, exact: true }).click();
   dialog = page.getByRole('dialog');
   await dialog.getByLabel(m.versions.message, { exact: true }).fill('Browser-verified version');
+  await guideShot(page, testInfo, 'edit-decision', 3);
   const versionSaved = page.waitForResponse(
     (reply) => reply.url().endsWith(`/decisions/${decision.id}/versions`) && reply.request().method() === 'POST',
   );
@@ -84,6 +88,7 @@ test('project, field persistence, version and staging release reach the real Run
   await page.getByRole('button', { name: m.releases.create, exact: true }).first().click();
   dialog = page.getByRole('dialog');
   await dialog.getByLabel(m.releases.notes, { exact: true }).fill('Live browser release');
+  await guideShot(page, testInfo, 'release', 1);
   const releaseCreated = page.waitForResponse(
     (reply) => reply.url().endsWith(`${path}/releases`) && reply.request().method() === 'POST',
   );
@@ -99,6 +104,7 @@ test('project, field persistence, version and staging release reach the real Run
   await staging.getByRole('button', { name: m.tokens.create, exact: true }).click();
   dialog = page.getByRole('dialog');
   await dialog.getByLabel(m.tokens.name, { exact: true }).fill(tokenName);
+  await guideShot(page, testInfo, 'tokens', 1);
   const issued = page.waitForResponse(
     (reply) => reply.url().endsWith(`${path}/environments/staging/tokens`) && reply.request().method() === 'POST',
   );
@@ -107,7 +113,9 @@ test('project, field persistence, version and staging release reach the real Run
   expect(issuedResponse.ok()).toBe(true);
   const token: ApiSchemas['IssuedTokenResponse'] = await issuedResponse.json();
   await expect(dialog.getByLabel(tokenName, { exact: true })).toHaveValue(token.token);
+  await guideShot(page, testInfo, 'tokens', 2, { mask: [dialog.getByLabel(tokenName, { exact: true })] });
   await dialog.getByRole('button', { name: m.tokens.done, exact: true }).click();
+  await guideShot(page, testInfo, 'deploy-staging', 1);
   try {
     await staging.getByRole('button', { name: m.environments.deploy, exact: true }).click();
     await expect

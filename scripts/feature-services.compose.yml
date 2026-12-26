@@ -39,7 +39,9 @@ services:
       keycloak: { condition: service_healthy }
   app-oidc:
     # Isolate the provider-enabled application from workflows that exercise local admin login.
-    profiles: [oidc]
+    # `!override` keeps it out of `app`'s `full` profile, so it starts only after the main app
+    # has bootstrapped its first administrator.
+    profiles: !override [oidc]
     extends:
       file: docker-compose.yml
       service: app

@@ -97,3 +97,14 @@ owner's agreement, the profile is now the mean of all 19 runs recorded on that m
 saved `performance` artifacts: the status search 34.19 ms (from 29.52) and the newest records
 19.84 ms (from 18.0). Every one of the 19 runs passes against it, the closest with 7.6% to spare.
 The margin, the floor, the absolute targets and the other profiles are unchanged.
+
+## Amendment, 2026-12-26: the Runtime against its latest release on the same machine (DNK-125)
+
+On 25 December 2026 the Runtime gate failed twice on unchanged code. The second time, every
+decision measured about 30% under the AMD EPYC 9V74 profile, while the same Runtime build had
+measured normally on other runs within the hour: a matching processor model did not make two
+runners equally fast, as this decision foresaw. With the owner's agreement, CI now measures the
+latest released Runtime on the same machine right after the candidate and fails a decision whose
+median throughput is more than 30% below the release's. The margin, the absolute targets and the
+error checks are unchanged. When the release cannot be measured, CI says why and falls back to
+the per-model profiles, which stay as recorded. Studio latency keeps its per-model profiles.

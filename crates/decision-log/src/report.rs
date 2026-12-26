@@ -212,7 +212,7 @@ pub fn render(report: &AccessReport) -> Result<Vec<u8>, ReportError> {
 }
 
 /// A value as `path: value` lines, nested objects as dotted paths and lists as their items.
-fn flatten(value: &Value, colon: &str) -> Vec<String> {
+pub(crate) fn flatten(value: &Value, colon: &str) -> Vec<String> {
     fn walk(value: &Value, path: &str, colon: &str, out: &mut Vec<String>) {
         match value {
             Value::Object(fields) if !fields.is_empty() => {

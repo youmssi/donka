@@ -161,6 +161,7 @@ fn the_demo_turns_on_its_profile_and_its_connector_secret() {
     assert!(!read(&plain, "runtime.env").contains("DONKA_SECRET_"));
     assert!(!read(&plain, "runtime.env").contains("CONNECTORS__"));
     assert!(!env.contains("DONKA_CONNECTOR_"));
+    assert!(!env.contains("DONKA_DOCUMENT_READER_URL"));
 
     let demo = dir("demo");
     let installation = Installation {
@@ -598,4 +599,25 @@ fn a_chosen_publish_address_is_kept_and_validated() {
         .unwrap_err()
         .contains("publish_address"));
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_document_reader_turns_on_docling_and_studio_reads_with_it() {
+    let reading = dir("document-reader");
+    let installation = Installation {
+        document_reader: true,
+        demo: true,
+        role: Role::Demo,
+        ..Installation::for_version("1.4.0")
+    };
+    init(&reading, &installation, &Provided::default(), system_random).unwrap();
+    let env = read(&reading, ".env");
+    assert_eq!(value(&env, "COMPOSE_PROFILES"), "demo,documents");
+    assert_eq!(
+        value(&env, "DONKA_DOCUMENT_READER_URL"),
+        "http://docling:5001"
+    );
+    let compose = read(&reading, "docker-compose.yml");
+    assert!(compose.contains("docling:"), "{compose}");
+    assert!(compose.contains("profiles: [documents]"), "{compose}");
 }

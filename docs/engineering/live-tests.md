@@ -155,7 +155,9 @@ Restore the main suite's 100/100 values and restart Studio before running its jo
 CI runs the main suite first and this separate restart/suite last. Security reports use their
 own ignored `playwright-report-security/` directory.
 
-CI reuses the full-stack install job after its smoke tests. Ordinary PRs run Chromium; PRs
+CI reuses the full-stack install job after its smoke tests. The journeys are split across four
+runners (`--shard`), each with its own installation built from cached layers; the smoke tests, the
+CLI templates and the rate-limit suite run on the first runner only. Ordinary PRs run Chromium; PRs
 targeting `main` and pushes to `main` install and run Chromium, Firefox and WebKit. Every case
 uses its own browser context and unique project/recipient data. Tests are serial, with no
 retries; waiting assertions observe real readiness, mail delivery and artifact reloads.
@@ -172,6 +174,25 @@ context. Failure traces/screenshots are retained; CI keeps failure artifacts for
 They can contain synthetic test data and disposable test authentication: keep local artifacts
 private and never attach raw traces or auth state to a public PR. PR screenshots must exclude
 full tokens and passwords. Persistent admin auth state is never included in these artifacts.
+
+## Guide screens
+
+The how-to guides in the documentation (DNK-115) show pictures that these journeys take. A
+journey calls `guideShot(page, testInfo, '<guide>', <step>)` from `e2e/guides.ts` at the moment a
+guide's step shows; the call saves a picture only when `DONKA_GUIDE_SHOTS` names a folder, and
+only in the `chromium-en-light-1440` and `chromium-fr-light-1440` projects. Each guide's number of
+steps is listed in `e2e/guides.json`.
+
+CI sets `DONKA_GUIDE_SHOTS` on each of the four runners; the `guide-screens` job puts their
+pictures together and runs `node scripts/check-guide-screens.mjs <folder> <commit>`, which
+fails when a listed step has no picture in either language or a picture has no step, and keeps
+the folder as the `guide-screens` artifact. At a release, `images.yml` waits for CI on the
+release commit and attaches its screens to the draft release as `guide-screens.tar.gz`, where the
+documentation site takes them. No picture is edited by hand: a changed screen changes its picture
+at the next release.
+
+To add a step, call `guideShot` in the journey and raise the guide's count in `guides.json`; a
+token or other secret on the screen is masked with the call's `mask` option.
 
 ## Feature coverage
 

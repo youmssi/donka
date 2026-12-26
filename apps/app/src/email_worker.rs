@@ -1,8 +1,9 @@
 //! Background delivery of the emails queued by the identity module (account
 //! emails), the release module (approval requests) and the analysis module
-//! (population stability alerts, DNK-57).
+//! (population stability alerts, DNK-57) and the decision log (overdue intake requests, DNK-81).
 
 use donka_analysis::Analysis;
+use donka_decision_log::DecisionLog;
 use donka_identity::Identity;
 use donka_installation::Installation;
 use donka_mail::Mailer;
@@ -19,6 +20,7 @@ pub async fn run(
     identity: Identity,
     releases: Releases,
     analysis: Analysis,
+    decision_log: DecisionLog,
     installation: Installation,
     mailer: Arc<dyn Mailer>,
     public_url: String,
@@ -47,6 +49,12 @@ pub async fn run(
             .await
         {
             tracing::warn!(%err, "stability alert delivery pass failed");
+        }
+        if let Err(err) = decision_log
+            .deliver_overdue_emails(mailer.as_ref(), organisation)
+            .await
+        {
+            tracing::warn!(%err, "overdue request notice delivery pass failed");
         }
         tokio::select! {
             () = identity.email_queued() => {}

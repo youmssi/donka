@@ -536,3 +536,82 @@ async fn two_saves_at_the_same_moment_give_one_save_and_one_conflict(db: PgPool)
     statuses.sort();
     assert_eq!(statuses, [StatusCode::OK, StatusCode::CONFLICT]);
 }
+
+#[sqlx::test(migrator = "donka_db::MIGRATOR")]
+async fn a_run_answers_connectors_with_the_responses_set_by_hand(db: PgPool) {
+    let app = with_database(db);
+    let admin = signed_in_admin(&app).await;
+    let p = project(&app, &admin, "credit").await;
+    let graph = json!({
+        "nodes": [
+            { "id": "in", "name": "request", "type": "inputNode", "position": { "x": 0, "y": 0 } },
+            { "id": "bureau", "name": "Bureau", "type": "customNode", "position": { "x": 200, "y": 0 },
+              "content": { "kind": "donka.connector", "config": {
+                  "url": "https://api.bureau.example/score", "auth": { "type": "none" },
+                  "outputKey": "bureau", "mock": { "score": 700 }
+              }}
+            },
+            { "id": "out", "name": "response", "type": "outputNode", "position": { "x": 400, "y": 0 } }
+        ],
+        "edges": [
+            { "id": "e1", "type": "edge", "sourceId": "in", "targetId": "bureau" },
+            { "id": "e2", "type": "edge", "sourceId": "bureau", "targetId": "out" }
+        ]
+    });
+    let created = decision(&app, &admin, &p, "bureau-score", Some(graph.clone())).await;
+    let path = format!(
+        "/projects/{p}/decisions/{}/simulate",
+        created["id"].as_str().unwrap()
+    );
+
+    let mocked = call(&app, "POST", &path, Some(json!({ "context": {} })), &admin).await;
+    assert_eq!(mocked.body["result"]["bureau"], json!({ "score": 700 }));
+
+    // The saved draft, its connector answering what was set for this run.
+    let by_hand = call(
+        &app,
+        "POST",
+        &path,
+        Some(json!({ "context": {}, "connectorResponses": { "bureau": { "score": 420 } } })),
+        &admin,
+    )
+    .await;
+    assert_eq!(by_hand.status, StatusCode::OK, "{}", by_hand.body);
+    assert_eq!(by_hand.body["result"]["bureau"], json!({ "score": 420 }));
+
+    // Unsaved content too.
+    let mut edited = graph.clone();
+    edited["nodes"][2]["name"] = json!("answer");
+    let both = call(
+        &app,
+        "POST",
+        &path,
+        Some(json!({ "context": {}, "content": edited, "connectorResponses": { "bureau": { "score": 10 } } })),
+        &admin,
+    )
+    .await;
+    assert_eq!(both.body["result"]["bureau"], json!({ "score": 10 }));
+
+    let unknown = call(
+        &app,
+        "POST",
+        &path,
+        Some(json!({ "context": {}, "connectorResponses": { "out": {} } })),
+        &admin,
+    )
+    .await;
+    assert_error(&unknown, StatusCode::BAD_REQUEST, "INVALID_REQUEST");
+
+    let saved = call(
+        &app,
+        "GET",
+        &format!(
+            "/projects/{p}/decisions/{}",
+            created["id"].as_str().unwrap()
+        ),
+        None,
+        &admin,
+    )
+    .await;
+    assert_eq!(saved.body["content"], graph);
+}

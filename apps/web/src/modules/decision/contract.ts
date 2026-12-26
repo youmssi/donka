@@ -250,7 +250,7 @@ export function dependentsOf(fields: InputField[], path: string): InputField[] {
   return fields.filter((field) => field.when?.field === path);
 }
 
-/** The hints the table edits on a field; every other hint (option labels, widget…) is kept as it was. */
+/** The hints the table edits on a field; every other hint (widget, labels of allowed values…) is kept. */
 const TABLE_HINTS = new Set(['label', 'help', 'pii', 'identifier', 'protected', 'when']);
 
 /** The node at a dotted path of a schema, if it is there. */
@@ -303,6 +303,22 @@ export function fieldsToSchema(fields: InputField[], previous: Json | null = nul
   }
   const rules = conditions(fields);
   if (rules) root.allOf = rules;
+  // A step naming a field that is gone would stop Fieldkit from reading the form.
+  const form = formHints(root);
+  if (Array.isArray(form.steps)) {
+    const known = new Set(fields.map((field) => field.path));
+    const steps = form.steps
+      .map((step: unknown) =>
+        isObject(step) && Array.isArray(step.fields)
+          ? { ...step, fields: step.fields.filter((path: unknown) => typeof path === 'string' && known.has(path)) }
+          : step,
+      )
+      .filter((step: unknown) => !isObject(step) || !Array.isArray(step.fields) || step.fields.length > 0);
+    const rest: Json = { ...form };
+    if (steps.length > 0) rest.steps = steps;
+    else delete rest.steps;
+    setForm(root, rest);
+  }
   return root;
 }
 
@@ -324,6 +340,13 @@ function leaf(field: InputField, previous?: Json): Json {
   if (field.type !== 'boolean' && field.values.length > 0) schema.enum = field.values;
   const before = isObject(previous?.[HINTS]) ? previous[HINTS] : {};
   const hints: Json = Object.fromEntries(Object.entries(before).filter(([key]) => !TABLE_HINTS.has(key)));
+  // Labels of values the field no longer allows go with them.
+  if (isObject(hints.options)) {
+    const allowed = new Set(field.type === 'boolean' ? [] : field.values.map(String));
+    const options = Object.fromEntries(Object.entries(hints.options).filter(([value]) => allowed.has(value)));
+    if (Object.keys(options).length > 0) hints.options = options;
+    else delete hints.options;
+  }
   if (field.label.en || field.label.fr) hints.label = pick(field.label);
   if (field.help.en || field.help.fr) hints.help = pick(field.help);
   if (field.pii || field.identifier) hints.pii = true;
@@ -422,5 +445,164 @@ export function writeCatalogue(schema: Json | null, catalogue: Catalogue | null)
   const next: Json = { ...base };
   if (Object.keys(hints).length > 0) next[HINTS] = hints;
   else delete next[HINTS];
+  return next;
+}
+
+export const OUTCOMES = ['favourable', 'review', 'unfavourable'] as const;
+export type Outcome = (typeof OUTCOMES)[number];
+
+/** A page of the form: its title and the questions on it, in the order of the field table. */
+export interface FormStep {
+  title: Texts;
+  fields: string[];
+}
+
+/** What an applicant is shown when the decision's output holds `value`. */
+export interface ResultWording {
+  value: string;
+  outcome: Outcome;
+  text: Texts;
+  /** Documents to bring to the branch. */
+  documents: Texts[];
+}
+
+/** The output field Fieldkit reads and the wording of each of its values; nothing else is shown. */
+export interface ResultPresentation {
+  field: string;
+  values: ResultWording[];
+}
+
+/**
+ * How Fieldkit presents the decision's form (DNK-93), published with the release: the questions
+ * grouped into steps (`x-donka.form.steps`), a label per allowed value (each field's
+ * `x-donka.options`) and the wording of each result (`x-donka.form.result`).
+ */
+export interface Presentation {
+  steps: FormStep[];
+  /** Labels by field path, then by allowed value. */
+  options: Record<string, Record<string, Texts>>;
+  result: ResultPresentation | null;
+}
+
+function leafHints(schema: Json | null | undefined, path: string): Json {
+  const node = nodeAt(schema, path.split('.'));
+  return isObject(node?.[HINTS]) ? node[HINTS] : {};
+}
+
+/** The presentation the schema publishes, limited to `fields` and their allowed values. */
+export function readPresentation(schema: Json | null | undefined, fields: InputField[]): Presentation {
+  const form = formHints(schema);
+  const known = new Set(fields.map((field) => field.path));
+  const steps = (Array.isArray(form.steps) ? form.steps : []).flatMap((step): FormStep[] =>
+    isObject(step) && Array.isArray(step.fields)
+      ? [
+          {
+            title: texts(step.title),
+            fields: step.fields.filter((path): path is string => typeof path === 'string' && known.has(path)),
+          },
+        ]
+      : [],
+  );
+  const options: Record<string, Record<string, Texts>> = {};
+  for (const field of fields) {
+    const labels = leafHints(schema, field.path).options;
+    if (!isObject(labels)) continue;
+    for (const value of field.values) {
+      const label = texts(labels[String(value)]);
+      if (label.en || label.fr) (options[field.path] ??= {})[String(value)] = label;
+    }
+  }
+  return { steps, options, result: readResult(form.result) };
+}
+
+function readResult(value: unknown): ResultPresentation | null {
+  if (!isObject(value) || typeof value.field !== 'string' || !isObject(value.values)) return null;
+  const values = Object.entries(value.values).flatMap(([key, entry]): ResultWording[] =>
+    isObject(entry) && OUTCOMES.includes(entry.outcome as Outcome)
+      ? [
+          {
+            value: key,
+            outcome: entry.outcome as Outcome,
+            text: texts(entry.text),
+            documents: Array.isArray(entry.documents) ? entry.documents.map(texts) : [],
+          },
+        ]
+      : [],
+  );
+  return { field: value.field, values };
+}
+
+/** The schema with its presentation set; a part left empty is removed, other hints stay as they were. */
+export function writePresentation(schema: Json | null, presentation: Presentation): Json | null {
+  const empty =
+    presentation.steps.length === 0 &&
+    presentation.result === null &&
+    Object.values(presentation.options).every((labels) => Object.keys(labels).length === 0);
+  if (schema === null && empty) return null;
+  const next: Json = structuredClone(schema ?? { $schema: SCHEMA_ID, type: 'object', properties: {} });
+  const form: Json = { ...formHints(next) };
+  const steps = presentation.steps.filter((step) => step.fields.length > 0);
+  if (steps.length > 0) form.steps = steps.map((step) => ({ title: pick(step.title), fields: step.fields }));
+  else delete form.steps;
+  if (presentation.result) {
+    form.result = {
+      field: presentation.result.field,
+      values: Object.fromEntries(
+        presentation.result.values.map((entry) => [
+          entry.value,
+          {
+            outcome: entry.outcome,
+            ...(entry.text.en || entry.text.fr ? { text: pick(entry.text) } : {}),
+            ...(entry.documents.length > 0 ? { documents: entry.documents.map(pick) } : {}),
+          },
+        ]),
+      ),
+    };
+  } else {
+    delete form.result;
+  }
+  setForm(next, form);
+  forEachLeaf(next, (path, leaf) => {
+    const hints: Json = { ...(isObject(leaf[HINTS]) ? leaf[HINTS] : {}) };
+    const labels = Object.entries(presentation.options[path] ?? {}).filter(([, label]) => label.en || label.fr);
+    if (labels.length > 0) hints.options = Object.fromEntries(labels.map(([value, label]) => [value, pick(label)]));
+    else delete hints.options;
+    if (Object.keys(hints).length > 0) leaf[HINTS] = hints;
+    else delete leaf[HINTS];
+  });
+  return next;
+}
+
+/** Sets the root's `x-donka.form`, removing it (and `x-donka`) when nothing is left. */
+function setForm(root: Json, form: Json) {
+  const hints: Json = { ...(isObject(root[HINTS]) ? root[HINTS] : {}) };
+  if (Object.keys(form).length > 0) hints.form = form;
+  else delete hints.form;
+  if (Object.keys(hints).length > 0) root[HINTS] = hints;
+  else delete root[HINTS];
+}
+
+function forEachLeaf(node: Json, visit: (path: string, leaf: Json) => void, prefix = '') {
+  for (const [name, child] of Object.entries(isObject(node.properties) ? node.properties : {})) {
+    if (!isObject(child)) continue;
+    const path = prefix ? `${prefix}.${name}` : name;
+    if (child.type === 'object') forEachLeaf(child, visit, path);
+    else visit(path, child);
+  }
+}
+
+/** The schema with a renamed field kept in its step. */
+export function renameInSteps(schema: Json | null, from: string, to: string): Json | null {
+  const form = formHints(schema);
+  if (schema === null || from === to || !Array.isArray(form.steps)) return schema;
+  const next: Json = { ...schema };
+  setForm(next, {
+    ...form,
+    steps: form.steps.map((step: unknown) =>
+      isObject(step) && Array.isArray(step.fields)
+        ? { ...step, fields: step.fields.map((path: unknown) => (path === from ? to : path)) }
+        : step,
+    ),
+  });
   return next;
 }

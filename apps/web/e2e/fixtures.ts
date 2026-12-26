@@ -32,10 +32,33 @@ async function appearance(context: BrowserContext, theme: UiOptions['theme'], st
   );
 }
 
-function pageErrors(context: BrowserContext) {
+// WebKit reports a Next.js router fetch that fails before an answer as an uncaught "access control
+// checks" error. In the static export the router probes a page with a HEAD request to the page
+// itself (to prefetch a link), then fetches its payload (`?_rsc=` on navigation); either can be cut
+// off, by a full page load or while the page stays where it is. Nothing the person sees depends on
+// a prefetch. Studio's own requests all go to `/api/`: a failed fetch there, or on another origin,
+// still fails the journey. WebKit's message may carry a prefix (an unhandled rejection), so the
+// whole message and stack are searched, and the page's own address is not used.
+const CANCELLED_FETCH = /Fetch API cannot load (\S+) due to access control checks/;
+
+function routerFetch(text: string, studio: string) {
+  const cancelled = CANCELLED_FETCH.exec(text)?.[1];
+  if (cancelled === undefined || !URL.canParse(cancelled)) return false;
+  const url = new URL(cancelled);
+  return url.origin === studio && !url.pathname.startsWith('/api/');
+}
+
+function pageErrors(context: BrowserContext, studio = settings().studio) {
   const errors: string[] = [];
   const listen = (page: Page) => {
-    page.on('pageerror', (error) => errors.push(error.stack ?? error.message));
+    page.on('pageerror', (error) => {
+      if (!routerFetch(`${error.message}\n${error.stack ?? ''}`, studio)) {
+        // The exact message and the page's address, to tell a cut-off router fetch from another failure.
+        errors.push(
+          `${error.stack ?? error.message}\n    message ${JSON.stringify(error.message)} on page ${page.url()}`,
+        );
+      }
+    });
     // Any Content-Security-Policy violation fails the journey (DNK-85).
     page.on('console', (message) => {
       if (message.type() === 'error' && message.text().includes('Content Security Policy')) {
@@ -100,7 +123,7 @@ export const test = base.extend<Fixtures>({
       colorScheme: theme,
     });
     await appearance(context, theme, studio);
-    const errors = pageErrors(context);
+    const errors = pageErrors(context, studio);
     try {
       await run(context);
     } finally {

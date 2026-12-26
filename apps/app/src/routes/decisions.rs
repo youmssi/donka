@@ -84,6 +84,7 @@ pub struct SaveDecisionRequest {
 }
 
 #[derive(Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
 pub struct SimulateDecisionRequest {
     /// Input passed to the decision.
     #[serde(default)]
@@ -93,6 +94,11 @@ pub struct SimulateDecisionRequest {
     /// Every other decision of the project is taken from its saved draft.
     #[schema(schema_with = graph_schema, required = false)]
     pub content: Option<Value>,
+    /// Responses set by hand for this run, by connector node id: the node answers with it instead
+    /// of its mock, and no connector is called (DNK-114).
+    #[serde(default)]
+    #[schema(value_type = Option<Object>, required = false)]
+    pub connector_responses: Option<serde_json::Map<String, Value>>,
 }
 
 /// The project's decisions, by key (any member).
@@ -240,7 +246,17 @@ pub async fn simulate(
     DecisionId(id): DecisionId,
     ApiJson(req): ApiJson<SimulateDecisionRequest>,
 ) -> Result<Json<SimulateResponse>, ApiError> {
-    let (bundle, key) = state.decisions.bundle(&access, id, req.content).await?;
+    let content = match req.connector_responses {
+        Some(responses) if !responses.is_empty() => {
+            let content = match req.content {
+                Some(content) => content,
+                None => state.decisions.get(&access, id).await?.content,
+            };
+            Some(with_responses(content, &responses)?)
+        }
+        _ => req.content,
+    };
+    let (bundle, key) = state.decisions.bundle(&access, id, content).await?;
     let evaluation = state
         .runtime
         .evaluate(
@@ -319,4 +335,42 @@ pub(crate) async fn full(
         summary: summarized(state, decision.summary).await?,
         content: decision.content,
     })
+}
+
+/// `content` with each connector node named in `responses` answering that response as its mock.
+/// A name that is not a connector node of the decision is refused.
+fn with_responses(
+    mut content: Value,
+    responses: &serde_json::Map<String, Value>,
+) -> Result<Value, ApiError> {
+    let mut left: std::collections::BTreeSet<&str> = responses.keys().map(String::as_str).collect();
+    if let Some(nodes) = content.get_mut("nodes").and_then(Value::as_array_mut) {
+        for node in nodes {
+            let id = node
+                .get("id")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned();
+            let Some(response) = responses.get(&id) else {
+                continue;
+            };
+            let is_connector = node.pointer("/content/kind").and_then(Value::as_str)
+                == Some(donka_engine::CONNECTOR_KIND);
+            if let (true, Some(config)) = (
+                is_connector,
+                node.pointer_mut("/content/config")
+                    .and_then(Value::as_object_mut),
+            ) {
+                config.insert("mock".into(), response.clone());
+                left.remove(id.as_str());
+            }
+        }
+    }
+    match left.into_iter().next() {
+        None => Ok(content),
+        Some(id) => Err(ApiError::InvalidField {
+            field: "connectorResponses",
+            message: format!("{id} is not a connector node of this decision."),
+        }),
+    }
 }

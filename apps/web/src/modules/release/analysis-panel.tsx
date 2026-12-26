@@ -17,7 +17,7 @@ function dateValue(date: Date) {
   return date.toISOString().slice(0, 10);
 }
 
-function initialDates() {
+export function initialDates() {
   const until = new Date();
   const from = new Date(until);
   from.setUTCDate(from.getUTCDate() - 30);
@@ -154,7 +154,8 @@ export function AnalysisPanel({ project, review }: { project: Project; review: A
   );
 }
 
-function JobResult({ job }: { job: AnalysisJob }) {
+/** A run's progress and result, worded the same wherever it was started (DNK-56, DNK-58). */
+export function JobResult({ job }: { job: AnalysisJob }) {
   const t = useTranslations('approvals.analysis');
   const result = job.result;
   return (

@@ -1,6 +1,7 @@
 import type { ApiSchemas } from '../src/components/shared/api';
 import { createTranslator } from 'next-intl';
 import { test, expect, unique } from './fixtures';
+import { guideShot } from './guides';
 import { openPage } from './navigation';
 import { saveVersion } from './decision-actions';
 
@@ -121,6 +122,7 @@ test('graph authoring, simulation, versions and scenarios persist through the li
   const output = page.locator('.grl-dg__simulator__response .view-lines');
   await output.scrollIntoViewIfNeeded();
   await expect(output).toContainText(/\boutput:\s*24/);
+  await guideShot(page, testInfo, 'run-scenarios', 1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await expect(page.getByRole('button', { name: m.scenarios.saveRun, exact: true })).toBeEnabled();
   await page.getByRole('button', { name: m.scenarios.saveRun, exact: true }).click();
@@ -133,6 +135,7 @@ test('graph authoring, simulation, versions and scenarios persist through the li
     output: 24,
   });
   await scenarioDialog.getByLabel(m.scenarios.name, { exact: true }).fill('Double input');
+  await guideShot(page, testInfo, 'run-scenarios', 2);
   await scenarioDialog.getByRole('button', { name: m.scenarios.create, exact: true }).click();
   await expect(scenarioDialog).toBeHidden();
   const version = await saveVersion(page, decisionPath, 'Double input', m.versions);

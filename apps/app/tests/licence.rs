@@ -164,7 +164,7 @@ async fn evaluation_works_up_to_staging(db: PgPool) {
     assert_eq!(shown["allowsProduction"], false);
     assert_eq!(
         shown["modules"],
-        json!(["explain", "connectors", "analysis"])
+        json!(["explain", "connectors", "analysis", "authoring"])
     );
 
     // Versions, releases and staging work; production does not.
@@ -409,7 +409,10 @@ async fn modules_turned_off_are_refused_and_their_data_kept(db: PgPool) {
     let admin = session_from(&reply);
     let shown = licence_of(&app, &admin).await;
     assert_eq!(shown["modules"], json!(["analysis"]));
-    assert_eq!(shown["turnedOff"], json!(["explain", "connectors"]));
+    assert_eq!(
+        shown["turnedOff"],
+        json!(["explain", "connectors", "authoring"])
+    );
 
     // The decision and its version are still there, and still read.
     let read = call(&app, "GET", &format!("{calling}/versions"), None, &admin).await;

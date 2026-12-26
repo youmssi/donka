@@ -1,5 +1,6 @@
 import type { ApiSchemas } from '../src/components/shared/api';
 import { test, expect, unique } from './fixtures';
+import { guideShot } from './guides';
 import { openPage } from './navigation';
 import { recordProject } from './record-fixtures';
 import { expressionGraph } from './release-fixtures';
@@ -36,6 +37,7 @@ test('real Runtime records are paginated and searchable; replay uses recorded co
     let page = await openPage(context, `/${appLocale}/projects/decision-log?p=${key}`);
     const table = () => page.getByRole('table', { name: m.decisionLog.title, exact: true });
     await expect(table().getByRole('row')).toHaveCount(51);
+    await guideShot(page, testInfo, 'decision-records', 1);
     await page.getByRole('link', { name: m.common.next, exact: true }).click();
     await expect(page).toHaveURL(/offset=50/);
     await expect(table().getByRole('row')).toHaveCount(6);
@@ -47,6 +49,7 @@ test('real Runtime records are paginated and searchable; replay uses recorded co
     await page.getByRole('search').getByLabel(m.decisionLog.outcome, { exact: true }).fill('712');
     await page.getByRole('button', { name: m.decisionLog.search, exact: true }).click();
     await expect(table().getByRole('row')).toHaveCount(2);
+    await guideShot(page, testInfo, 'decision-records', 2);
     page = await openPage(context, `/${appLocale}/projects/decision-log?p=${key}`, page);
     await page.getByRole('search').getByLabel(m.decisionLog.batchId, { exact: true }).fill(batch.batchId);
     await page.getByRole('button', { name: m.decisionLog.search, exact: true }).click();
@@ -81,6 +84,7 @@ test('real Runtime records are paginated and searchable; replay uses recorded co
     await expect(page.locator('details pre')).toContainText('live');
     await page.getByRole('button', { name: m.decisionLog.replay, exact: true }).click();
     await expect(page.getByText(m.decisionLog.identicalTitle, { exact: true })).toBeVisible();
+    await guideShot(page, testInfo, 'decision-records', 3);
     expect(await fixture.calls()).toHaveLength(3);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     const payload = page.locator('pre').filter({ hasText: fixture.input.note }).first();

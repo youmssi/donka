@@ -175,6 +175,32 @@ a release without parsing graphs.
     out, Fieldkit shows one question per screen to the public and pages to a branch agent.
 
   A decision's contract may use them too; Studio's field table edits an array field as JSON.
+- Since DNK-93 (additive), Studio's **Form** tab edits how Fieldkit presents a decision's form,
+  saved with the draft so a rule change and its form are approved and released together:
+  - `x-donka.form.steps` as above: each step names its questions; a step naming a field that is
+    no longer in the contract is refused by Fieldkit, so Studio drops it when the field goes and
+    keeps a renamed field on its step; questions on no step come in a last one;
+  - a field's `x-donka.options`, a label per allowed value as above; a label goes with its value
+    when the value is no longer allowed;
+  - the root's `x-donka.form.result`, the one output field Fieldkit reads and the wording of each
+    of its values. `outcome` is `favourable`, `review` or `unfavourable`; `text` and `documents`
+    (documents to bring, one entry per document) are optional:
+
+    ```json
+    "result": {
+      "field": "decision.outcome",
+      "values": {
+        "approve": { "outcome": "favourable",
+                     "text": { "en": "You look eligible.", "fr": "Vous semblez éligible." },
+                     "documents": [{ "en": "Payslip", "fr": "Bulletin de paie" }] },
+        "decline": { "outcome": "unfavourable" }
+      }
+    }
+    ```
+
+    Nothing else the decision returns is shown to the applicant. A value with no wording is shown
+    as `review` in neutral words, and a listed value without `text` gets the neutral wording of
+    its outcome. The bank's name and colours are Fieldkit's own settings (DNK-100).
 - Entries under `.config/` are not decisions: Runtimes skip them when loading, so older Runtimes
   read these artifacts unchanged.
 - A Runtime refuses a request that breaks the contract with `400`; see the Runtime's

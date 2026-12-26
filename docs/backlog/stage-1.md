@@ -1395,7 +1395,7 @@ Confirmed 2026-10-25, before DNK-50:
   major version being announced and upgraded by hand.
 
 #### Acceptance criteria
-- [ ] From an empty server with Docker, pulling the images, preparing the installation and starting it reaches a Runtime decision recorded in Studio in five minutes or less on the documented reference machine; CI measures it
+- [x] From an empty server with Docker, pulling the images, preparing the installation and starting it reaches a Runtime decision recorded in Studio in five minutes or less on the documented reference machine; CI measures it
 - [x] The offline bundle installs the same version with no network access
 - [x] Generated secrets are random, written once, never printed except the one-time setup link, and never overwritten by a second run
 - [x] Without the demo option, nothing is imported; with it, the Get started checklist (DNK-41) shows the demo project's progress
@@ -1405,6 +1405,12 @@ Confirmed 2026-10-25, before DNK-50:
 - [x] The DNK-50 rehearsal runs on this installation and this upgrade path
 - [x] Studio publishes to a disk volume that the Runtime's `Filesystem` provider serves and hot-reloads; S3 still works; CI runs the storage tests against the latest SILO release
 - [x] The install guides (EN/FR) start with this path; building from source moves to the contributor guide
+
+Status 2026-12-21: the five minutes are measured by the `measure` job of `images.yml` on GitHub's
+`ubuntu-latest` runner (the reference machine), from the first `docker pull` of the published
+images to the Runtime's decision recorded in Studio, with `donka-admin init --demo`. Release
+0.3.0 took 31 s (2026-12-17); each push to `develop` is measured the same way (35 s on
+2026-12-21), and the job fails above 300 s.
 
 #### Out of scope
 Kubernetes charts; high availability; production hardening beyond the documented settings.
@@ -1456,8 +1462,8 @@ Confirmed 2026-11-11, at DNK-66 entry:
 - [x] The site builds in CI from tagged releases of the three repositories and fails on a broken link or an unpublished change to a generated reference
 - [x] Discover: what Donka does, the architecture diagrams, the four packs as use cases, the architecture decisions that matter to a customer
 - [x] The home page opens on a diagram of how the pieces connect: the customer's core banking system and channels call the Runtime, which serves decisions and records them in Studio; Studio feeds the documentation and API reference, the CLI and its MCP bridge, and Fieldkit. Drawn in Mermaid or as a component, in English and French, light and dark, readable at 390 px
-- [ ] Get started: the five-minute first decision (DNK-64) and from a pack to production
-- [ ] Integrate: Runtime API, connectors and core banking (DNK-63), identity providers, CLI and CI/CD
+- [x] Get started: the five-minute first decision (DNK-64) and from a pack to production
+- [x] Integrate: Runtime API, connectors and core banking (DNK-63), identity providers, CLI and CI/CD
 - [x] Operate: install, upgrade (DNK-64), backup and restore (DNK-50), secrets (DNK-65), monitoring
 - [x] Security and compliance: encryption and keys, access control and audit, personal data, and answers to a typical bank security questionnaire
 - [x] Reference: generated API and CLI pages, every configuration variable, the artifact format, release notes
@@ -1467,10 +1473,13 @@ Confirmed 2026-11-11, at DNK-66 entry:
 - [x] Studio serves an interactive API reference (Scalar, through `utoipa-scalar`) at `/api/docs` from its own OpenAPI document, so each installation shows the API of its installed version
 - [x] AGENTS.md in the three repositories adds the documentation rule to the checks before a pull request
 
-Status 2026-12-11: the site is built for each release from its tags (donka-docs#8), with the
-packs, the customer-facing architecture decisions and an Operate page (donka-docs#9). Two
-criteria stay open on their dependencies: Get started waits for DNK-64's five-minute
-measurement, and Integrate for the core banking connectors of DNK-63.
+Status 2026-12-21: the site is built for each release from its tags (donka-docs#8), with the
+packs, the customer-facing architecture decisions and an Operate page (donka-docs#9). Get
+started walks from an empty machine to a recorded Runtime decision, with DNK-64's measured 31 s,
+and ends the pack-to-production path with watching decisions (donka-docs#12). Integrate covers
+the Runtime API, connectors and both directions with the core banking system, identity
+providers, the CLI and CI/CD; it stays open on DNK-63, whose named core banking adapters wait
+for the pilot bank's questionnaire.
 
 #### Out of scope
 A team wiki; hosted search services; documentation of Phase 2 features before they exist.
@@ -1537,7 +1546,7 @@ source:
 - [x] Studio's decision-log search and replay stay within their targets on a database holding the retention period's volume
   - Confirmed sample: 100,000 encrypted records across 60 monthly partitions; [three reference runs](https://github.com/youmssi/donka/actions/runs/41121411427) plus [EPYC 9V45 calibration](https://github.com/youmssi/donka/actions/runs/41183908484/attempts/1) measured 60,000 requests with no errors. Search p95 is 3.10–40.87 ms and replay 4.24–6.06 ms across the recorded CPU profiles. The script, hardware-specific baselines and exact method are in `docs/performance.md` and `docs/performance.json`; no full-volume capacity claim.
 - [x] CI runs a shortened version and fails when a target regresses beyond a stated margin
-- [ ] The targets and results are published in the documentation (DNK-66)
+- [x] The targets and results are published in the documentation (DNK-66) — the documentation site's *Performance* page (EN/FR) links the report and the per-CPU baseline
 
 #### Out of scope
 Tuning beyond what the measurements show is needed; customer-specific capacity planning.
@@ -1687,7 +1696,7 @@ deferral does not authorize a pilot or production deployment.
 - [x] Saving a contract with a field that holds or looks like a card number is refused, and the PCI DSS scope statement is published
 - [x] Each compliance matrix lists every requirement with its evidence, its owner (Donka, customer, shared) and its status; gaps become stories or written exceptions; legal texts are cited from their official sources
 - [x] A WCAG 2.2 AA self-assessment of Studio's screens is part of the dossier
-- [ ] The questionnaire answer pack (EN/FR) and the dossier appear on the Trust page (DNK-66) — the pack is written (`docs/security/questionnaire.md` and `.fr.md`); appearance waits for DNK-66
+- [x] The questionnaire answer pack (EN/FR) and the dossier appear on the Trust page (DNK-66) — the pack is written (`docs/security/questionnaire.md` and `.fr.md`); both are on the documentation site's *Trust and security* page (EN/FR)
 
 #### Out of scope
 ISO/IEC 27001 and SOC 2 Type II certification of the company, and third-party verification of

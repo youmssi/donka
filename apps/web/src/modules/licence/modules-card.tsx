@@ -10,7 +10,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import type { Licence, LicensedModule } from './schema';
 import { useLicence } from './useLicence';
 
-const MODULES: LicensedModule[] = ['explain', 'connectors', 'analysis'];
+const MODULES: LicensedModule[] = ['explain', 'connectors', 'analysis', 'authoring'];
 
 type State = 'on' | 'off' | 'unlicensed';
 

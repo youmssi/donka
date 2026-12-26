@@ -225,6 +225,48 @@ async fn the_language_model_answers_or_says_why_not() {
     assert!(fix.contains("DONKA_EXPLAIN_MODEL"), "{fix}");
 }
 
+#[tokio::test]
+async fn the_authoring_model_is_checked_when_the_module_is_on() {
+    // No language model, or the module turned off: nothing to check.
+    assert!(matches!(
+        authoring_model(&config(&[])).await.outcome,
+        Outcome::Off(_)
+    ));
+    let url = fake_model(
+        StatusCode::OK,
+        json!({ "model": "qwen3:14b", "content": [{ "type": "text", "text": "OK" }] }),
+    )
+    .await;
+    let mut off = with_model(&url);
+    off.modules = Some(std::collections::BTreeSet::from([
+        donka_licence::Module::Explain,
+    ]));
+    assert!(matches!(
+        authoring_model(&off).await.outcome,
+        Outcome::Off(_)
+    ));
+
+    // Without its own model, authoring uses the explanations' one.
+    assert_eq!(
+        authoring_model(&with_model(&url)).await.outcome,
+        Outcome::Working("uses the explanations' model, the-model".to_owned())
+    );
+    let mut own = with_model(&url);
+    own.authoring_model = Some("qwen3:14b".to_owned());
+    assert_eq!(
+        authoring_model(&own).await.outcome,
+        Outcome::Working(format!("qwen3:14b answers at {url}"))
+    );
+
+    let unknown = fake_model(StatusCode::NOT_FOUND, json!({})).await;
+    let mut missing = with_model(&unknown);
+    missing.authoring_model = Some("qwen3:14b".to_owned());
+    let check = authoring_model(&missing).await;
+    let (reason, fix) = failing(&check);
+    assert!(reason.contains("qwen3:14b"), "{reason}");
+    assert!(fix.contains("DONKA_AUTHORING_MODEL"), "{fix}");
+}
+
 #[test]
 fn the_licence_is_verified_offline() {
     let key = licence_key();
@@ -309,5 +351,63 @@ fn the_report_puts_the_fix_under_a_failing_check() {
     assert_eq!(
         render(&checks[..1]).lines().last(),
         Some("doctor: everything Studio depends on works")
+    );
+}
+
+/// A service answering the standard routes (DNK-116), or a release from before them.
+async fn sibling(standard: bool, ready: bool) -> String {
+    use axum::response::IntoResponse;
+    use axum::routing::get;
+    let app = if standard {
+        Router::new()
+            .route(
+                "/version",
+                get(|| async { Json(json!({ "service": "donka-runtime", "version": "1.30.0" })) }),
+            )
+            .route(
+                "/ready",
+                get(move || async move {
+                    if ready {
+                        (StatusCode::OK, "ready".to_owned()).into_response()
+                    } else {
+                        (
+                            StatusCode::SERVICE_UNAVAILABLE,
+                            Json(json!({ "code": "NOT_READY", "message": "rules not loaded" })),
+                        )
+                            .into_response()
+                    }
+                }),
+            )
+    } else {
+        Router::new().route("/api/health", get(|| async { "healthy" }))
+    };
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    format!("http://{address}")
+}
+
+#[tokio::test]
+async fn the_doctor_reports_each_service_the_same_way() {
+    let ready = service("runtime", &sibling(true, true).await).await;
+    assert!(!ready.failed());
+    assert!(format!("{ready:?}").contains("1.30.0, ready"), "{ready:?}");
+
+    let not_ready = service("runtime", &sibling(true, false).await).await;
+    assert!(not_ready.failed());
+    assert!(
+        format!("{not_ready:?}").contains("not ready: rules not loaded"),
+        "{not_ready:?}"
+    );
+
+    let older = service("fieldkit", &sibling(false, true).await).await;
+    assert!(!older.failed());
+
+    // Nothing listens there: not part of this installation.
+    let absent = service("fieldkit", "http://127.0.0.1:9").await;
+    assert!(!absent.failed());
+    assert!(
+        format!("{absent:?}").contains("not part of this installation"),
+        "{absent:?}"
     );
 }

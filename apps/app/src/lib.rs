@@ -12,6 +12,7 @@ pub mod error;
 pub mod extract;
 pub mod index_people;
 pub mod install;
+pub mod intake_worker;
 pub mod licence;
 pub mod load;
 pub mod oidc;
@@ -50,8 +51,7 @@ use std::path::Path;
 use std::sync::Arc;
 use tower_http::compression::CompressionLayer;
 use tower_http::set_header::SetResponseHeaderLayer;
-use tower_http::trace::{DefaultOnResponse, TraceLayer};
-use tracing::Level;
+use tower_http::trace::TraceLayer;
 use utoipa::openapi::{OpenApi as OpenApiDoc, Server};
 use utoipa::OpenApi;
 use utoipa_axum::router::OpenApiRouter;
@@ -194,6 +194,21 @@ pub struct AppState {
     pub stability: StabilitySettings,
     /// Explains logged decisions; `None` when the installation does not (DNK-19).
     pub explainer: Option<donka_explain::Explainer>,
+    /// The model authoring asks (DNK-109): the explanations' endpoint, with
+    /// `DONKA_AUTHORING_MODEL` when set; `None` without a configured model.
+    pub authoring: Option<donka_model::Client>,
+    /// How many times authoring asks for a proposal that passes the checks (ADR-013).
+    pub authoring_attempts: u32,
+    /// Drafts of each decision a plan makes (`DONKA_AUTHORING_DRAFTS`, DNK-123).
+    pub authoring_drafts: u32,
+    /// The project's documents authoring drafts from (DNK-110).
+    pub library: donka_authoring::Library,
+    /// The proposals authoring drafts from the library (DNK-111).
+    pub proposals: donka_authoring::Proposals,
+    /// Documents read section by section before drafting (DNK-122).
+    pub readings: donka_authoring::Readings,
+    /// The conversations about each decision (DNK-112).
+    pub conversations: donka_authoring::Conversations,
     pub audit: AuditLog,
     pub packs: Packs,
     /// The packs this installation offers (DNK-43).
@@ -353,11 +368,45 @@ pub fn router(state: AppState, api_base_path: &str, web_dir: Option<&Path>) -> R
         .routes(routes!(routes::decision_log::replay))
         .routes(routes!(routes::decision_log::explain))
         .routes(routes!(routes::intake::get))
+        .routes(routes!(routes::queue::list))
+        .routes(routes!(routes::queue::follow_up))
+        .routes(routes!(routes::queue::assign))
+        .routes(routes!(routes::queue::status))
+        .routes(routes!(routes::queue::log_call, routes::queue::calls))
+        .routes(routes!(routes::queue::rules, routes::queue::add_rule))
+        .routes(routes!(routes::queue::remove_rule))
+        .routes(routes!(
+            routes::verification::settings,
+            routes::verification::save_settings
+        ))
+        .routes(routes!(routes::verification::verify))
+        .routes(routes!(routes::verification::lookup))
+        .routes(routes!(routes::verification::documents))
+        .routes(routes!(routes::verification::override_result))
+        .routes(routes!(routes::verification::confirm))
+        .routes(routes!(routes::verification::sheet))
+        .routes(routes!(routes::documents::list, routes::documents::upload))
+        .routes(routes!(routes::documents::read, routes::documents::delete))
+        .routes(routes!(routes::documents::versions))
+        .routes(routes!(routes::proposals::list, routes::proposals::request))
+        .routes(routes!(routes::proposals::get))
+        .routes(routes!(routes::proposals::accept))
+        .routes(routes!(routes::proposals::discard))
+        .routes(routes!(routes::readings::start, routes::readings::list))
+        .routes(routes!(routes::readings::get))
+        .routes(routes!(routes::readings::confirm))
+        .routes(routes!(routes::readings::plan))
+        .routes(routes!(
+            routes::conversations::read,
+            routes::conversations::ask
+        ))
+        .routes(routes!(routes::conversations::ask_stream))
         .routes(routes!(
             routes::analysis::start,
             routes::analysis::latest_for_approval
         ))
         .routes(routes!(routes::analysis::get, routes::analysis::cancel))
+        .routes(routes!(routes::analysis::start_draft))
         .routes(routes!(
             routes::analysis::take_snapshot,
             routes::analysis::snapshots
@@ -387,6 +436,7 @@ pub fn router(state: AppState, api_base_path: &str, web_dir: Option<&Path>) -> R
     let feed = OpenApiRouter::new()
         .routes(routes!(routes::decision_log::receive))
         .routes(routes!(routes::intake::receive))
+        .routes(routes!(routes::intake::callback))
         .routes(routes!(routes::rules_sync::sync))
         .routes(routes!(routes::rules_sync::release_artifact))
         .routes(routes!(routes::rules_sync::deployment_artifact));
@@ -395,6 +445,13 @@ pub fn router(state: AppState, api_base_path: &str, web_dir: Option<&Path>) -> R
         .merge(protected)
         .with_state(state.clone())
         .split_for_parts();
+    // Liveness, readiness and version also answer at the root, as every Donka service does
+    // (DNK-116); the `/api/v1` routes stay.
+    let operations = Router::new()
+        .route("/health", get(routes::health::health))
+        .route("/ready", get(routes::health::ready))
+        .route("/version", get(routes::health::version))
+        .with_state(state.clone());
     let (feed, feed_doc) = feed.with_state(state).split_for_parts();
     doc.merge(feed_doc);
     doc.servers = Some(vec![Server::new(api_base_path)]);
@@ -422,7 +479,10 @@ $spec
         .fallback(api_not_found)
         .layer(DefaultBodyLimit::max(MAX_BODY_BYTES));
 
-    let app = Router::new().merge(scalar).nest(api_base_path, api);
+    let app = Router::new()
+        .merge(scalar)
+        .merge(operations)
+        .nest(api_base_path, api);
     let app = match bureau {
         Some(key) => app.nest("/demo-bureau", demo::bureau::router(key)),
         None => app,
@@ -461,7 +521,8 @@ $spec
                     request_id = %request_id::current().unwrap_or_default(),
                 )
             })
-            .on_response(DefaultOnResponse::new().level(Level::INFO)),
+            // The request line is written by `request_id::middleware`, in the standard's fields.
+            .on_response(()),
     )
     // Firefox's release browser in the current Playwright runner advertises zstd but
     // executes the compressed static export as JavaScript, producing U+FFFD syntax errors.
@@ -485,27 +546,4 @@ fn security_header(name: HeaderName, value: &'static str) -> SetResponseHeaderLa
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{content_security_policy, hsts_value, inline_scripts};
-
-    #[test]
-    fn hsts_is_sent_only_for_an_https_public_url() {
-        assert_eq!(
-            hsts_value("https://studio.bank.example"),
-            Some("max-age=63072000; includeSubDomains")
-        );
-        assert_eq!(hsts_value("http://localhost:8080"), None);
-    }
-
-    #[test]
-    fn only_inline_scripts_are_listed_by_hash() {
-        let html = b"<script src=\"/app.js\"></script><script>first</script><script id=\"x\">second</script>";
-        let scripts = inline_scripts(html);
-        assert_eq!(scripts, vec![b"first".as_slice(), b"second".as_slice()]);
-        // Without an export the base policy is sent unchanged.
-        assert_eq!(
-            content_security_policy(None),
-            super::CONTENT_SECURITY_POLICY
-        );
-    }
-}
+mod tests;

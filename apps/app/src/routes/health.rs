@@ -21,6 +21,9 @@ pub async fn health() -> &'static str {
 
 #[derive(Serialize, utoipa::ToSchema)]
 pub struct VersionResponse {
+    /// Always `donka-studio`: every Donka service answers `/version` the same way (DNK-116).
+    #[schema(example = "donka-studio")]
+    pub service: &'static str,
     /// Release version baked in at build time, or `unknown` for a local build.
     #[schema(example = "1.4.0")]
     pub version: &'static str,
@@ -35,6 +38,7 @@ pub struct VersionResponse {
 )]
 pub async fn version() -> Json<VersionResponse> {
     Json(VersionResponse {
+        service: "donka-studio",
         version: crate::VERSION,
     })
 }

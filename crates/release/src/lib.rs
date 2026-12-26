@@ -1374,3 +1374,17 @@ pub(crate) fn unique_or(err: sqlx::Error, taken: ReleaseError) -> ReleaseError {
 
 #[cfg(test)]
 mod tests;
+
+/// Whether a Runtime token exists and is not revoked, for another module that keeps a copy of
+/// it (Studio's verification calls). No other module reads the `runtime_tokens` table.
+pub async fn token_is_live<'e>(
+    executor: impl sqlx::PgExecutor<'e>,
+    id: Uuid,
+) -> Result<bool, ReleaseError> {
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM runtime_tokens WHERE id = $1 AND revoked_at IS NULL)",
+    )
+    .bind(id)
+    .fetch_one(executor)
+    .await?)
+}

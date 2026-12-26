@@ -37,6 +37,8 @@ services:
     env_file: [.env]
     environment:
       DONKA_RUNTIME_LOG_TOKEN_FILE: /var/lib/donka/wiring/staging-decision-log-token
+      # Verification at the branch (DNK-82) asks the staging Runtime; .env can name another.
+      DONKA_RUNTIME_URL_STAGING: ${DONKA_RUNTIME_URL_STAGING:-http://runtime:8080}
     volumes:
       - releases:/var/lib/donka/releases
       - wiring:/var/lib/donka/wiring
@@ -70,6 +72,18 @@ services:
     environment:
       DONKA_SECRET_BUREAU_API_KEY_FILE: /run/secrets/connector_bureau_api_key
     volumes: [./secrets:/run/secrets:ro]
+    restart: unless-stopped
+
+  # Only with `donka-admin init --document-reader` (the documents profile): Docling reads scanned
+  # procedures, pictures of pages and tables for the authoring library (DNK-121, ADR-015), with
+  # its own OCR, on this server. Studio reads documents itself when it does not answer. About
+  # 4.4 GB; not in the offline bundle. Nothing leaves the installation.
+  docling:
+    profiles: [documents]
+    image: ${DONKA_DOCLING_IMAGE:-ghcr.io/docling-project/docling-serve-cpu:v1.42.0}
+    environment:
+      DOCLING_SERVE_ENABLE_UI: "false"
+      DOCLING_SERVE_MAX_SYNC_WAIT: "300"
     restart: unless-stopped
 
   # Only with `donka-admin init --auto-upgrade` (the auto-upgrade profile), staging and demo

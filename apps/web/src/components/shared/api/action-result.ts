@@ -56,6 +56,8 @@ export const KNOWN_ERROR_CODES = [
   'ALREADY_LIVE',
   'RECORD_NOT_FOUND',
   'REQUEST_NOT_FOUND',
+  'RULE_TAKEN',
+  'ASSIGNMENT_RULE_NOT_FOUND',
   'REFERENCE_TAKEN',
   'RELEASE_NOT_PUBLISHED',
   'RETENTION_RULE_RUNS',
@@ -76,6 +78,25 @@ export const KNOWN_ERROR_CODES = [
   'INVALID_PACK',
   'PACK_TOO_LARGE',
   'PACK_NOT_FOUND',
+  'DOCUMENT_NOT_FOUND',
+  'DOCUMENT_VERSION_NOT_FOUND',
+  'RUNTIME_NOT_CONFIGURED',
+  'VERIFICATION_TOKEN_MISSING',
+  'VERIFICATION_TOKEN_REFUSED',
+  'DECISION_NOT_SERVED',
+  'RUNTIME_UNAVAILABLE',
+  'EVALUATION_REFUSED',
+  'LOOKUP_NOT_CONFIGURED',
+  'NOT_OVERRIDABLE',
+  'NOTHING_TO_CONFIRM',
+  'SECOND_PERSON_NEEDED',
+  'DOCUMENT_TOO_LARGE',
+  'DOCUMENT_UNREADABLE',
+  'PROPOSAL_NOT_FOUND',
+  'PROPOSAL_NOT_READY',
+  'READING_NOT_FOUND',
+  'READING_NOT_READY',
+  'ASSISTANT_UNAVAILABLE',
   'NETWORK',
   'UNEXPECTED',
 ] as const;
@@ -124,4 +145,26 @@ export async function attempt<T>(run: () => Promise<ActionResult<T>>): Promise<A
   } catch {
     return { ok: false, error: { code: 'NETWORK' } };
   }
+}
+
+/**
+ * The error an API error body's text names, as the streamed routes send it (an `error` part's
+ * text, or the body of a refused request): UNEXPECTED when the text is not one.
+ */
+export function errorFromText(text: string): ActionError {
+  try {
+    const body: unknown = JSON.parse(text);
+    if (body && typeof body === 'object' && 'code' in body && typeof body.code === 'string') {
+      const known = body as { code: string; requestId?: string; fields?: Record<string, string>; details?: unknown };
+      return {
+        code: isKnown(known.code) ? known.code : 'UNEXPECTED',
+        requestId: known.requestId ?? undefined,
+        fieldErrors: known.fields ?? undefined,
+        details: known.details ?? undefined,
+      };
+    }
+  } catch {
+    // Not an error body: a network failure or a proxy's page.
+  }
+  return { code: text.toLowerCase().includes('fetch') ? 'NETWORK' : 'UNEXPECTED' };
 }
