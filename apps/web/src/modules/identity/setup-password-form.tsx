@@ -56,7 +56,9 @@ export function SetupPasswordForm({ next }: { next?: string }) {
             <AlertDescription>{t('done')}</AlertDescription>
           </Alert>
           <Button asChild className="w-full">
-            <Link href={next ? `/sign-in?next=${encodeURIComponent(next)}` : '/sign-in'}>
+            {/* No prefetch: the page has just changed the password, and WebKit reports the router's
+                cut-off probe of the sign-in page as an uncaught error (DNK-125). */}
+            <Link href={next ? `/sign-in?next=${encodeURIComponent(next)}` : '/sign-in'} prefetch={false}>
               {next ? t('continueSetUp') : t('signIn')}
             </Link>
           </Button>
