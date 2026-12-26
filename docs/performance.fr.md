@@ -78,6 +78,14 @@ l'image ne se télécharge pas, elle ne sert pas ces releases, ou une fenêtre a
 dit pourquoi et compare avec la référence par modèle ci-dessous. Le job image prend environ quatre
 minutes de plus.
 
+Une décision à plus de la marge sous la release est mesurée à nouveau sur le candidat, après la
+release, et garde la plus rapide de ses deux médianes ; la première va dans `firstMaximum`. Sur le
+commit de la release 0.4.0 (26 décembre 2026), les deux premières décisions mesurées ont atteint
+68 % et 80 % de la release, puis les trois suivantes 99 à 105 %, sur un code mesuré entre 81 et
+111 % lors des quatorze exécutions précédentes : la machine avait ralenti quelques minutes, pas le
+Runtime. Un Runtime plus lent le reste quand on le mesure à nouveau, et une erreur dans l'une ou
+l'autre fenêtre fait toujours échouer.
+
 La référence de débit est tenue **par modèle de processeur**, comme pour Studio
 ([ADR-008](adr/008-hardware-matched-performance-baselines.md)) : GitHub attribue des processeurs
 différents, et la même décision répond à environ 3 000/s sur l'un et 5 000/s sur un autre. Chaque
