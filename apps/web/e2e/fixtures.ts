@@ -36,21 +36,25 @@ async function appearance(context: BrowserContext, theme: UiOptions['theme'], st
 // control checks" error. In the static export the router probes a page with a HEAD request to the
 // page itself, then fetches its payload (`?_rsc=` on navigation). The page is already leaving, so
 // nothing is lost. Studio's own requests all go to `/api/`: a cancelled fetch there, or anywhere
-// else that is not a page of the export, still fails the journey.
-const CANCELLED_FETCH = /^Fetch API cannot load (\S+) due to access control checks\./;
+// else that is not a page of the export, still fails the journey. The page's own address is not
+// used: by the time WebKit reports the error, the page may already be on another address.
+const CANCELLED_FETCH = /^(?:TypeError: )?Fetch API cannot load (\S+) due to access control checks\./;
 
-function routerFetch(message: string, page: Page) {
+function routerFetch(message: string, studio: string) {
   const cancelled = CANCELLED_FETCH.exec(message)?.[1];
-  if (cancelled === undefined) return false;
+  if (cancelled === undefined || !URL.canParse(cancelled)) return false;
   const url = new URL(cancelled);
-  return url.origin === new URL(page.url()).origin && !url.pathname.startsWith('/api/');
+  return url.origin === studio && !url.pathname.startsWith('/api/');
 }
 
-function pageErrors(context: BrowserContext) {
+function pageErrors(context: BrowserContext, studio = settings().studio) {
   const errors: string[] = [];
   const listen = (page: Page) => {
     page.on('pageerror', (error) => {
-      if (!routerFetch(error.message, page)) errors.push(error.stack ?? error.message);
+      if (!routerFetch(error.message, studio)) {
+        // The page's address at that moment, to tell a cancelled router fetch from another failure.
+        errors.push(`${error.stack ?? error.message}\n    on page ${page.url()}`);
+      }
     });
     // Any Content-Security-Policy violation fails the journey (DNK-85).
     page.on('console', (message) => {
@@ -116,7 +120,7 @@ export const test = base.extend<Fixtures>({
       colorScheme: theme,
     });
     await appearance(context, theme, studio);
-    const errors = pageErrors(context);
+    const errors = pageErrors(context, studio);
     try {
       await run(context);
     } finally {
