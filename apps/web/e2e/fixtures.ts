@@ -32,22 +32,25 @@ async function appearance(context: BrowserContext, theme: UiOptions['theme'], st
   );
 }
 
-// WebKit reports a Next.js route payload fetch that a full page load cancels as an uncaught
-// "access control checks" error: a navigation (`?_rsc=`) or a link prefetch, which carries no
-// query. The page is already leaving, so nothing is lost. Only fetches the Next.js router made
-// (they send the `RSC` header) are let through; any other failed fetch still fails the journey.
+// WebKit reports a Next.js router fetch that a full page load cancels as an uncaught "access
+// control checks" error. In the static export the router probes a page with a HEAD request to the
+// page itself, then fetches its payload (`?_rsc=` on navigation). The page is already leaving, so
+// nothing is lost. Studio's own requests all go to `/api/`: a cancelled fetch there, or anywhere
+// else that is not a page of the export, still fails the journey.
 const CANCELLED_FETCH = /^Fetch API cannot load (\S+) due to access control checks\./;
+
+function routerFetch(message: string, page: Page) {
+  const cancelled = CANCELLED_FETCH.exec(message)?.[1];
+  if (cancelled === undefined) return false;
+  const url = new URL(cancelled);
+  return url.origin === new URL(page.url()).origin && !url.pathname.startsWith('/api/');
+}
 
 function pageErrors(context: BrowserContext) {
   const errors: string[] = [];
   const listen = (page: Page) => {
-    const routePayloads = new Set<string>();
-    page.on('request', (request) => {
-      if (request.headers()['rsc'] === '1') routePayloads.add(request.url());
-    });
     page.on('pageerror', (error) => {
-      const cancelled = CANCELLED_FETCH.exec(error.message)?.[1];
-      if (cancelled === undefined || !routePayloads.has(cancelled)) errors.push(error.stack ?? error.message);
+      if (!routerFetch(error.message, page)) errors.push(error.stack ?? error.message);
     });
     // Any Content-Security-Policy violation fails the journey (DNK-85).
     page.on('console', (message) => {
