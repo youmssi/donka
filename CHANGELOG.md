@@ -1,5 +1,41 @@
 # Changelog
 
+## [0.4.0](https://github.com/youmssi/donka/compare/v0.3.0...v0.4.0) (2026-12-26)
+
+
+### Features
+
+* a document library per project ([#204](https://github.com/youmssi/donka/issues/204)) ([d3cee79](https://github.com/youmssi/donka/commit/d3cee7915ae24469f1b5915f32b1d3f2730bc35e))
+* a queue for branch staff to follow up requests from Fieldkit ([#203](https://github.com/youmssi/donka/issues/203)) ([d3be577](https://github.com/youmssi/donka/commit/d3be57716101e8cc3d9cf5194b04236fe0b36dc3))
+* **analysis:** run a playground draft against past decisions ([#221](https://github.com/youmssi/donka/issues/221)) ([60529a4](https://github.com/youmssi/donka/commit/60529a477fffe096ae43bff33b9470ee37c7483c))
+* **api:** one language-model client for explanations and authoring ([#201](https://github.com/youmssi/donka/issues/201)) ([4c79346](https://github.com/youmssi/donka/commit/4c793469b51713e4ea37636f1eb9e77c78128a5e))
+* **api:** pre-qualification call back with consent, erased after a delay ([#200](https://github.com/youmssi/donka/issues/200)) ([37d90e4](https://github.com/youmssi/donka/commit/37d90e47ab4e2c18d354c7df31f9b664be1f1580))
+* **authoring:** conversation that explains and revises a decision ([#211](https://github.com/youmssi/donka/issues/211)) ([622b819](https://github.com/youmssi/donka/commit/622b8197784b92d41cbe696a50d57f789a972b33))
+* **authoring:** draft decisions from documents and accept them in part ([#208](https://github.com/youmssi/donka/issues/208)) ([a5bc832](https://github.com/youmssi/donka/commit/a5bc832bf8f5224bd581fe402429aeeacc59ea96))
+* **authoring:** group the rules into decisions, draft each and report coverage ([#240](https://github.com/youmssi/donka/issues/240)) ([a5ec852](https://github.com/youmssi/donka/commit/a5ec852a5f4b4745e41b8a60ec0dbfb439c42825))
+* **authoring:** measure authoring accuracy on fictional policies ([#207](https://github.com/youmssi/donka/issues/207)) ([7f2298e](https://github.com/youmssi/donka/commit/7f2298e42302b19584f1b7b7609aaebaa76ee5da))
+* **authoring:** read documents section by section and draft with the data agreed ([#238](https://github.com/youmssi/donka/issues/238)) ([f3e1b67](https://github.com/youmssi/donka/commit/f3e1b67c1258394800355173e0423ead2723978a))
+* **authoring:** read scans, pictures and tables with Docling or a vision model ([#236](https://github.com/youmssi/donka/issues/236)) ([4814d16](https://github.com/youmssi/donka/commit/4814d16ad0e25bd24360abb84deab03c2f2365d3))
+* **authoring:** stream the assistant's answer as the model writes it ([#237](https://github.com/youmssi/donka/issues/237)) ([1c5cb60](https://github.com/youmssi/donka/commit/1c5cb6086edee28569de923efad72213cb1335a6))
+* **infra:** run the whole of Donka on one machine in two commands ([#197](https://github.com/youmssi/donka/issues/197)) ([f59595a](https://github.com/youmssi/donka/commit/f59595ad25001a7d5e79732c218b6cd41195a2b6))
+* JSON logs, root health routes and one view of every service ([#206](https://github.com/youmssi/donka/issues/206)) ([2bb3845](https://github.com/youmssi/donka/commit/2bb38456853158741d629ee279fc0a462ab6d291))
+* **model:** plug in a model and it works, whatever serves it ([#225](https://github.com/youmssi/donka/issues/225)) ([ba87b6c](https://github.com/youmssi/donka/commit/ba87b6c955623065d080d52d4c912c645b4c4600))
+* **model:** trace model calls in OpenTelemetry and measure hidden instructions ([#239](https://github.com/youmssi/donka/issues/239)) ([0607042](https://github.com/youmssi/donka/commit/0607042cb84be0ec709b55a3531cf8053df5f240))
+* **studio:** a playground with the form, connector answers and a proposal ([#210](https://github.com/youmssi/donka/issues/210)) ([b744310](https://github.com/youmssi/donka/commit/b7443106ab7d3acfb12a5402b7bf4f015612dc10))
+* **studio:** one request line in the standard's fields, checked in CI ([#209](https://github.com/youmssi/donka/issues/209)) ([78961cd](https://github.com/youmssi/donka/commit/78961cdef643d7b97323ee6043e6317a31253b8d))
+* **verification:** verify a request at the branch through the Runtime ([#229](https://github.com/youmssi/donka/issues/229)) ([bf78d54](https://github.com/youmssi/donka/commit/bf78d546137f198801ddd5f145f08b8cf822bf8e))
+* **web:** edit a decision's form steps, answer labels and result wording ([#196](https://github.com/youmssi/donka/issues/196)) ([fb3e250](https://github.com/youmssi/donka/commit/fb3e250ecfb118933745a166562a3685326d9cab))
+* **web:** owners manage who new requests go to ([#243](https://github.com/youmssi/donka/issues/243)) ([34b0df1](https://github.com/youmssi/donka/commit/34b0df146a71f955fa891553c8fccc8b59b777ae))
+* **web:** the live journeys take the how-to guides' screens at each release ([#216](https://github.com/youmssi/donka/issues/216)) ([813b1c5](https://github.com/youmssi/donka/commit/813b1c5b47ea972cfd3aa321b96e11945c30add9))
+
+
+### Bug Fixes
+
+* **deps:** patch semver, glob, minimatch, uuid and the AI SDK utilities in the web app ([#234](https://github.com/youmssi/donka/issues/234)) ([df58230](https://github.com/youmssi/donka/commit/df58230af485240bc20b18f12660facdc2d7c6ab))
+* **deps:** run rule JavaScript on a patched QuickJS; patch parse5 and probe-image-size ([#222](https://github.com/youmssi/donka/issues/222)) ([39a54e3](https://github.com/youmssi/donka/commit/39a54e339edc0f218ad89eda206c55b49fa1c8a9))
+* **web:** show the kept answer once when it arrives before the stream ends ([#250](https://github.com/youmssi/donka/issues/250)) ([e4aa046](https://github.com/youmssi/donka/commit/e4aa04625dff95ce2ffe77c911888edc18351f42))
+* **web:** stop the cut-off sign-in probe that fails the WebKit journeys ([#256](https://github.com/youmssi/donka/issues/256)) ([bd73d77](https://github.com/youmssi/donka/commit/bd73d77ce00d6e7f6ee2353426ec8af702d0e080))
+
 ## [0.3.0](https://github.com/youmssi/donka/compare/v0.2.2...v0.3.0) (2026-12-17)
 
 
