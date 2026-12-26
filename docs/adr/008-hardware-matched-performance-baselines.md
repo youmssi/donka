@@ -108,3 +108,8 @@ latest released Runtime on the same machine right after the candidate and fails 
 median throughput is more than 30% below the release's. The margin, the absolute targets and the
 error checks are unchanged. When the release cannot be measured, CI says why and falls back to
 the per-model profiles, which stay as recorded. Studio latency keeps its per-model profiles.
+
+On the 0.4.0 release commit the same day, the first two decisions measured on the candidate reached
+68% and 80% of the release and the next three 99 to 105%, on code that had passed fourteen runs.
+A decision below the margin is now measured again on the candidate after the release, and keeps
+the faster median. The margin and the error checks are unchanged.

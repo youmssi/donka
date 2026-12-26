@@ -74,6 +74,13 @@ normal: one processor model does not make two runners equally fast. The release'
 window has an error), CI says why and compares with the per-model baseline below. This adds about
 four minutes to the image job.
 
+A decision more than the margin below the release is measured again on the candidate, after the
+release, and keeps the faster of its two medians; the first goes in `firstMaximum`. On the 0.4.0
+release commit (26 December 2026), the first two decisions measured reached 68% and 80% of the
+release, then the next three 99 to 105%, on code that had measured 81 to 111% over the fourteen
+runs before: the machine had slowed for a few minutes, not the Runtime. A slower Runtime stays
+slower when measured again, and an error in either window still fails.
+
 The throughput baseline is kept **per CPU model**, as for Studio
 ([ADR-008](adr/008-hardware-matched-performance-baselines.md)): GitHub assigns different processors,
 and the same decision answers about 3,000/s on one and 5,000/s on another. Each profile in
