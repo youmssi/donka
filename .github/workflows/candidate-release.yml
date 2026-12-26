@@ -65,6 +65,16 @@ jobs:
           echo "version=$RUNTIME_VERSION" >> "$GITHUB_OUTPUT"
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        id: cosign
+        continue-on-error: true
+        with:
+          cosign-release: v2.5.2
+      # GitHub's raw file host, where the installer checks cosign's key, answers 503 for
+      # minutes at a time: install once more after a pause.
+      - if: steps.cosign.outcome == 'failure'
+        run: sleep 90
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        if: steps.cosign.outcome == 'failure'
         with:
           cosign-release: v2.5.2
       - name: Verify the Runtime candidate digest
@@ -132,6 +142,16 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ github.token }}
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        id: cosign
+        continue-on-error: true
+        with:
+          cosign-release: v2.5.2
+      # GitHub's raw file host, where the installer checks cosign's key, answers 503 for
+      # minutes at a time: install once more after a pause.
+      - if: steps.cosign.outcome == 'failure'
+        run: sleep 90
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        if: steps.cosign.outcome == 'failure'
         with:
           cosign-release: v2.5.2
       - name: Verify and record both staged image digests

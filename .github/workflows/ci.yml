@@ -197,6 +197,16 @@ jobs:
       # the commands its README gives, loaded and installed without pulling anything.
       # The signature format donka-admin upgrade reads (classic .sig tags) is cosign 2's.
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        id: cosign
+        continue-on-error: true
+        with:
+          cosign-release: v2.5.2
+      # GitHub's raw file host, where the installer checks cosign's key, answers 503 for
+      # minutes at a time: install once more after a pause.
+      - if: steps.cosign.outcome == 'failure'
+        run: sleep 90
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        if: steps.cosign.outcome == 'failure'
         with:
           cosign-release: v2.5.2
       - name: Offline bundle
@@ -280,6 +290,16 @@ jobs:
           push: false
           cache-from: type=gha,scope=runtime
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        id: cosign
+        continue-on-error: true
+        with:
+          cosign-release: v2.5.2
+      # GitHub's raw file host, where the installer checks cosign's key, answers 503 for
+      # minutes at a time: install once more after a pause.
+      - if: steps.cosign.outcome == 'failure'
+        run: sleep 90
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        if: steps.cosign.outcome == 'failure'
         with:
           cosign-release: v2.5.2
       - run: scripts/install-images.sh ci ci | grep -v '/donka-' | xargs -n1 docker pull -q
