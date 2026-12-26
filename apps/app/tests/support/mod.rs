@@ -41,6 +41,8 @@ pub const PERSON_INDEX_KEY: &str = "QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl8=
 pub const SECOND_STEP_KEY: &str = "ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8=";
 /// How long decision records are kept, in tests.
 pub const RETENTION_DAYS: i64 = 30;
+/// The largest document the test library takes (DNK-110): small, to test the bound.
+pub const LIBRARY_MAX_BYTES: usize = 200_000;
 
 pub struct TestApp {
     pub router: Router,
@@ -288,6 +290,29 @@ pub fn with_connector_hosts(db: PgPool, destinations: donka_engine::Destinations
         Updates::new("1.4.0", None),
         Some(destinations),
         false,
+        None,
+    )
+}
+
+/// Studio calls the staging Runtime at `staging` for verification at the branch (DNK-82).
+pub fn with_runtime_at(db: PgPool, staging: &str) -> TestApp {
+    assemble_full(
+        db,
+        Arc::new(ZenRuntime::new(1)),
+        BASE,
+        None,
+        None,
+        generous_limits(),
+        Cipher::from_base64(DECISION_LOG_KEY).unwrap(),
+        SecondStep::default(),
+        Licensed::Modules(None),
+        Updates::new("1.4.0", None),
+        None,
+        false,
+        Some(donka_decision_log::verification::RuntimeAddresses::new(
+            Some(staging.to_owned()),
+            None,
+        )),
     )
 }
 
@@ -310,6 +335,7 @@ pub fn with_demo_visitors(db: PgPool) -> TestApp {
         Updates::new("1.4.0", None),
         None,
         true,
+        None,
     )
 }
 
@@ -339,6 +365,7 @@ fn assemble_with_cipher(
         updates,
         None,
         false,
+        None,
     )
 }
 
@@ -356,7 +383,9 @@ fn assemble_full(
     updates: Updates,
     connector_destinations: Option<donka_engine::Destinations>,
     demo: bool,
+    runtimes: Option<donka_decision_log::verification::RuntimeAddresses>,
 ) -> TestApp {
+    let cipher = Arc::new(cipher);
     let clock = Arc::new(ManualClock::new(
         Utc.with_ymd_and_hms(2026, 9, 28, 9, 0, 0).unwrap(),
     ));
@@ -405,12 +434,27 @@ fn assemble_full(
     let decision_log = DecisionLog::new(
         db.clone(),
         clock.clone(),
-        Arc::new(cipher),
+        cipher.clone(),
         Arc::new(donka_decision_log::PersonKey::from_base64(PERSON_INDEX_KEY).unwrap()),
         releases.clone(),
         runtime.clone(),
         chrono::Duration::days(RETENTION_DAYS),
-    );
+    )
+    .with_runtimes(runtimes.unwrap_or_default());
+    // A test with a model reads scans and pictures with it, as an installation with
+    // `DONKA_DOCUMENT_VISION_MODEL` does (DNK-121).
+    let library =
+        donka_authoring::Library::new(db.clone(), clock.clone(), cipher.clone(), LIBRARY_MAX_BYTES)
+            .with_readers(donka_authoring::reader::Readers::new(
+                None,
+                explainer
+                    .as_ref()
+                    .map(|explainer| explainer.client().clone()),
+            ));
+    let proposals = donka_authoring::Proposals::new(db.clone(), clock.clone(), cipher.clone());
+    let readings = donka_authoring::Readings::new(db.clone(), clock.clone(), cipher.clone());
+    let conversations =
+        donka_authoring::Conversations::new(db.clone(), clock.clone(), cipher.clone());
     let analysis = donka_analysis::Analysis::new(
         db.clone(),
         decision_log.clone(),
@@ -450,6 +494,15 @@ fn assemble_full(
                 minimum_bin: 5,
                 alerts: false,
             },
+            authoring: explainer
+                .as_ref()
+                .map(|explainer| explainer.client().clone()),
+            authoring_attempts: 3,
+            authoring_drafts: 1,
+            library,
+            readings,
+            proposals,
+            conversations,
             explainer,
             audit,
             packs: packs.clone(),

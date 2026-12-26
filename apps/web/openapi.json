@@ -1,6 +1,31 @@
 {
   "components": {
     "schemas": {
+      "AcceptProposalRequest": {
+        "properties": {
+          "graph": {
+            "description": "Take the proposed graph, its input contract included.",
+            "type": "boolean"
+          },
+          "revision": {
+            "description": "The draft's revision as the editor saw it; required to change an existing decision's\ngraph, so a save made since is never overwritten (`409 DECISION_CONFLICT`).",
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "scenarios": {
+            "description": "The proposed scenarios to add, by their place in `proposal.scenarios`.",
+            "items": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "AccountListResponse": {
         "properties": {
           "items": {
@@ -139,6 +164,30 @@
           "decision_records.aggregated",
           "decision_record.replayed",
           "intake_request.viewed",
+          "intake_callbacks.erased",
+          "intake_request.assigned",
+          "intake_request.status_changed",
+          "intake_call.logged",
+          "intake_rule.created",
+          "intake_rule.removed",
+          "verification_settings.changed",
+          "intake_customer.looked_up",
+          "intake_documents.recorded",
+          "intake_request.verified",
+          "intake_request.screening_hit",
+          "intake_request.overridden",
+          "intake_override.confirmed",
+          "intake_sheet.exported",
+          "authoring_document.uploaded",
+          "authoring_document.read",
+          "authoring_document.deleted",
+          "authoring_proposal.requested",
+          "authoring_proposal.accepted",
+          "authoring_proposal.discarded",
+          "authoring_reading.requested",
+          "authoring_reading.confirmed",
+          "authoring_reading.planned",
+          "authoring_conversation.asked",
           "decision_log.purged",
           "decision_log.resealed",
           "decision_log.settings_updated",
@@ -363,6 +412,86 @@
         ],
         "type": "string"
       },
+      "AssignRequest": {
+        "properties": {
+          "assigneeId": {
+            "description": "The member to give the request to; `null` gives it to nobody.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "AssignmentRuleRequest": {
+        "properties": {
+          "assigneeId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "branch": {
+            "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decisionKey": {
+            "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "assigneeId"
+        ],
+        "type": "object"
+      },
+      "AssignmentRuleResponse": {
+        "properties": {
+          "assigneeId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "branch": {
+            "description": "The branch it covers; any when absent.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdBy": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "decisionKey": {
+            "description": "The product it covers; any when absent.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "assigneeId",
+          "createdBy",
+          "createdAt"
+        ],
+        "type": "object"
+      },
       "AuditEventResponse": {
         "properties": {
           "action": {
@@ -448,6 +577,68 @@
         ],
         "type": "string"
       },
+      "CallOutcomeName": {
+        "description": "How a call went.",
+        "enum": [
+          "reached",
+          "no_answer",
+          "wrong_number",
+          "call_back_later"
+        ],
+        "type": "string"
+      },
+      "CallRequest": {
+        "properties": {
+          "nextAppointment": {
+            "description": "When the applicant is to be called or seen next.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/CallOutcomeName"
+          }
+        },
+        "required": [
+          "outcome"
+        ],
+        "type": "object"
+      },
+      "CallResponse": {
+        "properties": {
+          "calledAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "calledBy": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "nextAppointment": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/CallOutcomeName"
+          }
+        },
+        "required": [
+          "id",
+          "calledAt",
+          "calledBy",
+          "outcome"
+        ],
+        "type": "object"
+      },
       "ChangeResponse": {
         "enum": [
           "added",
@@ -465,6 +656,34 @@
         },
         "required": [
           "role"
+        ],
+        "type": "object"
+      },
+      "ChecklistItemBody": {
+        "description": "One document a product asks for.",
+        "properties": {
+          "expires": {
+            "description": "The officer records its expiry date; an expired one counts as missing.",
+            "type": "boolean"
+          },
+          "key": {
+            "description": "A short name, e.g. `payslip`; 1 to 120 characters, once per product.",
+            "maxLength": 120,
+            "type": "string"
+          },
+          "label": {
+            "description": "What the officer reads; 1 to 120 characters.",
+            "maxLength": 120,
+            "type": "string"
+          },
+          "required": {
+            "description": "Without it, the request goes to review.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "label"
         ],
         "type": "object"
       },
@@ -561,6 +780,21 @@
         },
         "required": [
           "code"
+        ],
+        "type": "object"
+      },
+      "ConfirmFieldsRequest": {
+        "properties": {
+          "fields": {
+            "description": "The data, as the editor corrected them: they become the input contract.",
+            "items": {
+              "$ref": "#/components/schemas/ReadingField"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "fields"
         ],
         "type": "object"
       },
@@ -713,6 +947,210 @@
         "required": [
           "kind",
           "path"
+        ],
+        "type": "object"
+      },
+      "ConversationDocument": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "version"
+        ],
+        "type": "object"
+      },
+      "ConversationExchange": {
+        "properties": {
+          "answer": {
+            "$ref": "#/components/schemas/ConversationMessage"
+          },
+          "changeNotStarted": {
+            "description": "The person asked for a change that was not drafted: `viewer` (only editors start\nproposals) or `no_documents` (a proposal is drafted from documents).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "question": {
+            "$ref": "#/components/schemas/ConversationMessage"
+          }
+        },
+        "required": [
+          "question",
+          "answer"
+        ],
+        "type": "object"
+      },
+      "ConversationMessage": {
+        "properties": {
+          "author": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PersonRef",
+                "description": "Who asked; absent for the assistant."
+              }
+            ]
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "documents": {
+            "description": "The documents a question was asked with.",
+            "items": {
+              "$ref": "#/components/schemas/ConversationDocument"
+            },
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "proposalId": {
+            "description": "The proposal a change request started.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "role": {
+            "$ref": "#/components/schemas/ConversationRole"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/ConversationSource"
+            },
+            "type": "array"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "role",
+          "createdAt",
+          "text",
+          "sources",
+          "documents"
+        ],
+        "type": "object"
+      },
+      "ConversationQuestion": {
+        "properties": {
+          "decisionKey": {
+            "type": "string"
+          },
+          "documents": {
+            "description": "Library documents the assistant reads with the question (their latest versions), at most\n10; a change asked needs at least one.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "question": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "decisionKey",
+          "question"
+        ],
+        "type": "object"
+      },
+      "ConversationRole": {
+        "enum": [
+          "person",
+          "assistant"
+        ],
+        "type": "string"
+      },
+      "ConversationSource": {
+        "properties": {
+          "heading": {
+            "description": "The section's heading, for a document.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reference": {
+            "description": "`node:<name>` for a node of the graph, `document#section` for a document's section.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reference"
+        ],
+        "type": "object"
+      },
+      "CoveredRule": {
+        "description": "A rule in the coverage report.",
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "cited": {
+            "description": "Its decision's kept draft cites its section.",
+            "type": "boolean"
+          },
+          "condition": {
+            "type": "string"
+          },
+          "decision": {
+            "description": "The decision that took it, by key.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "condition",
+          "action",
+          "cited"
+        ],
+        "type": "object"
+      },
+      "CoveredSection": {
+        "properties": {
+          "heading": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reference": {
+            "description": "`document#section`.",
+            "type": "string"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/CoveredRule"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "reference",
+          "rules"
         ],
         "type": "object"
       },
@@ -1237,6 +1675,287 @@
         ],
         "type": "string"
       },
+      "DocumentCheckBody": {
+        "properties": {
+          "expiresOn": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "key": {
+            "description": "A key of the product's checklist.",
+            "type": "string"
+          },
+          "received": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "received"
+        ],
+        "type": "object"
+      },
+      "DocumentContentResponse": {
+        "description": "A version's sections, in order.",
+        "properties": {
+          "documentId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentSectionResponse"
+            },
+            "type": "array"
+          },
+          "version": {
+            "$ref": "#/components/schemas/DocumentVersionResponse"
+          }
+        },
+        "required": [
+          "documentId",
+          "name",
+          "version",
+          "sections"
+        ],
+        "type": "object"
+      },
+      "DocumentFormat": {
+        "description": "A file's kind, as the library read it.",
+        "enum": [
+          "pdf",
+          "docx",
+          "markdown",
+          "text",
+          "image"
+        ],
+        "type": "string"
+      },
+      "DocumentPageResponse": {
+        "description": "How much text one page gave.",
+        "properties": {
+          "flagged": {
+            "description": "Almost no text came out: blank, illegible or not read; a person should check it.",
+            "type": "boolean"
+          },
+          "letters": {
+            "description": "Letters and digits read on it.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "page": {
+            "description": "From 1.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "page",
+          "letters",
+          "flagged"
+        ],
+        "type": "object"
+      },
+      "DocumentReader": {
+        "description": "Who read a document (DNK-121): Studio itself, a Docling service, or the vision model.",
+        "enum": [
+          "studio",
+          "docling",
+          "vision"
+        ],
+        "type": "string"
+      },
+      "DocumentResponse": {
+        "description": "A document, as its latest version stands.",
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "flaggedPages": {
+            "description": "The latest version's pages a person should check.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "format": {
+            "$ref": "#/components/schemas/DocumentFormat"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "latest": {
+            "description": "The latest version's number.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "readBy": {
+            "$ref": "#/components/schemas/DocumentReader",
+            "description": "Who read the latest version."
+          },
+          "sections": {
+            "description": "How many sections the latest version was split into.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "sizeBytes": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedBy": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "versions": {
+            "description": "How many versions were uploaded.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "createdAt",
+          "versions",
+          "latest",
+          "format",
+          "sizeBytes",
+          "sections",
+          "updatedAt",
+          "updatedBy",
+          "readBy",
+          "flaggedPages"
+        ],
+        "type": "object"
+      },
+      "DocumentSectionResponse": {
+        "description": "A passage of a document: a heading and the text under it.",
+        "properties": {
+          "heading": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "index": {
+            "description": "Its place in the document, from 1: a proposal cites it.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "page": {
+            "description": "The page it starts on, where the format has pages.",
+            "format": "int32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "index",
+          "text"
+        ],
+        "type": "object"
+      },
+      "DocumentVersionResponse": {
+        "description": "One version of a document, without its text.",
+        "properties": {
+          "format": {
+            "$ref": "#/components/schemas/DocumentFormat"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "number": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "pages": {
+            "description": "Per page, where the format has pages.",
+            "items": {
+              "$ref": "#/components/schemas/DocumentPageResponse"
+            },
+            "type": "array"
+          },
+          "readBy": {
+            "$ref": "#/components/schemas/DocumentReader",
+            "description": "Who read it."
+          },
+          "sections": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "sha256": {
+            "description": "The file's SHA-256, in hexadecimal: the same file uploaded twice has the same.",
+            "type": "string"
+          },
+          "sizeBytes": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "uploadedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "uploadedBy": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "format",
+          "sizeBytes",
+          "sha256",
+          "sections",
+          "uploadedBy",
+          "uploadedAt",
+          "readBy",
+          "pages"
+        ],
+        "type": "object"
+      },
+      "DocumentVersionsResponse": {
+        "description": "A document's versions, newest first.",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentVersionResponse"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "versions"
+        ],
+        "type": "object"
+      },
       "DuplicateProjectRequest": {
         "properties": {
           "key": {
@@ -1487,6 +2206,16 @@
         ],
         "type": "object"
       },
+      "FieldType": {
+        "enum": [
+          "number",
+          "integer",
+          "string",
+          "boolean",
+          "date"
+        ],
+        "type": "string"
+      },
       "GapCaseResponse": {
         "properties": {
           "conditions": {
@@ -1522,6 +2251,35 @@
         "required": [
           "column",
           "condition"
+        ],
+        "type": "object"
+      },
+      "GapResponse": {
+        "properties": {
+          "declared": {},
+          "exceeds": {
+            "description": "Further apart than the product allows.",
+            "type": "boolean"
+          },
+          "path": {
+            "description": "The field, as a dotted path.",
+            "type": "string"
+          },
+          "percent": {
+            "description": "How far apart two numbers are, in percent of the declared one.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "verified": {}
+        },
+        "required": [
+          "path",
+          "declared",
+          "verified",
+          "exceeds"
         ],
         "type": "object"
       },
@@ -1570,6 +2328,29 @@
         ],
         "type": "object"
       },
+      "IntakeCallback": {
+        "description": "A phone number the applicant left for a call back, after reading the result.",
+        "properties": {
+          "consent": {
+            "description": "The consent the applicant gave: `{ \"at\": <RFC 3339>, \"text\": { \"en\": …, \"fr\": … } }`."
+          },
+          "phone": {
+            "description": "6 to 15 digits, an optional leading `+`, and spaces, dots, dashes or brackets.",
+            "type": "string"
+          },
+          "reference": {
+            "description": "The code Fieldkit gave the applicant with the result.",
+            "maxLength": 200,
+            "type": "string"
+          }
+        },
+        "required": [
+          "reference",
+          "phone",
+          "consent"
+        ],
+        "type": "object"
+      },
       "IntakeModeName": {
         "description": "Who filled the form.",
         "enum": [
@@ -1599,6 +2380,33 @@
         "properties": {
           "agent": {},
           "answers": {},
+          "callback": {
+            "description": "The number the applicant left for a call back, with their consent; absent once erased."
+          },
+          "callbackAt": {
+            "description": "When the applicant left a call-back number.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "callbackEraseAt": {
+            "description": "When it is erased, unless a file is opened first.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "callbackErasedAt": {
+            "description": "When it was erased.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "consent": {},
           "decisionId": {
             "description": "The decision record of the same evaluation, when the Runtime sent one.",
@@ -1632,7 +2440,11 @@
             "format": "uuid",
             "type": "string"
           },
-          "result": {}
+          "result": {},
+          "verification": {
+            "$ref": "#/components/schemas/VerificationResponse",
+            "description": "Its verification at the branch, and how its product is verified (DNK-82)."
+          }
         },
         "required": [
           "id",
@@ -1642,7 +2454,8 @@
           "reference",
           "mode",
           "receivedAt",
-          "answers"
+          "answers",
+          "verification"
         ],
         "type": "object"
       },
@@ -1654,6 +2467,14 @@
           },
           "answers": {
             "description": "The answers, as the Runtime evaluated them."
+          },
+          "branch": {
+            "description": "The branch the applicant chose, when the form asks (DNK-81).",
+            "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "consent": {
             "description": "The consent the applicant gave: when, and the text they read."
@@ -1676,6 +2497,17 @@
           },
           "mode": {
             "$ref": "#/components/schemas/IntakeModeName"
+          },
+          "outcome": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RequestOutcome",
+                "description": "The result Fieldkit showed the applicant (DNK-81), for the queue's filters."
+              }
+            ]
           },
           "reference": {
             "description": "The code Fieldkit gave the applicant; a request sent again with it is stored once.",
@@ -1980,7 +2812,8 @@
         "enum": [
           "explain",
           "connectors",
-          "analysis"
+          "analysis",
+          "authoring"
         ],
         "type": "string"
       },
@@ -2078,6 +2911,33 @@
           "hint",
           "createdBy",
           "createdAt"
+        ],
+        "type": "object"
+      },
+      "LookupRequest": {
+        "properties": {
+          "customerNumber": {
+            "maxLength": 64,
+            "type": "string"
+          }
+        },
+        "required": [
+          "customerNumber"
+        ],
+        "type": "object"
+      },
+      "LookupResponse": {
+        "properties": {
+          "fields": {
+            "description": "The fields the core banking system answered, shaped like the request's answers."
+          },
+          "found": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "found",
+          "fields"
         ],
         "type": "object"
       },
@@ -2301,6 +3161,38 @@
         ],
         "type": "object"
       },
+      "OpenQuestion": {
+        "description": "A question still open.",
+        "properties": {
+          "decision": {
+            "description": "The decision it is about, by key.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "description": "`question` (a draft asked it), `conflict` or `gap` (between documents), or a table check's\nfinding: `gap`, `overlap`, `neverMatches`, `incomplete`.",
+            "type": "string"
+          },
+          "sources": {
+            "description": "The sections concerned, as `document#section`.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "text",
+          "sources"
+        ],
+        "type": "object"
+      },
       "OrganisationRequest": {
         "properties": {
           "organisation": {
@@ -2311,6 +3203,24 @@
         },
         "required": [
           "organisation"
+        ],
+        "type": "object"
+      },
+      "OverrideRequest": {
+        "properties": {
+          "outcome": {
+            "$ref": "#/components/schemas/RequestOutcome",
+            "description": "The result the officer keeps instead of the verified one."
+          },
+          "reason": {
+            "description": "Why; 1 to 2000 characters.",
+            "maxLength": 2000,
+            "type": "string"
+          }
+        },
+        "required": [
+          "outcome",
+          "reason"
         ],
         "type": "object"
       },
@@ -2480,6 +3390,326 @@
         ],
         "type": "object"
       },
+      "PlanCoverage": {
+        "description": "Which sections became which rules and decisions, which gave none, and what is still open.",
+        "properties": {
+          "covered": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/OpenQuestion"
+            },
+            "type": "array"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/CoveredSection"
+            },
+            "type": "array"
+          },
+          "withRules": {
+            "description": "Sections with a rule, and of those the sections a kept draft cites.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "withoutRules": {
+            "description": "Sections that stated no rule.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "sections",
+          "withoutRules",
+          "questions",
+          "withRules",
+          "covered"
+        ],
+        "type": "object"
+      },
+      "PlanDecision": {
+        "description": "A decision of the plan: its rules and, once drafted, its proposal.",
+        "properties": {
+          "error": {
+            "description": "Why it could not be drafted.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/PlanFinding"
+            },
+            "type": "array"
+          },
+          "kept": {
+            "description": "The kept draft's place in `scores`.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "proposalId": {
+            "description": "The proposal its kept draft became.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rules": {
+            "description": "The rules it implements, by their place in the reading (from 0).",
+            "items": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "scores": {
+            "items": {
+              "$ref": "#/components/schemas/PlanDraftScore"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "rules",
+          "scores",
+          "kept",
+          "findings"
+        ],
+        "type": "object"
+      },
+      "PlanDraftScore": {
+        "description": "How one draft of a decision fared on the scenarios of all its drafts.",
+        "properties": {
+          "passed": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "total": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "valid": {
+            "description": "It loaded and passed its own checks.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "passed",
+          "total",
+          "valid"
+        ],
+        "type": "object"
+      },
+      "PlanFinding": {
+        "description": "A gap or an overlap the table checks find in a kept graph (DNK-76).",
+        "properties": {
+          "kind": {
+            "description": "`gap`, `overlap`, `neverMatches` or `incomplete`.",
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "text"
+        ],
+        "type": "object"
+      },
+      "PlanIssue": {
+        "description": "A conflict or a gap between documents.",
+        "properties": {
+          "rules": {
+            "description": "The rules concerned, by their place in the reading (from 0).",
+            "items": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "rules"
+        ],
+        "type": "object"
+      },
+      "PlanRequest": {
+        "description": "A plan asked of a confirmed reading (DNK-123).",
+        "properties": {
+          "decisionKey": {
+            "description": "The key the decisions' keys are made from: one decision keeps it, several add their name.",
+            "type": "string"
+          },
+          "request": {
+            "description": "What to draft, in the editor's words.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request",
+          "decisionKey"
+        ],
+        "type": "object"
+      },
+      "PlanResponse": {
+        "description": "The reading's latest plan (DNK-123).",
+        "properties": {
+          "conflicts": {
+            "items": {
+              "$ref": "#/components/schemas/PlanIssue"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "coverage": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PlanCoverage"
+              }
+            ]
+          },
+          "decisionKey": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decisions": {
+            "description": "Once drafted: the decisions, the conflicts and gaps between documents, the rules no\ndecision took, and the coverage.",
+            "items": {
+              "$ref": "#/components/schemas/PlanDecision"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "decisionsDrafted": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "decisionsTotal": {
+            "description": "Decisions found, and drafted so far.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "drafts": {
+            "description": "Drafts made of each decision.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/components/schemas/PlanIssue"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "groupingError": {
+            "description": "Why the rules were not grouped as the model answered: they then all went to one decision.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "inputTokens": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "outputTokens": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "request": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "requestedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "requestedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              }
+            ]
+          },
+          "seconds": {
+            "format": "double",
+            "type": "number"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PlanState"
+          },
+          "unassigned": {
+            "items": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "requestedAt",
+          "drafts",
+          "decisionsTotal",
+          "decisionsDrafted",
+          "inputTokens",
+          "outputTokens",
+          "seconds"
+        ],
+        "type": "object"
+      },
+      "PlanState": {
+        "enum": [
+          "drafting",
+          "ready",
+          "failed"
+        ],
+        "type": "string"
+      },
       "ProjectListResponse": {
         "properties": {
           "items": {
@@ -2578,6 +3808,420 @@
         ],
         "type": "object"
       },
+      "ProposalBodyResponse": {
+        "properties": {
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/ProposalChangeResponse"
+            },
+            "type": "array"
+          },
+          "checks": {
+            "$ref": "#/components/schemas/ProposalChecks",
+            "description": "The checks of the proposal shown, after any correction."
+          },
+          "graph": {
+            "additionalProperties": true,
+            "description": "A JDM decision graph.",
+            "type": "object"
+          },
+          "passedFirst": {
+            "description": "Whether the first proposal passed, before any correction.",
+            "type": "boolean"
+          },
+          "questions": {
+            "description": "Requirements the documents leave missing or contradict.",
+            "items": {
+              "$ref": "#/components/schemas/ProposalQuestion"
+            },
+            "type": "array"
+          },
+          "scenarios": {
+            "items": {
+              "$ref": "#/components/schemas/ProposedScenarioResponse"
+            },
+            "type": "array"
+          },
+          "summary": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "summary",
+          "graph",
+          "scenarios",
+          "changes",
+          "questions",
+          "checks",
+          "passedFirst"
+        ],
+        "type": "object"
+      },
+      "ProposalChangeResponse": {
+        "properties": {
+          "assumption": {
+            "description": "It cites no section the model was given: the model's assumption.",
+            "type": "boolean"
+          },
+          "description": {
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/ProposalCitation"
+            },
+            "type": "array"
+          },
+          "target": {
+            "description": "What changed: a node, the contract, a rule.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target",
+          "description",
+          "sources",
+          "assumption"
+        ],
+        "type": "object"
+      },
+      "ProposalChecks": {
+        "properties": {
+          "graph": {
+            "description": "Why the graph or its contract was refused; absent when it loads.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scenarios": {
+            "items": {
+              "$ref": "#/components/schemas/ProposalScenarioCheck"
+            },
+            "type": "array"
+          },
+          "unknownSources": {
+            "description": "Cited references that name no section the model was given.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "scenarios",
+          "unknownSources"
+        ],
+        "type": "object"
+      },
+      "ProposalCitation": {
+        "properties": {
+          "heading": {
+            "description": "The section's heading, when the reference names a section the model was given.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reference": {
+            "description": "`document#section`, as the model cites it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reference"
+        ],
+        "type": "object"
+      },
+      "ProposalDocument": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "version"
+        ],
+        "type": "object"
+      },
+      "ProposalQuestion": {
+        "properties": {
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/ProposalCitation"
+            },
+            "type": "array"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "sources"
+        ],
+        "type": "object"
+      },
+      "ProposalRequest": {
+        "properties": {
+          "decisionKey": {
+            "description": "The decision to change, or the key of a new one.",
+            "type": "string"
+          },
+          "documents": {
+            "description": "The library documents to draft from (their latest versions), 1 to 10; with a reading,\nits documents when none are named.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "readingId": {
+            "description": "A confirmed reading (DNK-122): the proposal is drafted with the data an editor agreed as\nits input contract and the rules found section by section.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "request": {
+            "description": "What the editor asks, in their words.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request",
+          "decisionKey"
+        ],
+        "type": "object"
+      },
+      "ProposalResponse": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ProposalSummaryResponse"
+          },
+          {
+            "properties": {
+              "proposal": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ProposalBodyResponse",
+                    "description": "Absent while drafting and when drafting failed."
+                  }
+                ]
+              },
+              "request": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "request"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "ProposalScenarioCheck": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "passed": {
+            "type": "boolean"
+          },
+          "problems": {
+            "description": "The fields that differ, or the engine's error.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "passed",
+          "problems"
+        ],
+        "type": "object"
+      },
+      "ProposalStatus": {
+        "enum": [
+          "drafting",
+          "ready",
+          "failed",
+          "accepted",
+          "discarded"
+        ],
+        "type": "string"
+      },
+      "ProposalSummaryResponse": {
+        "properties": {
+          "attempts": {
+            "description": "Proposals the model was asked for, corrections included.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "decidedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decidedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              }
+            ]
+          },
+          "decisionId": {
+            "description": "The decision it changes, or the one created when it was accepted.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decisionKey": {
+            "type": "string"
+          },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/ProposalDocument"
+            },
+            "type": "array"
+          },
+          "error": {
+            "description": "Why no proposal came back, when it failed.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "inputTokens": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outputTokens": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "passed": {
+            "description": "Whether the last proposal passed every check; absent until drafted.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "requestedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "requestedBy": {
+            "$ref": "#/components/schemas/PersonRef"
+          },
+          "seconds": {
+            "format": "double",
+            "type": "number"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ProposalStatus"
+          },
+          "taken": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProposalTaken",
+                "description": "What was accepted, once accepted."
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "decisionKey",
+          "status",
+          "requestedBy",
+          "requestedAt",
+          "documents",
+          "attempts",
+          "inputTokens",
+          "outputTokens",
+          "seconds"
+        ],
+        "type": "object"
+      },
+      "ProposalTaken": {
+        "properties": {
+          "graph": {
+            "type": "boolean"
+          },
+          "scenarios": {
+            "items": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "graph",
+          "scenarios"
+        ],
+        "type": "object"
+      },
+      "ProposedScenarioResponse": {
+        "properties": {
+          "expected": {
+            "additionalProperties": true,
+            "description": "A JSON object.",
+            "type": "object"
+          },
+          "input": {
+            "additionalProperties": true,
+            "description": "A JSON object.",
+            "type": "object"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "input",
+          "expected"
+        ],
+        "type": "object"
+      },
       "PublishedRelease": {
         "properties": {
           "publishedAt": {
@@ -2601,6 +4245,419 @@
           "url"
         ],
         "type": "object"
+      },
+      "QueueItemResponse": {
+        "properties": {
+          "assigneeId": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "branch": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "callback": {
+            "description": "Whether the applicant left a call-back number (DNK-80); the number is on the request.",
+            "type": "boolean"
+          },
+          "calls": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "contactedAt": {
+            "description": "The first call, reached or not.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decisionKey": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "nextAppointment": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outcome": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RequestOutcome"
+              }
+            ]
+          },
+          "overdue": {
+            "description": "Still waiting for a first call past the target delay.",
+            "type": "boolean"
+          },
+          "receivedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/RequestStatus"
+          }
+        },
+        "required": [
+          "id",
+          "reference",
+          "decisionKey",
+          "status",
+          "receivedAt",
+          "callback",
+          "calls",
+          "overdue"
+        ],
+        "type": "object"
+      },
+      "QueueResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/QueueItemResponse"
+            },
+            "type": "array"
+          },
+          "targetHours": {
+            "description": "How long a request may wait for its first call, in hours.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "targetHours"
+        ],
+        "type": "object"
+      },
+      "ReadingDocument": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "version"
+        ],
+        "type": "object"
+      },
+      "ReadingField": {
+        "description": "One piece of data the rules read.",
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "name": {
+            "description": "A dotted field name of the request: `applicant.age`.",
+            "type": "string"
+          },
+          "sections": {
+            "description": "The sections that use it, as `document#section`.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": {
+            "$ref": "#/components/schemas/FieldType"
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "values": {
+            "description": "The values it takes, when the documents list them.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "type"
+        ],
+        "type": "object"
+      },
+      "ReadingRequest": {
+        "properties": {
+          "documents": {
+            "description": "The library documents to read (their latest versions), 1 to 10.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "documents"
+        ],
+        "type": "object"
+      },
+      "ReadingResponse": {
+        "description": "A reading: how far it has gone and, once read, what it found.",
+        "properties": {
+          "calls": {
+            "description": "Calls to the model so far.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "confirmed": {
+            "description": "The data an editor confirmed, and the input contract they make.",
+            "items": {
+              "$ref": "#/components/schemas/ReadingField"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "confirmedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "confirmedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              }
+            ]
+          },
+          "contract": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "data": {
+            "description": "The data merged across sections, once read.",
+            "items": {
+              "$ref": "#/components/schemas/ReadingField"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/ReadingDocument"
+            },
+            "type": "array"
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fields": {
+            "description": "Fields in the merged data, once read.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "inputTokens": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outputTokens": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "plan": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PlanResponse",
+                "description": "The latest plan asked of it, once one was (DNK-123); in a list, its state only."
+              }
+            ]
+          },
+          "requestedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "requestedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PersonRef"
+              }
+            ]
+          },
+          "rules": {
+            "description": "Rules found, once read.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "seconds": {
+            "format": "double",
+            "type": "number"
+          },
+          "sections": {
+            "description": "What each section gave, once read.",
+            "items": {
+              "$ref": "#/components/schemas/ReadingSection"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "sectionsRead": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "sectionsTotal": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ReadingStatus"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "documents",
+          "requestedAt",
+          "sectionsTotal",
+          "sectionsRead",
+          "rules",
+          "fields",
+          "calls",
+          "inputTokens",
+          "outputTokens",
+          "seconds"
+        ],
+        "type": "object"
+      },
+      "ReadingRule": {
+        "description": "A rule a section states.",
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "condition": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "condition",
+          "action"
+        ],
+        "type": "object"
+      },
+      "ReadingSection": {
+        "description": "What one section gave.",
+        "properties": {
+          "data": {
+            "description": "The data its rules read, by name.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "error": {
+            "description": "Why the model's answer for it could not be used.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "heading": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reference": {
+            "description": "`document#section`.",
+            "type": "string"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/ReadingRule"
+            },
+            "type": "array"
+          },
+          "skipped": {
+            "description": "Too short to hold a rule, so it was not sent to the model.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "reference",
+          "rules",
+          "data",
+          "skipped"
+        ],
+        "type": "object"
+      },
+      "ReadingStatus": {
+        "enum": [
+          "reading",
+          "ready",
+          "failed",
+          "confirmed"
+        ],
+        "type": "string"
       },
       "RecordListResponse": {
         "properties": {
@@ -3015,6 +5072,27 @@
           "releaseId"
         ],
         "type": "object"
+      },
+      "RequestOutcome": {
+        "description": "The result Fieldkit showed the applicant.",
+        "enum": [
+          "favourable",
+          "review",
+          "unfavourable"
+        ],
+        "type": "string"
+      },
+      "RequestStatus": {
+        "description": "Where a request stands.",
+        "enum": [
+          "pre_qualified",
+          "contacted",
+          "in_verification",
+          "sent_on",
+          "abandoned",
+          "not_eligible"
+        ],
+        "type": "string"
       },
       "RestoreRequest": {
         "properties": {
@@ -3560,6 +5638,13 @@
       },
       "SimulateDecisionRequest": {
         "properties": {
+          "connectorResponses": {
+            "description": "Responses set by hand for this run, by connector node id: the node answers with it instead\nof its mock, and no connector is called (DNK-114).",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
           "content": {
             "additionalProperties": true,
             "description": "A JDM decision graph.",
@@ -3765,6 +5850,43 @@
           "decisionKey",
           "from",
           "until"
+        ],
+        "type": "object"
+      },
+      "StartDraftAnalysisBody": {
+        "properties": {
+          "content": {
+            "description": "The decision as the playground has it: the editor's draft or a proposal's graph.",
+            "type": "object"
+          },
+          "decisionKey": {
+            "type": "string"
+          },
+          "from": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "until": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decisionKey",
+          "content",
+          "from",
+          "until"
+        ],
+        "type": "object"
+      },
+      "StatusRequest": {
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/RequestStatus"
+          }
+        },
+        "required": [
+          "status"
         ],
         "type": "object"
       },
@@ -4584,8 +6706,255 @@
         ],
         "type": "object"
       },
+      "VerificationResponse": {
+        "description": "A request's verification: where it stands and what was verified.",
+        "properties": {
+          "customerNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentCheckBody"
+            },
+            "type": "array"
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/components/schemas/GapResponse"
+            },
+            "type": "array"
+          },
+          "lookup": {
+            "description": "What the core banking system answered for the customer."
+          },
+          "missingDocuments": {
+            "description": "The documents asked for that are missing or expired.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "overrideAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "overrideBy": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "overrideConfirmedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "overrideConfirmedBy": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "overrideOutcome": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RequestOutcome"
+              }
+            ]
+          },
+          "overrideReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "releaseId": {
+            "description": "The release the Runtime evaluated them with.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "result": {
+            "description": "What the release answered on the verified values."
+          },
+          "screening": {
+            "description": "What the screening decision answered."
+          },
+          "settings": {
+            "$ref": "#/components/schemas/VerificationSettingsResponse",
+            "description": "How the product is verified."
+          },
+          "state": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VerificationStateName",
+                "description": "Absent until the release evaluated verified values."
+              }
+            ]
+          },
+          "verified": {},
+          "verifiedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "verifiedBy": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "documents",
+          "missingDocuments",
+          "gaps",
+          "settings"
+        ],
+        "type": "object"
+      },
+      "VerificationSettingsRequest": {
+        "properties": {
+          "checklist": {
+            "items": {
+              "$ref": "#/components/schemas/ChecklistItemBody"
+            },
+            "type": "array"
+          },
+          "decisionKey": {
+            "description": "The product: the decision key the requests are for.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "gapPercent": {
+            "description": "0 to 1000; 10 by default.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "lookupDecision": {
+            "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "screeningDecision": {
+            "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "secondPerson": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "decisionKey"
+        ],
+        "type": "object"
+      },
+      "VerificationSettingsResponse": {
+        "description": "How a product's requests are verified.",
+        "properties": {
+          "checklist": {
+            "items": {
+              "$ref": "#/components/schemas/ChecklistItemBody"
+            },
+            "type": "array"
+          },
+          "decisionKey": {
+            "type": "string"
+          },
+          "gapPercent": {
+            "description": "A declared number further than this from the verified one, in percent, sends the\nrequest to review.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "lookupDecision": {
+            "description": "The decision that finds a customer in the core banking system by customer number.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "screeningDecision": {
+            "description": "The decision that screens the applicant before the evaluation; it answers `hit: true`\non a match.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "secondPerson": {
+            "description": "An override waits for a second person.",
+            "type": "boolean"
+          },
+          "updatedAt": {
+            "description": "When an owner last saved them; absent for the defaults.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "decisionKey",
+          "checklist",
+          "gapPercent",
+          "secondPerson"
+        ],
+        "type": "object"
+      },
+      "VerificationStateName": {
+        "description": "Where a request's verification stands.",
+        "enum": [
+          "review",
+          "passed",
+          "compliance",
+          "pending_confirmation",
+          "overridden"
+        ],
+        "type": "string"
+      },
+      "VerifyRequest": {
+        "properties": {
+          "verified": {
+            "description": "The values the officer verified, shaped like the request's answers."
+          }
+        },
+        "required": [
+          "verified"
+        ],
+        "type": "object"
+      },
       "VersionResponse": {
         "properties": {
+          "service": {
+            "description": "Always `donka-studio`: every Donka service answers `/version` the same way (DNK-116).",
+            "example": "donka-studio",
+            "type": "string"
+          },
           "version": {
             "description": "Release version baked in at build time, or `unknown` for a local build.",
             "example": "1.4.0",
@@ -4593,6 +6962,7 @@
           }
         },
         "required": [
+          "service",
           "version"
         ],
         "type": "object"
@@ -5685,6 +8055,70 @@
         ]
       }
     },
+    "/intake/callbacks": {
+      "post": {
+        "operationId": "callback",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IntakeCallback"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "The number is kept with the request"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not a phone number, or no consent with its time and text (INVALID_REQUEST)"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Missing, unknown or revoked token (INVALID_TOKEN)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No request with this reference in the token's environment in the last 24 hours (REQUEST_NOT_FOUND)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request already has a number (CALLBACK_TAKEN)"
+          }
+        },
+        "summary": "Keeps the number an applicant left for a call back (`Authorization: Bearer <decision-log\ntoken>` of the request's environment), with the consent they gave. One number per request,\nwithin 24 hours of the result; it is erased after `DONKA_INTAKE_CALLBACK_DAYS` unless a file\nis opened on the request.",
+        "tags": [
+          "intake"
+        ]
+      }
+    },
     "/intake/requests": {
       "post": {
         "operationId": "receive",
@@ -6422,6 +8856,78 @@
         "summary": "Renames the project or changes its description (owners). The key never changes.",
         "tags": [
           "projects"
+        ]
+      }
+    },
+    "/projects/{project_id}/analysis": {
+      "post": {
+        "operationId": "start_draft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartDraftAnalysisBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Only project owners can start analyses"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The draft cannot be read, or no outcome field is configured"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Analysis is disabled"
+          }
+        },
+        "summary": "Queues the same bounded comparison for a draft from the playground (DNK-58): production's\nrelease with this decision replaced, against what production decided. The draft is not saved.",
+        "tags": [
+          "analysis"
         ]
       }
     },
@@ -7193,6 +9699,165 @@
         ]
       }
     },
+    "/projects/{project_id}/assignment-rules": {
+      "get": {
+        "operationId": "rules",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AssignmentRuleResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Who new requests go to, by product and branch (any member reads them).",
+        "tags": [
+          "intake"
+        ]
+      },
+      "post": {
+        "operationId": "add_rule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignmentRuleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssignmentRuleResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not a member, or a name longer than 200 characters (INVALID_REQUEST)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Owners only (FORBIDDEN)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A rule already covers this product and branch (RULE_TAKEN)"
+          }
+        },
+        "summary": "Adds a rule (owners): new requests for this product and branch go to a member. The most\nspecific rule wins. Audited (`intake_rule.created`).",
+        "tags": [
+          "intake"
+        ]
+      }
+    },
+    "/projects/{project_id}/assignment-rules/{assignment_rule_id}": {
+      "delete": {
+        "operationId": "remove_rule",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "assignment_rule_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Owners only (FORBIDDEN)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No such rule (ASSIGNMENT_RULE_NOT_FOUND)"
+          }
+        },
+        "summary": "Removes a rule (owners); requests already given keep their owner. Audited.",
+        "tags": [
+          "intake"
+        ]
+      }
+    },
     "/projects/{project_id}/audit": {
       "get": {
         "operationId": "list",
@@ -7691,6 +10356,222 @@
         "summary": "Records the outcome of a contest's review (owners): upheld, or revised with the new\noutcome. Audited (`decision_contest.reviewed`).",
         "tags": [
           "people-rights"
+        ]
+      }
+    },
+    "/projects/{project_id}/conversation": {
+      "get": {
+        "operationId": "read",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The decision the conversation is about.",
+            "in": "query",
+            "name": "decisionKey",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ConversationMessage"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Authoring is off (MODULE_NOT_LICENSED, MODULE_OFF)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not a member (PROJECT_NOT_FOUND)"
+          }
+        },
+        "summary": "A decision's conversation, oldest first (any member).",
+        "tags": [
+          "proposals"
+        ]
+      },
+      "post": {
+        "operationId": "ask",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConversationQuestion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationExchange"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "An empty or long question, an invalid key, more than 10 documents (INVALID_REQUEST)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Authoring is off (MODULE_NOT_LICENSED, MODULE_OFF)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A document is not in the library (DOCUMENT_NOT_FOUND)"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The model did not answer (ASSISTANT_UNAVAILABLE); the question is kept"
+          }
+        },
+        "summary": "Asks the assistant about a decision (any member). It answers from the graph, the documents\nsent and the conversation so far, with sources. A request to change something starts a\nproposal for an editor, checked and shown as any proposal; nothing is edited.",
+        "tags": [
+          "proposals"
+        ]
+      }
+    },
+    "/projects/{project_id}/conversation/stream": {
+      "post": {
+        "operationId": "ask_stream",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConversationQuestion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The AI SDK UI message stream (text/event-stream): start, data-question, text-start, text-delta…, text-end, data-exchange (a ConversationExchange), finish, then [DONE]; or an error part whose errorText is an error body"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "An empty or long question, an invalid key, more than 10 documents (INVALID_REQUEST)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Authoring is off (MODULE_NOT_LICENSED, MODULE_OFF)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A document is not in the library (DOCUMENT_NOT_FOUND)"
+          }
+        },
+        "summary": "[`ask`], with the answer written as the model writes it (DNK-119): the body is the AI SDK's UI\nmessage stream (server-sent events), which `useChat` reads. It sends the kept question as a\n`data-question` part, the answer's text as `text-delta` parts (a model that starts again ends\nthe text and starts a new one, after a `data-restart` part), then the exchange as a\n`data-exchange` part, exactly what the JSON route returns. A problem found before the model is\nasked is the JSON route's error and status; one after is an `error` part. Closing the\nconnection stops the model; the question stays, as when the model does not answer.",
+        "tags": [
+          "proposals"
         ]
       }
     },
@@ -9232,6 +12113,313 @@
         ]
       }
     },
+    "/projects/{project_id}/documents": {
+      "get": {
+        "operationId": "list",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DocumentResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The licence leaves authoring out, or no language model is configured (MODULE_NOT_LICENSED, MODULE_OFF)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not a member (PROJECT_NOT_FOUND)"
+          }
+        },
+        "summary": "The project's documents, by name.",
+        "tags": [
+          "documents"
+        ]
+      },
+      "post": {
+        "operationId": "upload",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The document's name, with its extension (e.g. `credit-policy.pdf`). A name already in\nthe library makes a new version of that document.",
+            "in": "query",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {}
+          },
+          "description": "The file, 10 MB at most unless the installation sets another bound"
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentContentResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Invalid name (INVALID_REQUEST)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A viewer (FORBIDDEN); authoring is off (MODULE_NOT_LICENSED, MODULE_OFF)"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Too large (DOCUMENT_TOO_LARGE); details.maxBytes"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not read; details.reason is unknown_format, no_text (a scan or a picture, and no document reader is set), unreadable or too_long (DOCUMENT_UNREADABLE)"
+          }
+        },
+        "summary": "Adds a document to the library, or a new version of one (editors and owners). The body is\nthe file: PDF, Word (DOCX), Markdown, plain text, or a PNG or JPEG picture. It is read into\nsections, by Docling or the vision model when the installation has them (scans, pictures and\ntables) or by Studio, and kept sealed; the answer says who read it and which pages gave\nalmost no text.",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/projects/{project_id}/documents/{document_id}": {
+      "delete": {
+        "operationId": "delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not an owner (FORBIDDEN)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No such document (DOCUMENT_NOT_FOUND)"
+          }
+        },
+        "summary": "Removes a document and all its versions (owners). Audited.",
+        "tags": [
+          "documents"
+        ]
+      },
+      "get": {
+        "operationId": "read",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The version to read; the latest when left out.",
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentContentResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No such document or version (DOCUMENT_NOT_FOUND, DOCUMENT_VERSION_NOT_FOUND)"
+          }
+        },
+        "summary": "Reads a version's sections, the latest unless `version` is given. Audited: documents\ncan be confidential.",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/projects/{project_id}/documents/{document_id}/versions": {
+      "get": {
+        "operationId": "versions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentVersionsResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No such document (DOCUMENT_NOT_FOUND)"
+          }
+        },
+        "summary": "A document's versions, newest first.",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
     "/projects/{project_id}/duplicate": {
       "post": {
         "operationId": "duplicate",
@@ -10439,6 +13627,754 @@
         ]
       }
     },
+    "/projects/{project_id}/proposals": {
+      "get": {
+        "operationId": "list",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only the proposals for this decision key.",
+            "in": "query",
+            "name": "decisionKey",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ProposalSummaryResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Authoring is off (MODULE_NOT_LICENSED, MODULE_OFF)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not a member (PROJECT_NOT_FOUND)"
+          }
+        },
+        "summary": "The project's proposals, newest first (any member).",
+        "tags": [
+          "proposals"
+        ]
+      },
+      "post": {
+        "operationId": "request",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposalRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalResponse"
+                }
+              }
+            },
+            "description": "Drafting"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "An empty or long request, an invalid key, or 0 or more than 10 documents (INVALID_REQUEST, INVALID_KEY)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A viewer (FORBIDDEN); authoring is off (MODULE_NOT_LICENSED, MODULE_OFF)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A document is not in the library (DOCUMENT_NOT_FOUND)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "PROJECT_ARCHIVED"
+          }
+        },
+        "summary": "Asks the assistant for a proposal (editors): a new decision when no decision has the key, a\nchange to it otherwise. The answer comes back at once with the proposal drafting; read it\nagain until it is ready or failed. The documents' sections are sent to the configured model.",
+        "tags": [
+          "proposals"
+        ]
+      }
+    },
+    "/projects/{project_id}/proposals/{proposal_id}": {
+      "get": {
+        "operationId": "get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "proposal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Authoring is off (MODULE_NOT_LICENSED, MODULE_OFF)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "PROPOSAL_NOT_FOUND"
+          }
+        },
+        "summary": "One proposal: the request, and once drafted the proposal, its sources and its checks (any\nmember).",
+        "tags": [
+          "proposals"
+        ]
+      }
+    },
+    "/projects/{project_id}/proposals/{proposal_id}/accept": {
+      "post": {
+        "operationId": "accept",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "proposal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptProposalRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Nothing chosen, an unknown scenario, a missing revision, or scenarios without the graph of a new decision (INVALID_REQUEST)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A viewer (FORBIDDEN); authoring is off (MODULE_NOT_LICENSED, MODULE_OFF)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "PROPOSAL_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not ready (PROPOSAL_NOT_READY); saved since (DECISION_CONFLICT); the key was taken meanwhile (DECISION_KEY_TAKEN)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The graph is not a decision model (INVALID_DECISION)"
+          }
+        },
+        "summary": "Takes all or part of a ready proposal into the decision (editors): its graph saved as the\ndraft, as an edit of theirs, and the chosen scenarios added. A new decision is created with\nthe graph. Audited with the proposal, its sources and its checks.",
+        "tags": [
+          "proposals"
+        ]
+      }
+    },
+    "/projects/{project_id}/proposals/{proposal_id}/discard": {
+      "post": {
+        "operationId": "discard",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "proposal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A viewer (FORBIDDEN); authoring is off (MODULE_NOT_LICENSED, MODULE_OFF)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "PROPOSAL_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not ready (PROPOSAL_NOT_READY)"
+          }
+        },
+        "summary": "Discards a ready proposal (editors); nothing in the decision changes. Audited.",
+        "tags": [
+          "proposals"
+        ]
+      }
+    },
+    "/projects/{project_id}/readings": {
+      "get": {
+        "operationId": "list",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ReadingResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Authoring is off (MODULE_NOT_LICENSED, MODULE_OFF)"
+          }
+        },
+        "summary": "The project's readings, newest first, without what they found (any member).",
+        "tags": [
+          "proposals"
+        ]
+      },
+      "post": {
+        "operationId": "start",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No document, or more than 10 (INVALID_REQUEST)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A viewer (FORBIDDEN); authoring is off (MODULE_NOT_LICENSED, MODULE_OFF)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A document is not in the library (DOCUMENT_NOT_FOUND)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "PROJECT_ARCHIVED"
+          }
+        },
+        "summary": "Reads the documents section by section in the background (editors): each section alone gives\nthe rules it states and the data they use, and the data are merged into one list for an\neditor to confirm. A manual of any length is read whole; the calls and tokens are counted.",
+        "tags": [
+          "proposals"
+        ]
+      }
+    },
+    "/projects/{project_id}/readings/{reading_id}": {
+      "get": {
+        "operationId": "get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "reading_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Authoring is off (MODULE_NOT_LICENSED, MODULE_OFF)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "READING_NOT_FOUND"
+          }
+        },
+        "summary": "One reading: how far it has gone and, once read, what each section gave and the data (any\nmember).",
+        "tags": [
+          "proposals"
+        ]
+      }
+    },
+    "/projects/{project_id}/readings/{reading_id}/fields": {
+      "put": {
+        "operationId": "confirm",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "reading_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmFieldsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A field name, type or duplicate is refused (INVALID_REQUEST)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A viewer (FORBIDDEN); authoring is off (MODULE_NOT_LICENSED, MODULE_OFF)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "READING_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Still reading, or failed (READING_NOT_READY); PROJECT_ARCHIVED"
+          }
+        },
+        "summary": "Confirms the data, as an editor corrected them (editors): they become the input contract\nthat a proposal asked with this reading is drafted with. Confirming again replaces it.",
+        "tags": [
+          "proposals"
+        ]
+      }
+    },
+    "/projects/{project_id}/readings/{reading_id}/plan": {
+      "post": {
+        "operationId": "plan",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "reading_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "An empty or too long request, or a key that is not a decision key (INVALID_REQUEST)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A viewer (FORBIDDEN); authoring is off (MODULE_NOT_LICENSED, MODULE_OFF)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "READING_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not confirmed yet, or a plan is drafting (READING_NOT_READY); PROJECT_ARCHIVED"
+          }
+        },
+        "summary": "Groups a confirmed reading's rules into decisions and drafts each in the background (editors,\nDNK-123): the conflicts and gaps between documents are listed, each decision is drafted alone\nfrom its rules against the confirmed contract with scenarios at the rules' boundaries\n(`DONKA_AUTHORING_DRAFTS` drafts, the one passing the most scenarios kept), each kept draft\nbecomes a proposal with the table checks' findings, and a coverage report shows which sections\nbecame which rules and which gave none. It replaces the reading's last plan.",
+        "tags": [
+          "proposals"
+        ]
+      }
+    },
     "/projects/{project_id}/releases": {
       "get": {
         "operationId": "list",
@@ -10746,6 +14682,143 @@
         ]
       }
     },
+    "/projects/{project_id}/requests": {
+      "get": {
+        "operationId": "list",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only this product (decision key).",
+            "in": "query",
+            "name": "decisionKey",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only this branch.",
+            "in": "query",
+            "name": "branch",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "outcome",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/RequestOutcome"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/RequestStatus"
+            }
+          },
+          {
+            "description": "Only requests given to this member.",
+            "in": "query",
+            "name": "assigneeId",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only requests received at least this many hours ago.",
+            "in": "query",
+            "name": "olderThanHours",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Only requests waiting for a first call past the target delay.",
+            "in": "query",
+            "name": "overdue",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Page size, 1 to 100 (default 50).",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A product or branch longer than 200 characters (INVALID_REQUEST)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not a member (PROJECT_NOT_FOUND)"
+          }
+        },
+        "summary": "The project's requests from Fieldkit, newest first (any member). Holds no answer and no\nphone number.",
+        "tags": [
+          "intake"
+        ]
+      }
+    },
     "/projects/{project_id}/requests/{request_id}": {
       "get": {
         "operationId": "get",
@@ -10794,6 +14867,856 @@
         "summary": "One request sent from Fieldkit (any member). Audited (`intake_request.viewed`): it holds\nthe applicant's answers.",
         "tags": [
           "intake"
+        ]
+      }
+    },
+    "/projects/{project_id}/requests/{request_id}/assignee": {
+      "put": {
+        "operationId": "assign",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueItemResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not a member of the project (INVALID_REQUEST)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Viewers follow requests up only by reading (FORBIDDEN)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No such request (REQUEST_NOT_FOUND)"
+          }
+        },
+        "summary": "Gives a request to a member of the project, or to nobody (editors and owners). Audited\n(`intake_request.assigned`).",
+        "tags": [
+          "intake"
+        ]
+      }
+    },
+    "/projects/{project_id}/requests/{request_id}/calls": {
+      "get": {
+        "operationId": "calls",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CallResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No such request (REQUEST_NOT_FOUND)"
+          }
+        },
+        "summary": "A request's calls, oldest first (any member).",
+        "tags": [
+          "intake"
+        ]
+      },
+      "post": {
+        "operationId": "log_call",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CallRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Next appointment in the past (INVALID_REQUEST)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Viewers cannot (FORBIDDEN)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No such request (REQUEST_NOT_FOUND)"
+          }
+        },
+        "summary": "Logs a call to the applicant (editors and owners); the first moves a pre-qualified request\nto contacted. Audited (`intake_call.logged`).",
+        "tags": [
+          "intake"
+        ]
+      }
+    },
+    "/projects/{project_id}/requests/{request_id}/follow-up": {
+      "get": {
+        "operationId": "follow_up",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueItemResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No such request (REQUEST_NOT_FOUND)"
+          }
+        },
+        "summary": "How one request is followed up: status, owner, calls (any member). Holds no answer.",
+        "tags": [
+          "intake"
+        ]
+      }
+    },
+    "/projects/{project_id}/requests/{request_id}/status": {
+      "put": {
+        "operationId": "status",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StatusRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueItemResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Viewers cannot (FORBIDDEN)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No such request (REQUEST_NOT_FOUND)"
+          }
+        },
+        "summary": "Moves a request on (editors and owners). In verification or sent on opens a file, which\nkeeps the call-back number. Audited (`intake_request.status_changed`).",
+        "tags": [
+          "intake"
+        ]
+      }
+    },
+    "/projects/{project_id}/requests/{request_id}/verification": {
+      "post": {
+        "operationId": "verify",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificationResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Verified values not an object, or more than 128 KiB (INVALID_REQUEST)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Viewers cannot (FORBIDDEN)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No such request (REQUEST_NOT_FOUND)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No Runtime address, no token yet, or a decision not served (RUNTIME_NOT_CONFIGURED, VERIFICATION_TOKEN_MISSING, VERIFICATION_TOKEN_REFUSED, DECISION_NOT_SERVED)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The Runtime refused the values (EVALUATION_REFUSED)"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The Runtime could not be reached (RUNTIME_UNAVAILABLE)"
+          }
+        },
+        "summary": "Screens the applicant and evaluates the verified values on the request's environment's\nRuntime (editors and owners). A screening match sends the request to compliance without\nevaluating it; otherwise gaps above the product's threshold, or documents missing or\nexpired, send it to review. The request moves to in verification. Audited\n(`intake_request.verified`, or `intake_request.screening_hit`).",
+        "tags": [
+          "verification"
+        ]
+      }
+    },
+    "/projects/{project_id}/requests/{request_id}/verification/confirm": {
+      "post": {
+        "operationId": "confirm",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificationResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Viewers cannot (FORBIDDEN)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No such request (REQUEST_NOT_FOUND)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No override waits, or the same member (NOTHING_TO_CONFIRM, SECOND_PERSON_NEEDED)"
+          }
+        },
+        "summary": "Confirms an override that waits for a second person (editors and owners, not the one who\nmade it). Audited (`intake_override.confirmed`).",
+        "tags": [
+          "verification"
+        ]
+      }
+    },
+    "/projects/{project_id}/requests/{request_id}/verification/documents": {
+      "put": {
+        "operationId": "documents",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "items": {
+                  "$ref": "#/components/schemas/DocumentCheckBody"
+                },
+                "type": "array"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificationResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A document not in the checklist, or twice (INVALID_REQUEST)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Viewers cannot (FORBIDDEN)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No such request (REQUEST_NOT_FOUND)"
+          }
+        },
+        "summary": "Records the documents the request has, with their expiry dates (editors and owners).\nAudited (`intake_documents.recorded`).",
+        "tags": [
+          "verification"
+        ]
+      }
+    },
+    "/projects/{project_id}/requests/{request_id}/verification/lookup": {
+      "post": {
+        "operationId": "lookup",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LookupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LookupResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No customer number, or longer than 64 characters (INVALID_REQUEST)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Viewers cannot (FORBIDDEN)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No such request (REQUEST_NOT_FOUND)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No lookup decision, no Runtime address, no token yet, or the decision not served (LOOKUP_NOT_CONFIGURED, RUNTIME_NOT_CONFIGURED, VERIFICATION_TOKEN_MISSING, VERIFICATION_TOKEN_REFUSED, DECISION_NOT_SERVED)"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The Runtime could not be reached (RUNTIME_UNAVAILABLE)"
+          }
+        },
+        "summary": "Finds the applicant in the core banking system by customer number, through the product's\nlookup decision on the request's environment's Runtime (editors and owners). Audited\nwithout the number (`intake_customer.looked_up`).",
+        "tags": [
+          "verification"
+        ]
+      }
+    },
+    "/projects/{project_id}/requests/{request_id}/verification/override": {
+      "post": {
+        "operationId": "override_result",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OverrideRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificationResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No reason, or longer than 2000 characters (INVALID_REQUEST)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Viewers cannot; only owners override a screening match (FORBIDDEN)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No such request (REQUEST_NOT_FOUND)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not verified yet, or an override already made (NOT_OVERRIDABLE)"
+          }
+        },
+        "summary": "Overrides the verified result, with a reason (editors and owners; only owners override a\nscreening match). When the product asks for a second person, it waits for another member\nto confirm it. Audited (`intake_request.overridden`).",
+        "tags": [
+          "verification"
+        ]
+      }
+    },
+    "/projects/{project_id}/requests/{request_id}/verification/sheet": {
+      "get": {
+        "operationId": "sheet",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The sheet's language; English by default.",
+            "in": "query",
+            "name": "language",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ExplainLanguage"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {}
+            },
+            "description": "The sheet, `pre-assessment-<reference>.pdf`"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No such request (REQUEST_NOT_FOUND)"
+          }
+        },
+        "summary": "The request's pre-assessment sheet, as a PDF (any member): the declared and verified data,\nthe gaps, the screening, the result per criterion, the releases and the documents. Audited\n(`intake_sheet.exported`).",
+        "tags": [
+          "verification"
         ]
       }
     },
@@ -11642,6 +16565,101 @@
         "summary": "Changes a scenario (editors and owners). Results already recorded keep it as it ran.",
         "tags": [
           "scenarios"
+        ]
+      }
+    },
+    "/projects/{project_id}/verification-settings": {
+      "get": {
+        "operationId": "settings",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/VerificationSettingsResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "The products whose verification an owner set (any member).",
+        "tags": [
+          "verification"
+        ]
+      },
+      "put": {
+        "operationId": "save_settings",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerificationSettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificationSettingsResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Too many documents, a key twice, a gap out of range (INVALID_REQUEST)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Owners only (FORBIDDEN)"
+          }
+        },
+        "summary": "Saves how a product's requests are verified (owners). The first save for a project issues\nthe Runtime token Studio calls each configured environment's Runtime with\n(`Studio verification`, listed with the project's tokens), and re-publishes the environment so\nits Runtime accepts it. Audited (`verification_settings.changed`).",
+        "tags": [
+          "verification"
         ]
       }
     },

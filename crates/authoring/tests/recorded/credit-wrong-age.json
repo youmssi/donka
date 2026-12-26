@@ -1,0 +1,236 @@
+{
+ "summary": "Salary loan eligibility from the policy.",
+ "graph": {
+  "nodes": [
+   {
+    "id": "in",
+    "type": "inputNode",
+    "name": "Request",
+    "position": {
+     "x": 0,
+     "y": 0
+    },
+    "content": {
+     "schema": "{\"type\": \"object\", \"required\": [\"applicant\", \"loan\"], \"properties\": {\"applicant\": {\"type\": \"object\", \"required\": [\"age\", \"monthlyIncome\"], \"properties\": {\"age\": {\"type\": \"integer\", \"x-donka\": {\"label\": {\"en\": \"Age\", \"fr\": \"\\u00c2ge\"}}}, \"monthlyIncome\": {\"type\": \"number\", \"x-donka\": {\"label\": {\"en\": \"Net monthly income\", \"fr\": \"Revenu mensuel net\"}}}, \"employment\": {\"type\": \"string\", \"enum\": [\"salaried\", \"self-employed\"]}}}, \"loan\": {\"type\": \"object\", \"required\": [\"amount\", \"months\"], \"properties\": {\"amount\": {\"type\": \"number\"}, \"months\": {\"type\": \"integer\"}}}}}"
+    }
+   },
+   {
+    "id": "ratio",
+    "type": "expressionNode",
+    "name": "Ratio",
+    "position": {
+     "x": 200,
+     "y": 0
+    },
+    "content": {
+     "passThrough": true,
+     "expressions": [
+      {
+       "id": "e1",
+       "key": "amountToIncome",
+       "value": "loan.amount / applicant.monthlyIncome"
+      }
+     ]
+    }
+   },
+   {
+    "id": "rules",
+    "type": "decisionTableNode",
+    "name": "Eligibility",
+    "position": {
+     "x": 400,
+     "y": 0
+    },
+    "content": {
+     "hitPolicy": "first",
+     "passThrough": true,
+     "inputs": [
+      {
+       "id": "age",
+       "name": "Age",
+       "field": "applicant.age"
+      },
+      {
+       "id": "inc",
+       "name": "Income",
+       "field": "applicant.monthlyIncome"
+      },
+      {
+       "id": "mon",
+       "name": "Months",
+       "field": "loan.months"
+      },
+      {
+       "id": "rat",
+       "name": "Ratio",
+       "field": "amountToIncome"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "dec",
+       "name": "Decision",
+       "field": "decision"
+      }
+     ],
+     "rules": [
+      {
+       "_id": "r1",
+       "age": "< 18",
+       "inc": "",
+       "mon": "",
+       "rat": "",
+       "dec": "\"decline\""
+      },
+      {
+       "_id": "r2",
+       "age": "> 65",
+       "inc": "",
+       "mon": "",
+       "rat": "",
+       "dec": "\"decline\""
+      },
+      {
+       "_id": "r3",
+       "age": "",
+       "inc": "< 1500000",
+       "mon": "",
+       "rat": "",
+       "dec": "\"decline\""
+      },
+      {
+       "_id": "r4",
+       "age": "",
+       "inc": "",
+       "mon": "> 36",
+       "rat": "",
+       "dec": "\"decline\""
+      },
+      {
+       "_id": "r5",
+       "age": "",
+       "inc": "",
+       "mon": "",
+       "rat": "> 10",
+       "dec": "\"refer\""
+      },
+      {
+       "_id": "r6",
+       "age": "",
+       "inc": "",
+       "mon": "",
+       "rat": "",
+       "dec": "\"approve\""
+      }
+     ]
+    }
+   },
+   {
+    "id": "out",
+    "type": "outputNode",
+    "name": "Response",
+    "position": {
+     "x": 600,
+     "y": 0
+    }
+   }
+  ],
+  "edges": [
+   {
+    "id": "a",
+    "type": "edge",
+    "sourceId": "in",
+    "targetId": "ratio"
+   },
+   {
+    "id": "b",
+    "type": "edge",
+    "sourceId": "ratio",
+    "targetId": "rules"
+   },
+   {
+    "id": "c",
+    "type": "edge",
+    "sourceId": "rules",
+    "targetId": "out"
+   }
+  ]
+ },
+ "scenarios": [
+  {
+   "name": "Too young",
+   "input": {
+    "applicant": {
+     "age": 20,
+     "monthlyIncome": 2000000
+    },
+    "loan": {
+     "amount": 5000000,
+     "months": 24
+    }
+   },
+   "expected": {
+    "decision": "decline"
+   }
+  },
+  {
+   "name": "Approved",
+   "input": {
+    "applicant": {
+     "age": 35,
+     "monthlyIncome": 2000000
+    },
+    "loan": {
+     "amount": 5000000,
+     "months": 24
+    }
+   },
+   "expected": {
+    "decision": "approve"
+   }
+  }
+ ],
+ "changes": [
+  {
+   "target": "Eligibility",
+   "description": "Age between 21 and 65",
+   "sources": [
+    "policy.md#99"
+   ]
+  },
+  {
+   "target": "Eligibility",
+   "description": "Income at least 1,500,000 GNF",
+   "sources": [
+    "policy.md#4"
+   ]
+  },
+  {
+   "target": "Eligibility",
+   "description": "Term at most 36 months; amount over ten times income referred",
+   "sources": [
+    "policy.md#5"
+   ]
+  },
+  {
+   "target": "contract",
+   "description": "Labels in English and French",
+   "sources": []
+  }
+ ],
+ "questions": [
+  {
+   "text": "How should self-employed applicants be treated? The policy names them but gives no rule.",
+   "sources": [
+    "policy.md#3"
+   ]
+  },
+  {
+   "text": "Civil servants may borrow over 48 months, which contradicts the 36-month maximum: which applies, and how is a civil servant identified?",
+   "sources": [
+    "policy.md#5",
+    "policy.md#6"
+   ]
+  }
+ ]
+}

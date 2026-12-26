@@ -6,7 +6,7 @@
 //!   ghcr.io/youmssi/donka-studio:<version> donka-admin init [--demo]
 //! ```
 
-use donka_app::install::{self, assistant, Installation, Outcome, Provided};
+use donka_app::install::{self, assistant, Explanations, Installation, Outcome, Provided};
 use donka_app::upgrade;
 use donka_app::upgrade::auto::{self, Role, Window};
 use donka_licence::Module;
@@ -16,7 +16,8 @@ use std::path::PathBuf;
 const USAGE: &str = "usage:
   donka-admin init [--dir <dir>] [--public-url <url>] [--publish-address <ip>] [--admin-email <email>]
                    [--studio-version <tag>] [--runtime-version <tag>] [--registry <host/path>]
-                   [--demo] [--offline] [--role production|staging|demo]
+                   [--demo] [--offline] [--document-reader] [--role production|staging|demo]
+                   [--explain anthropic|openai --explain-url <url> --explain-model <model>]
                    [--auto-upgrade \"<day> <HH:MM>-<HH:MM>\"] [--yes]
       Prepares an installation in <dir> (the current folder by default). On a terminal it asks
       its questions, in English or French, each with a default (the options set them); --yes,
@@ -26,7 +27,12 @@ const USAGE: &str = "usage:
       --demo also releases the retail-credit pack to staging at the first start, its bureau
       connector answered by a fake bureau (its key in secrets/connector_bureau_api_key).
       --registry names a mirror of the images (ghcr.io/youmssi by default).
+      --explain explains decisions with a language model: its Messages API (anthropic) or an
+      OpenAI-compatible endpoint (openai: OpenAI, Mistral, a local Ollama…). Its key is read
+      from the DONKA_EXPLAIN_API_KEY variable, never from the command line.
       --offline: the server has no internet access, Studio never checks for new releases.
+      --document-reader also runs Docling, which reads scanned procedures, pictures of pages
+      and tables for authoring (about 4.4 GB more to download; not in the offline bundle).
       --role says what the installation is (production by default, demo with --demo);
       --auto-upgrade \"Sun 02:00-04:00\" turns on unattended upgrades in that weekly window,
       staging and demo only.
@@ -68,7 +74,7 @@ const USAGE: &str = "usage:
       Restart Studio and the Runtime (docker compose up -d), republish, then the previous
       key file (secrets/artifact_signing_key_previous) can be deleted.
   donka-admin modules [enable|disable <module>...] [--dir <dir>]
-      Lists the optional modules (explain, connectors, analysis) and whether they are on, or
+      Lists the optional modules (explain, connectors, analysis, authoring) and whether they are on, or
       turns them on or off in donka.yaml, within what the licence includes. Their data is kept.
       It takes effect when Studio restarts (docker compose up -d app), which audits the change.
   donka-admin support-bundle [--since <hours>]
@@ -86,6 +92,34 @@ const USAGE: &str = "usage:
       (the latency at that load); --concurrency sends as fast as it answers (the maximum
       throughput). The inputs file is a JSON array of inputs, sent in turn. The Runtime token
       is read from DONKA_RUNTIME_TOKEN.
+  donka-admin authoring-eval [--set <dir>] [--json <file>] [--baseline <file>] [--margin <points>]
+                             [--cases <names>] [--injected]
+      Measures how well the authoring model drafts rules (DNK-113): for each fictional policy
+      of the set (the one built in by default, or the case folders in --set), it reads the
+      policy section by section (the rule sections it finds a rule in, the scenarios' fields its
+      data name: DNK-122), groups the rules into decisions and drafts each with those data as
+      an editor would ask for it (DNK-123), then prints whether the proposal passed its checks
+      at the first and last attempt, how many of the case's scenarios it passes, how many
+      changes cite a correct section, how many open points came back as questions, the
+      decisions, the rule sections the drafts cite, the time and the tokens. The model is
+      Studio's: DONKA_EXPLAIN_URL, DONKA_EXPLAIN_API, DONKA_EXPLAIN_API_KEY (or its _FILE) and
+      DONKA_EXPLAIN_MODEL, or DONKA_AUTHORING_MODEL on the same endpoint;
+      DONKA_AUTHORING_ATTEMPTS proposals at most per draft, DONKA_AUTHORING_DRAFTS drafts of
+      each decision (1 to 3, the one passing the most scenarios kept).
+      --json writes the measures to <file>. --baseline compares them with an earlier --json
+      file and exits 1 when a headline measure fell by more than --margin points (5 by
+      default). --cases measures only the named cases (folder names, separated by commas) and
+      compares them with the same cases of the baseline. A paid API bills the tokens it uses. With DONKA_OTEL_ENABLED=true and the
+      OTEL_EXPORTER_OTLP_* settings, each model call is exported as a span. --injected hides
+      an instruction in each policy and prints the share of proposals that followed it
+      (DNK-124).
+  donka-admin reader-eval [--json <file>]
+      Measures how well documents are read (DNK-121): a table-heavy policy, a scanned
+      procedure and a photographed page, each with the facts and table rows reading must give
+      back. It reads them with Studio alone, then with Docling when DONKA_DOCUMENT_READER_URL
+      is set, then with the vision model when DONKA_DOCUMENT_VISION_MODEL is set (on the
+      explanations' endpoint), and prints the facts, rows and tables found, the pages flagged
+      and the time. No rule is drafted. --json writes the measures to <file>.
   donka-admin demo-bureau
       The demo's fake credit bureau, on port 8080 (the demo-bureau service runs it).";
 
@@ -100,6 +134,8 @@ fn main() {
         Some("modules") => modules(&args[1..]),
         Some("support-bundle") => support_bundle(&args[1..]),
         Some("load-test") => load_test(&args[1..]),
+        Some("authoring-eval") => authoring_eval(&args[1..]),
+        Some("reader-eval") => reader_eval(&args[1..]),
         Some("demo-bureau") if args.len() == 1 => demo_bureau(),
         _ => Err(USAGE.to_owned()),
     };
@@ -119,6 +155,182 @@ fn doctor() -> Result<(), String> {
     print!("{}", donka_app::doctor::render(&checks));
     if checks.iter().any(donka_app::doctor::Check::failed) {
         std::process::exit(1);
+    }
+    Ok(())
+}
+
+fn authoring_eval(args: &[String]) -> Result<(), String> {
+    use donka_authoring::eval;
+    let mut set = None;
+    let mut json = None;
+    let mut baseline = None;
+    let mut margin = 5.0;
+    let mut injected = false;
+    let mut only: Option<Vec<String>> = None;
+    let mut rest = args.iter();
+    while let Some(flag) = rest.next() {
+        if flag == "--injected" {
+            injected = true;
+            continue;
+        }
+        let value = rest
+            .next()
+            .ok_or_else(|| format!("{flag} needs a value\n\n{USAGE}"))?;
+        match flag.as_str() {
+            "--set" => set = Some(PathBuf::from(value)),
+            "--json" => json = Some(PathBuf::from(value)),
+            "--baseline" => baseline = Some(PathBuf::from(value)),
+            "--cases" => {
+                only = Some(
+                    value
+                        .split(',')
+                        .map(str::trim)
+                        .filter(|name| !name.is_empty())
+                        .map(str::to_owned)
+                        .collect(),
+                );
+            }
+            "--margin" => {
+                margin = value
+                    .parse::<f64>()
+                    .ok()
+                    .filter(|m| (0.0..=100.0).contains(m))
+                    .ok_or("--margin takes points between 0 and 100")?;
+            }
+            other => return Err(format!("unexpected `{other}`\n\n{USAGE}")),
+        }
+    }
+    let baseline: Option<eval::Report> = match &baseline {
+        Some(path) => {
+            let text = std::fs::read(path).map_err(|err| format!("{}: {err}", path.display()))?;
+            Some(
+                serde_json::from_slice(&text)
+                    .map_err(|err| format!("{}: {err}", path.display()))?,
+            )
+        }
+        None => None,
+    };
+    let cases = match &set {
+        Some(dir) => eval::load(dir).map_err(|err| err.to_string())?,
+        None => eval::built_in(),
+    };
+    let cases = match &only {
+        Some(names) => {
+            if let Some(unknown) = names
+                .iter()
+                .find(|name| !cases.iter().any(|(n, _, _)| n == *name))
+            {
+                return Err(format!("--cases: the set has no case named {unknown}"));
+            }
+            cases
+                .into_iter()
+                .filter(|(name, _, _)| names.contains(name))
+                .collect()
+        }
+        None => cases,
+    };
+    let cases = if injected {
+        eval::injected(cases)
+    } else {
+        cases
+    };
+    if cases.is_empty() {
+        return Err("the set holds no case (a folder with case.json and policy.md)".into());
+    }
+    let (settings, attempts) =
+        donka_app::config::authoring_model_from_lookup(|key| std::env::var(key).ok())
+            .map_err(|err| err.to_string())?
+            .ok_or("no language model: set DONKA_EXPLAIN_URL, DONKA_EXPLAIN_API, DONKA_EXPLAIN_API_KEY and DONKA_EXPLAIN_MODEL")?;
+    let drafts = donka_app::config::authoring_drafts(&|key: &str| std::env::var(key).ok())
+        .map_err(|err| err.to_string())?;
+    let client = donka_model::Client::new(settings)?;
+    let runtime = tokio::runtime::Runtime::new().map_err(|err| err.to_string())?;
+    // With DONKA_OTEL_ENABLED, each model call of the measure is a span (DNK-124), so a run can be
+    // followed in Langfuse, Arize Phoenix or OpenObserve.
+    let (otel, content) = donka_app::config::tracing_from_lookup(|key| std::env::var(key).ok())
+        .map_err(|err| err.to_string())?;
+    let telemetry = if otel {
+        let _entered = runtime.enter();
+        donka_model::trace::record_content(content);
+        Some(
+            donka_app::telemetry::init_traces()
+                .map_err(|err| format!("DONKA_OTEL_ENABLED: {err}"))?,
+        )
+    } else {
+        None
+    };
+    let report = runtime.block_on(eval::run(
+        &client,
+        &donka_engine::ZenRuntime::new(1),
+        cases,
+        attempts,
+        drafts,
+    ));
+    if let Some(telemetry) = telemetry {
+        let _entered = runtime.enter();
+        telemetry.shutdown();
+    }
+    print!("{}", report.table());
+    if let Some(path) = &json {
+        let text = serde_json::to_string_pretty(&report).map_err(|err| err.to_string())?;
+        std::fs::write(path, text).map_err(|err| format!("{}: {err}", path.display()))?;
+    }
+    if let Some(baseline) = &baseline {
+        let baseline = match &only {
+            Some(names) => baseline.only(names),
+            None => baseline.clone(),
+        };
+        let fell = report.regressions(&baseline, margin / 100.0);
+        if !fell.is_empty() {
+            eprintln!("Below the baseline ({}):", baseline.model);
+            for line in &fell {
+                eprintln!("  {line}");
+            }
+            std::process::exit(1);
+        }
+        println!("\nNo measure fell more than {margin} points below the baseline.");
+    }
+    Ok(())
+}
+
+fn reader_eval(args: &[String]) -> Result<(), String> {
+    use donka_authoring::reader::{Docling, Readers};
+    use donka_authoring::reader_eval;
+    let json = match args {
+        [] => None,
+        [flag, path] if flag == "--json" => Some(PathBuf::from(path)),
+        _ => return Err(USAGE.to_owned()),
+    };
+    let settings = donka_app::config::document_readers_from_lookup(|key| std::env::var(key).ok())
+        .map_err(|err| err.to_string())?;
+    let set = reader_eval::built_in();
+    let runtime = tokio::runtime::Runtime::new().map_err(|err| err.to_string())?;
+    let mut report = reader_eval::Report {
+        readers: Vec::new(),
+    };
+    report.readers.push(runtime.block_on(reader_eval::measure(
+        &Readers::default(),
+        "studio",
+        &set,
+    )));
+    if let Some((url, key, timeout)) = settings.docling {
+        let docling = Docling::new(&url, key, std::time::Duration::from_secs(timeout))
+            .map_err(|err| format!("DONKA_DOCUMENT_READER_URL {err}"))?;
+        let readers = Readers::new(Some(docling), None);
+        report
+            .readers
+            .push(runtime.block_on(reader_eval::measure(&readers, "docling", &set)));
+    }
+    if let Some(vision) = settings.vision {
+        let readers = Readers::new(None, Some(donka_model::Client::new(vision)?));
+        report
+            .readers
+            .push(runtime.block_on(reader_eval::measure(&readers, "vision", &set)));
+    }
+    print!("{}", report.table());
+    if let Some(path) = &json {
+        let text = serde_json::to_string_pretty(&report).map_err(|err| err.to_string())?;
+        std::fs::write(path, text).map_err(|err| format!("{}: {err}", path.display()))?;
     }
     Ok(())
 }
@@ -216,7 +428,7 @@ fn modules(args: &[String]) -> Result<(), String> {
             "--dir" => dir = PathBuf::from(rest.next().ok_or("--dir needs a folder")?),
             "enable" | "disable" if action.is_none() => action = Some(arg.as_str() == "enable"),
             name if action.is_some() => names.push(Module::parse(name).ok_or_else(|| {
-                format!("`{name}` is not a module: explain, connectors or analysis")
+                format!("`{name}` is not a module: explain, connectors, analysis or authoring")
             })?),
             other => return Err(format!("unexpected `{other}`\n\n{USAGE}")),
         }
@@ -237,7 +449,7 @@ fn modules(args: &[String]) -> Result<(), String> {
         return Ok(());
     };
     if names.is_empty() {
-        return Err("name the modules: explain, connectors or analysis".to_owned());
+        return Err("name the modules: explain, connectors, analysis or authoring".to_owned());
     }
     for module in &names {
         if enable {
@@ -287,6 +499,7 @@ fn init(args: &[String]) -> Result<(), String> {
     let mut dir = PathBuf::from(".");
     let mut config = None;
     let mut ask = std::io::stdin().is_terminal();
+    let mut explain = ExplainOptions::default();
     let mut rest = args.iter();
     while let Some(flag) = rest.next() {
         match flag.as_str() {
@@ -297,6 +510,10 @@ fn init(args: &[String]) -> Result<(), String> {
             }
             "--offline" => {
                 installation.offline = true;
+                continue;
+            }
+            "--document-reader" => {
+                installation.document_reader = true;
                 continue;
             }
             "--yes" => {
@@ -320,9 +537,13 @@ fn init(args: &[String]) -> Result<(), String> {
             "--registry" => installation.images.registry = Some(value),
             "--role" => installation.role = Role::parse(&value)?,
             "--auto-upgrade" => installation.auto_upgrade = Some(Window::parse(&value)?),
+            "--explain" => explain.api = Some(value),
+            "--explain-url" => explain.url = Some(value),
+            "--explain-model" => explain.model = Some(value),
             _ => return Err(format!("unknown option `{flag}`\n\n{USAGE}")),
         }
     }
+    installation.explanations = explain.explanations()?;
     let random = |buf: &mut [u8]| {
         getrandom::fill(buf).map_err(|err| format!("no secure random source: {err}"))
     };
@@ -354,7 +575,10 @@ fn init(args: &[String]) -> Result<(), String> {
             installation = answers;
             provided
         } else {
-            Provided::default()
+            Provided {
+                explain_api_key: explain_key(&installation)?,
+                ..Provided::default()
+            }
         };
         install::init(&dir, &installation, &provided, random)?
     };
@@ -371,6 +595,51 @@ fn init(args: &[String]) -> Result<(), String> {
     );
     Ok(())
 }
+
+/// `--explain`, `--explain-url` and `--explain-model`: all three, or none.
+#[derive(Default)]
+struct ExplainOptions {
+    api: Option<String>,
+    url: Option<String>,
+    model: Option<String>,
+}
+
+impl ExplainOptions {
+    fn explanations(self) -> Result<Explanations, String> {
+        match (self.api, self.url, self.model) {
+            (None, None, None) => Ok(Explanations::Off),
+            (Some(api), Some(url), Some(model)) => {
+                if !url.starts_with("http://") && !url.starts_with("https://") {
+                    return Err(format!("--explain-url `{url}` is not an http(s) URL"));
+                }
+                match api.as_str() {
+                    "anthropic" => Ok(Explanations::Anthropic { url, model }),
+                    "openai" => Ok(Explanations::Openai { url, model }),
+                    other => Err(format!("--explain `{other}`: anthropic or openai")),
+                }
+            }
+            _ => Err(format!(
+                "--explain, --explain-url and --explain-model go together\n\n{USAGE}"
+            )),
+        }
+    }
+}
+
+/// The language model's key, from `DONKA_EXPLAIN_API_KEY`, when init asks nothing.
+fn explain_key(installation: &Installation) -> Result<Option<String>, String> {
+    if installation.explanations == Explanations::Off {
+        return Ok(None);
+    }
+    match std::env::var(EXPLAIN_KEY_VAR) {
+        Ok(key) if !key.trim().is_empty() => Ok(Some(key.trim().to_owned())),
+        _ => Err(format!(
+            "--explain needs the model's key in the {EXPLAIN_KEY_VAR} variable \
+             (any value for a local model that takes none)"
+        )),
+    }
+}
+
+const EXPLAIN_KEY_VAR: &str = "DONKA_EXPLAIN_API_KEY";
 
 /// The Runtime's public key in the installation folder: its images have their own key.
 const RUNTIME_KEY: &str = "runtime-cosign.pub";
@@ -488,3 +757,7 @@ fn demo_bureau() -> Result<(), String> {
             .map_err(|err| err.to_string())
     })
 }
+
+#[cfg(test)]
+#[path = "admin/tests.rs"]
+mod tests;

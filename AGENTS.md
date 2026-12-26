@@ -12,6 +12,8 @@ file and add what is specific to that tool.
    - `docs/engineering/principles.md` — rules for all code;
    - `docs/engineering/backend.md` — `apps/app` and `crates/*` (Rust);
    - `docs/engineering/frontend.md` — `apps/web` (Next.js).
+   - `docs/engineering/service-standard.md` — settings, health routes, logs, request references
+     and error bodies shared with the Runtime, Fieldkit and the CLI;
    - `docs/engineering/references.md` — what we adopted (and refused) from the upstream
      GoRules codebases; check it before inventing a convention.
 2. Read the story (`DNK-<n>` in `docs/backlog/`) in full: why, decisions, acceptance criteria,
@@ -132,6 +134,9 @@ pnpm --dir apps/web build-storybook
 pnpm --dir apps/web test:storybook     # browser setup: docs/engineering/storybook.md
 pnpm --dir apps/web test:e2e           # isolated stack/env: docs/engineering/live-tests.md
 
+# Documentation: every relative link and heading anchor of the Markdown pages
+node scripts/check-links.mjs
+
 # After changing an endpoint: refresh the contract the web client is generated from
 DONKA_UPDATE_OPENAPI=1 cargo test -p donka-app --test api && pnpm --dir apps/web api:generate
 ```
@@ -176,6 +181,7 @@ crates/shared/       cross-cutting code only: clock, pagination, issued tokens (
 crates/storage/      ArtifactStore trait: S3 or local files (object_store), in-memory fake for tests
 crates/release/      releases (frozen versions, semver), environments, deployment outbox and publisher, runtime tokens, production approvals, CI tokens and rules sync
 crates/decision-log/ decision records sent by Runtimes (feed, tokens, encryption, search, replay, redaction, retention purge); requests sent from Fieldkit (intake)
+crates/model/        the customer's language model: one client for explanations and authoring, structured JSON answers
 crates/explain/      plain-language explanations from the customer's LLM endpoint (Messages API or OpenAI-compatible)
 crates/pack/         packs: the pack format (folder or zip), the catalogue, import, duplicate and export of projects
 crates/licence/      licence files: format, Ed25519 signature verified offline, status by day, modules (DNK-77)
@@ -183,6 +189,7 @@ crates/<module>/     one crate per business module
 migrations/          PostgreSQL migrations (sqlx), forward-only; <UTC timestamp>_<what>.sql
 packs/               starter packs: decisions, test scenarios and guides (EN/FR), offered by Studio (DONKA_PACKS_DIR)
 tools/licence-issuer/ `donka-licence`: issues licence files at Donka; never built into the image
+workspace/           every repository in one folder and Donka on one machine: get.sh, donka-local (DNK-108)
 scripts/             repo scripts (engine version drift check, end-to-end release test, image and install checks, offline bundle, post-deploy smoke test, pack import)
 docs/adr/            architecture decision records
 docs/brand/          logo family: marks, lockups, usage rules

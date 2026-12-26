@@ -1,0 +1,39 @@
+[package]
+name = "donka-authoring"
+description = "AI authoring: the project's document library the assistant works from (DNK-110, ADR-013)"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+publish = false
+
+[dependencies]
+base64 = { workspace = true }
+chrono = { workspace = true }
+donka-audit = { workspace = true }
+donka-db = { workspace = true }
+donka-decision = { workspace = true }
+donka-engine = { workspace = true }
+donka-model = { workspace = true }
+donka-project = { workspace = true }
+donka-shared = { workspace = true }
+lopdf = "0.42"
+pdf-extract = "0.12"
+png = "0.18"
+quick-xml = "0.42"
+reqwest = { workspace = true, features = ["multipart"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+sqlx = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+uuid = { workspace = true }
+zip = { workspace = true }
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+flate2 = "1"
+axum = { workspace = true }

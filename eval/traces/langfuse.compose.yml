@@ -1,0 +1,109 @@
+# A throwaway Langfuse for the traces check (DNK-124): the services of Langfuse's own Compose file
+# (github.com/langfuse/langfuse, docker-compose.yml), from Docker Hub, with Donka's MinIO fork in place of
+# Chainguard's MinIO, only the settings this check needs, and a
+# project made at start, whose keys the check sends with its spans. Not for production: the
+# passwords are the published defaults.
+x-langfuse-env: &env
+  NEXTAUTH_URL: http://localhost:3000
+  NEXTAUTH_SECRET: traces-check
+  DATABASE_URL: postgresql://postgres:postgres@postgres:5432/postgres
+  SALT: traces-check
+  ENCRYPTION_KEY: '0000000000000000000000000000000000000000000000000000000000000000'
+  TELEMETRY_ENABLED: 'false'
+  CLICKHOUSE_MIGRATION_URL: clickhouse://clickhouse:9000
+  CLICKHOUSE_URL: http://clickhouse:8123
+  CLICKHOUSE_USER: clickhouse
+  CLICKHOUSE_PASSWORD: clickhouse
+  CLICKHOUSE_CLUSTER_ENABLED: 'false'
+  LANGFUSE_S3_EVENT_UPLOAD_BUCKET: langfuse
+  LANGFUSE_S3_EVENT_UPLOAD_REGION: auto
+  LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: minio
+  LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: miniosecret
+  LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: http://minio:9000
+  LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE: 'true'
+  LANGFUSE_S3_EVENT_UPLOAD_PREFIX: events/
+  LANGFUSE_S3_MEDIA_UPLOAD_BUCKET: langfuse
+  LANGFUSE_S3_MEDIA_UPLOAD_REGION: auto
+  LANGFUSE_S3_MEDIA_UPLOAD_ACCESS_KEY_ID: minio
+  LANGFUSE_S3_MEDIA_UPLOAD_SECRET_ACCESS_KEY: miniosecret
+  LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT: http://minio:9000
+  LANGFUSE_S3_MEDIA_UPLOAD_FORCE_PATH_STYLE: 'true'
+  LANGFUSE_S3_MEDIA_UPLOAD_PREFIX: media/
+  REDIS_HOST: redis
+  REDIS_PORT: '6379'
+  REDIS_AUTH: myredissecret
+  LANGFUSE_INIT_ORG_ID: donka
+  LANGFUSE_INIT_ORG_NAME: Donka
+  LANGFUSE_INIT_PROJECT_ID: traces
+  LANGFUSE_INIT_PROJECT_NAME: Traces check
+  LANGFUSE_INIT_PROJECT_PUBLIC_KEY: pk-lf-traces-check
+  LANGFUSE_INIT_PROJECT_SECRET_KEY: sk-lf-traces-check
+  LANGFUSE_INIT_USER_EMAIL: ci@donka.local
+  LANGFUSE_INIT_USER_NAME: CI
+  LANGFUSE_INIT_USER_PASSWORD: traces-check-password
+
+x-depends: &depends
+  postgres:
+    condition: service_healthy
+  minio-init:
+    condition: service_completed_successfully
+  redis:
+    condition: service_healthy
+  clickhouse:
+    condition: service_healthy
+
+services:
+  langfuse-worker:
+    image: docker.io/langfuse/langfuse-worker:${LANGFUSE_IMAGE_TAG:-4}
+    depends_on: *depends
+    environment: *env
+  langfuse-web:
+    image: docker.io/langfuse/langfuse:${LANGFUSE_IMAGE_TAG:-4}
+    depends_on: *depends
+    ports:
+      - 127.0.0.1:3000:3000
+    environment: *env
+  clickhouse:
+    image: docker.io/clickhouse/clickhouse-server:26.3.62.3
+    user: '101:101'
+    environment:
+      CLICKHOUSE_DB: default
+      CLICKHOUSE_USER: clickhouse
+      CLICKHOUSE_PASSWORD: clickhouse
+    healthcheck:
+      test: wget --no-verbose --tries=1 --spider http://localhost:8123/ping || exit 1
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  # The MinIO fork that Donka's own Compose file uses (docs/engineering/references.md).
+  minio:
+    image: pgsty/silo:RELEASE.2026-10-18T00-00-00Z
+    command: server /data
+    environment:
+      MINIO_ROOT_USER: minio
+      MINIO_ROOT_PASSWORD: miniosecret
+  minio-init:
+    image: pgsty/mc:RELEASE.2026-09-16T00-00-00Z
+    depends_on: [minio]
+    entrypoint: >
+      sh -c "until mc alias set local http://minio:9000 minio miniosecret; do sleep 1; done;
+             mc mb --ignore-existing local/langfuse"
+  redis:
+    image: docker.io/redis:7
+    command: --requirepass myredissecret --maxmemory-policy noeviction
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 3s
+      timeout: 10s
+      retries: 10
+  postgres:
+    image: docker.io/postgres:18-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: postgres
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres']
+      interval: 3s
+      timeout: 3s
+      retries: 10

@@ -32,7 +32,7 @@ mod findings;
 mod scenarios;
 mod testing;
 mod versions;
-pub use compare::{Match, Mismatch};
+pub use compare::{compare, Match, Mismatch};
 pub use findings::{Acknowledgement, Finding, MAX_ACKNOWLEDGEMENT_CHARS};
 pub use scenarios::{check_scenario, Scenario, ScenarioFields, MAX_SCENARIO_NAME_CHARS};
 pub use testing::{TestResult, TestStatus, TestSummary};
@@ -444,7 +444,8 @@ pub fn check_contract(schema: &Option<Value>) -> Result<(), DecisionError> {
     }
 }
 
-fn check_key(key: &str) -> Result<String, DecisionError> {
+/// A decision key as people may write it: trimmed, then checked against [`KEY_PATTERN`].
+pub fn check_key(key: &str) -> Result<String, DecisionError> {
     let key = key.trim();
     let valid = !key.is_empty()
         && key.chars().count() <= MAX_KEY_CHARS

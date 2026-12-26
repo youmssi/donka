@@ -40,7 +40,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
         with:
           components: rustfmt, clippy, llvm-tools-preview
-      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2
+      - uses: taiki-e/install-action@8ec25d6ca4de8cb6c8261af8377a9b9bab4fa112 # v2
         with:
           tool: cargo-llvm-cov@0.9.1,cargo-audit@0.22.2
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
@@ -63,6 +63,7 @@ jobs:
       - run: node --test .quality-gates/scripts/check-rust-coverage.test.mjs
       - run: node --test scripts/candidate-release.test.mjs
       - run: node --test scripts/check-demo.test.mjs
+      - run: node --test scripts/check-guide-screens.test.mjs
       - run: node --test apps/wake/wake.test.mjs
       - run: mkdir -p coverage && cargo llvm-cov --workspace --locked --json --output-path coverage/rust.json
         env:
@@ -222,11 +223,25 @@ jobs:
       # Measured performance (DNK-67), short version, on the demo installation just made: the
       # published targets hold and no measure regressed beyond the margin.
       - run: scripts/check-performance.sh "$DONKA_INSTALL_DIR"
+      # Each service's limits (DNK-117), on the same installation: image sizes, memory at rest and
+      # under load, start times and the largest decision table served. It measures; it fails only
+      # when it cannot measure.
+      - run: scripts/measure-limits.sh "$DONKA_INSTALL_DIR"
+      # Donka on one machine (DNK-108): ./donka-local up --mode demo without questions, from the
+      # images above; the installation above is removed first, it holds the same ports.
+      - name: Donka on one machine
+        run: |
+          (cd "$DONKA_INSTALL_DIR" && docker compose down -v)
+          docker tag ghcr.io/youmssi/donka-studio:ci donka.local/donka-studio:dev
+          docker tag ghcr.io/youmssi/donka-runtime:ci donka.local/donka-runtime:dev
+          scripts/check-local.sh
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: performance
-          path: performance.json
+          path: |
+            performance.json
+            limits.json
           if-no-files-found: ignore
 
   # donka-admin upgrade (DNK-64) against a test registry: unsigned and incompatible releases
@@ -272,8 +287,14 @@ jobs:
 
   # The one-command install: `docker compose --profile full up` with its defaults, then the
   # post-deploy smoke test against it. Images come from the same compose file (bake), cached.
+  # The journeys are split across four runners, each with its own installation; the checks that
+  # need one installation alone (smoke test, CLI templates, rate limits) run on the first.
   install:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     env:
       COMPOSE_FILE: docker-compose.yml:scripts/feature-services.compose.yml
     steps:
@@ -288,7 +309,8 @@ jobs:
           set: |
             app.args.CARGO_FEATURES=development-licence-key
             app.args.SERVICE_VERSION=1.0.0
-            app.cache-from=type=gha
+            app.cache-from=type=gha,scope=app-features
+            app.cache-to=type=gha,mode=max,scope=app-features
             runtime.cache-from=type=gha,scope=runtime
             runtime.cache-to=type=gha,mode=max,scope=runtime
       # The synthetic browser matrix exercises authentication many times; rate-limit edge
@@ -332,6 +354,7 @@ jobs:
           DONKA_E2E_EXPLAIN_STUDIO_URL: http://localhost:8083
           DONKA_E2E_EXPLAIN_SERVICE_URL: http://localhost:8100
       - run: scripts/smoke.sh
+        if: matrix.shard == 1
         env:
           STUDIO_URL: http://localhost:8080
           RUNTIME_URL: http://localhost:8090
@@ -339,6 +362,7 @@ jobs:
           DONKA_SMOKE_PASSWORD: smoke test passphrase
       # Idempotent: a second run reuses the smoke project.
       - run: scripts/smoke.sh
+        if: matrix.shard == 1
         env:
           STUDIO_URL: http://localhost:8080
           RUNTIME_URL: http://localhost:8090
@@ -377,7 +401,7 @@ jobs:
         run: pnpm exec playwright install --with-deps ${{ (github.base_ref == 'main' || github.ref == 'refs/heads/main') && 'chromium firefox webkit' || 'chromium' }}
       - name: Live feature journeys
         working-directory: apps/web
-        run: pnpm run ${{ (github.base_ref == 'main' || github.ref == 'refs/heads/main') && 'test:e2e:release' || 'test:e2e' }}
+        run: pnpm run ${{ (github.base_ref == 'main' || github.ref == 'refs/heads/main') && 'test:e2e:release' || 'test:e2e' }} --shard=${{ matrix.shard }}/4
         env:
           DONKA_E2E_BASE_URL: http://localhost:8080
           DONKA_E2E_RUNTIME_URL: http://localhost:8090
@@ -393,7 +417,17 @@ jobs:
           DONKA_E2E_CLI_DIR: ${{ github.workspace }}/.feature-cli
           DONKA_E2E_OIDC: 'true'
           DONKA_E2E_OIDC_BASE_URL: http://localhost:8084
+          # The how-to guides' screens, in English and French (DNK-115); a release attaches them.
+          DONKA_GUIDE_SHOTS: ${{ runner.temp }}/guide-screens
+      # Each runner takes the screens of its own journeys; the guide-screens job puts them together.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: guide-screens-${{ matrix.shard }}
+          path: ${{ runner.temp }}/guide-screens
+          retention-days: 1
+          if-no-files-found: ignore
       - name: Packaged CLI templates against real Studio
+        if: matrix.shard == 1
         run: node scripts/test-cli-templates.mjs
         env:
           DONKA_E2E_BASE_URL: http://localhost:8080
@@ -401,6 +435,7 @@ jobs:
           DONKA_E2E_ADMIN_PASSWORD: smoke test passphrase
           DONKA_E2E_CLI_DIR: ${{ github.workspace }}/.feature-cli
       - name: Restart isolated Studio with small authentication limits
+        if: matrix.shard == 1
         run: |
           printf '%s\n' \
             'DONKA_SIGN_IN_RATE_LIMIT=2' \
@@ -413,6 +448,7 @@ jobs:
           done
           exit 1
       - name: Live authentication rate limits
+        if: matrix.shard == 1
         working-directory: apps/web
         run: pnpm run ${{ (github.base_ref == 'main' || github.ref == 'refs/heads/main') && 'test:e2e:security:release' || 'test:e2e:security' }}
         env:
@@ -427,7 +463,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
-          name: feature-browser-failures
+          name: feature-browser-failures-${{ matrix.shard }}
           path: |
             apps/web/playwright-report
             apps/web/playwright-report-security
@@ -530,3 +566,23 @@ jobs:
       - name: Logs
         if: failure()
         run: tail -n 100 studio.log runtime.log bureau.log demo-bureau.log
+
+  # The how-to guides' screens (DNK-115) from the four runners, checked in English and French;
+  # a release attaches this artifact (images.yml).
+  guide-screens:
+    needs: install
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: guide-screens-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/guide-screens
+      - name: Guide screens
+        run: node scripts/check-guide-screens.mjs "$RUNNER_TEMP/guide-screens" "$GITHUB_SHA"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: guide-screens
+          path: ${{ runner.temp }}/guide-screens
+          retention-days: 30

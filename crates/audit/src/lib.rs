@@ -162,6 +162,100 @@ pub enum Action {
     #[serde(rename = "intake_request.viewed")]
     #[sqlx(rename = "intake_request.viewed")]
     IntakeRequestViewed,
+    /// Call-back numbers left on intake requests were erased after their delay (DNK-80); no
+    /// actor.
+    #[serde(rename = "intake_callbacks.erased")]
+    #[sqlx(rename = "intake_callbacks.erased")]
+    IntakeCallbacksErased,
+    /// A request was given to a member, or to nobody (DNK-81).
+    #[serde(rename = "intake_request.assigned")]
+    #[sqlx(rename = "intake_request.assigned")]
+    IntakeRequestAssigned,
+    #[serde(rename = "intake_request.status_changed")]
+    #[sqlx(rename = "intake_request.status_changed")]
+    IntakeRequestStatusChanged,
+    #[serde(rename = "intake_call.logged")]
+    #[sqlx(rename = "intake_call.logged")]
+    IntakeCallLogged,
+    #[serde(rename = "intake_rule.created")]
+    #[sqlx(rename = "intake_rule.created")]
+    IntakeRuleCreated,
+    #[serde(rename = "intake_rule.removed")]
+    #[sqlx(rename = "intake_rule.removed")]
+    IntakeRuleRemoved,
+    /// An owner set how a product's requests are verified at the branch (DNK-82).
+    #[serde(rename = "verification_settings.changed")]
+    #[sqlx(rename = "verification_settings.changed")]
+    VerificationSettingsChanged,
+    /// An officer looked a customer up in the core banking system for a request (DNK-82).
+    #[serde(rename = "intake_customer.looked_up")]
+    #[sqlx(rename = "intake_customer.looked_up")]
+    IntakeCustomerLookedUp,
+    /// An officer recorded which documents a request has, with their expiry dates (DNK-82).
+    #[serde(rename = "intake_documents.recorded")]
+    #[sqlx(rename = "intake_documents.recorded")]
+    IntakeDocumentsRecorded,
+    /// The release evaluated a request's verified values, after its screening (DNK-82).
+    #[serde(rename = "intake_request.verified")]
+    #[sqlx(rename = "intake_request.verified")]
+    IntakeRequestVerified,
+    /// The screening found a match: the request goes to compliance (DNK-82).
+    #[serde(rename = "intake_request.screening_hit")]
+    #[sqlx(rename = "intake_request.screening_hit")]
+    IntakeScreeningHit,
+    /// An officer overrode a request's verified result, with a reason (DNK-82).
+    #[serde(rename = "intake_request.overridden")]
+    #[sqlx(rename = "intake_request.overridden")]
+    IntakeRequestOverridden,
+    /// A second person confirmed an override (DNK-82).
+    #[serde(rename = "intake_override.confirmed")]
+    #[sqlx(rename = "intake_override.confirmed")]
+    IntakeOverrideConfirmed,
+    /// Someone exported a request's pre-assessment sheet (DNK-82).
+    #[serde(rename = "intake_sheet.exported")]
+    #[sqlx(rename = "intake_sheet.exported")]
+    IntakeSheetExported,
+    /// A document was added to the project's library, or a new version of it (DNK-110).
+    #[serde(rename = "authoring_document.uploaded")]
+    #[sqlx(rename = "authoring_document.uploaded")]
+    DocumentUploaded,
+    /// Someone read a document of the library (they can be confidential, DNK-110).
+    #[serde(rename = "authoring_document.read")]
+    #[sqlx(rename = "authoring_document.read")]
+    DocumentRead,
+    /// An owner removed a document and its versions (DNK-110).
+    #[serde(rename = "authoring_document.deleted")]
+    #[sqlx(rename = "authoring_document.deleted")]
+    DocumentDeleted,
+    /// An editor asked the assistant to draft a proposal from documents (DNK-111).
+    #[serde(rename = "authoring_proposal.requested")]
+    #[sqlx(rename = "authoring_proposal.requested")]
+    ProposalRequested,
+    /// An editor took all or part of a proposal into a decision's draft (DNK-111).
+    #[serde(rename = "authoring_proposal.accepted")]
+    #[sqlx(rename = "authoring_proposal.accepted")]
+    ProposalAccepted,
+    /// An editor discarded a proposal (DNK-111).
+    #[serde(rename = "authoring_proposal.discarded")]
+    #[sqlx(rename = "authoring_proposal.discarded")]
+    ProposalDiscarded,
+    /// An editor had the documents read section by section; they went to the model (DNK-122).
+    #[serde(rename = "authoring_reading.requested")]
+    #[sqlx(rename = "authoring_reading.requested")]
+    ReadingRequested,
+    /// An editor confirmed the data a reading found, which become an input contract (DNK-122).
+    #[serde(rename = "authoring_reading.confirmed")]
+    #[sqlx(rename = "authoring_reading.confirmed")]
+    ReadingConfirmed,
+    /// An editor had a confirmed reading's rules grouped into decisions and each drafted; the
+    /// documents went to the model (DNK-123).
+    #[serde(rename = "authoring_reading.planned")]
+    #[sqlx(rename = "authoring_reading.planned")]
+    ReadingPlanned,
+    /// A member asked the assistant about a decision; the documents went with the question (DNK-112).
+    #[serde(rename = "authoring_conversation.asked")]
+    #[sqlx(rename = "authoring_conversation.asked")]
+    ConversationAsked,
     /// Records older than the retention period were deleted; no actor.
     #[serde(rename = "decision_log.purged")]
     #[sqlx(rename = "decision_log.purged")]
@@ -314,6 +408,30 @@ impl Action {
             Self::DecisionRecordsAggregated => "decision_records.aggregated",
             Self::DecisionRecordReplayed => "decision_record.replayed",
             Self::IntakeRequestViewed => "intake_request.viewed",
+            Self::IntakeCallbacksErased => "intake_callbacks.erased",
+            Self::IntakeRequestAssigned => "intake_request.assigned",
+            Self::IntakeRequestStatusChanged => "intake_request.status_changed",
+            Self::IntakeCallLogged => "intake_call.logged",
+            Self::IntakeRuleCreated => "intake_rule.created",
+            Self::IntakeRuleRemoved => "intake_rule.removed",
+            Self::VerificationSettingsChanged => "verification_settings.changed",
+            Self::IntakeCustomerLookedUp => "intake_customer.looked_up",
+            Self::IntakeDocumentsRecorded => "intake_documents.recorded",
+            Self::IntakeRequestVerified => "intake_request.verified",
+            Self::IntakeScreeningHit => "intake_request.screening_hit",
+            Self::IntakeRequestOverridden => "intake_request.overridden",
+            Self::IntakeOverrideConfirmed => "intake_override.confirmed",
+            Self::IntakeSheetExported => "intake_sheet.exported",
+            Self::DocumentUploaded => "authoring_document.uploaded",
+            Self::DocumentRead => "authoring_document.read",
+            Self::DocumentDeleted => "authoring_document.deleted",
+            Self::ProposalRequested => "authoring_proposal.requested",
+            Self::ProposalAccepted => "authoring_proposal.accepted",
+            Self::ProposalDiscarded => "authoring_proposal.discarded",
+            Self::ReadingRequested => "authoring_reading.requested",
+            Self::ReadingConfirmed => "authoring_reading.confirmed",
+            Self::ReadingPlanned => "authoring_reading.planned",
+            Self::ConversationAsked => "authoring_conversation.asked",
             Self::DecisionLogPurged => "decision_log.purged",
             Self::DecisionLogResealed => "decision_log.resealed",
             Self::DecisionLogSettingsUpdated => "decision_log.settings_updated",

@@ -13,10 +13,12 @@ donka-audit = { workspace = true }
 donka-db = { workspace = true }
 donka-engine = { workspace = true }
 donka-identity = { workspace = true }
+donka-mail = { workspace = true }
 donka-project = { workspace = true }
 donka-release = { workspace = true }
 donka-shared = { workspace = true }
 hmac = { workspace = true }
+reqwest = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 sha2 = { workspace = true }

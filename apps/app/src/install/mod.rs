@@ -46,6 +46,10 @@ const LICENCE: &str = "licence.json";
 const DEMO_CONNECTOR_SECRET: &str = "BUREAU_API_KEY";
 /// The demo's fake bureau, the one host its connector secret may be sent to.
 const DEMO_CONNECTOR_HOST: &str = "demo-bureau";
+/// The Compose profile of the Docling service that reads scans and tables (DNK-121).
+const DOCUMENT_READER: &str = "documents";
+/// Where Studio reaches it inside the installation.
+const DOCUMENT_READER_URL: &str = "http://docling:5001";
 
 /// `donka.yaml`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -75,6 +79,10 @@ pub struct Installation {
     /// No internet access: Studio never checks for new releases.
     #[serde(default)]
     pub offline: bool,
+    /// A Docling service reads scanned procedures, pictures of pages and tables for the
+    /// authoring library (DNK-121): the `documents` Compose profile, about 4.4 GB of image.
+    #[serde(default)]
+    pub document_reader: bool,
     /// The weekly window of unattended upgrades (staging and demo only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub auto_upgrade: Option<Window>,
@@ -216,6 +224,7 @@ impl Installation {
             licence: false,
             demo: false,
             offline: false,
+            document_reader: false,
             auto_upgrade: None,
             modules: None,
             connector_secrets: Vec::new(),
@@ -709,10 +718,14 @@ fn env_file(installation: &Installation) -> String {
         "DONKA_PUBLISH_ADDRESS={}",
         publish_for_compose(&i.publish_address)
     ));
-    let profiles: Vec<&str> = [(i.demo, "demo"), (i.auto_upgrade.is_some(), UPGRADER)]
-        .into_iter()
-        .filter_map(|(on, profile)| on.then_some(profile))
-        .collect();
+    let profiles: Vec<&str> = [
+        (i.demo, "demo"),
+        (i.document_reader, DOCUMENT_READER),
+        (i.auto_upgrade.is_some(), UPGRADER),
+    ]
+    .into_iter()
+    .filter_map(|(on, profile)| on.then_some(profile))
+    .collect();
     if !profiles.is_empty() {
         lines.push(format!("COMPOSE_PROFILES={}", profiles.join(",")));
     }
@@ -791,6 +804,9 @@ fn env_file(installation: &Installation) -> String {
     }
     if i.offline {
         lines.push("DONKA_UPDATE_CHECK=false".to_owned());
+    }
+    if i.document_reader {
+        lines.push(format!("DONKA_DOCUMENT_READER_URL={DOCUMENT_READER_URL}"));
     }
     if let Some(window) = &i.auto_upgrade {
         lines.push(format!("DONKA_AUTO_UPGRADE_WINDOW={window}"));

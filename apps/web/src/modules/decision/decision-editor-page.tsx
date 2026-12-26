@@ -25,6 +25,7 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTi
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { Link } from '@/i18n/navigation';
+import { AssistantSheet } from '@/modules/authoring';
 import { projectHome, ProjectFrame, type Project } from '@/modules/project';
 
 import { canEditDecisions } from './decisions-page';
@@ -42,6 +43,7 @@ import { RefusedConnectors } from './refused-connectors';
 import { openFindings, TableChecksSheet } from './table-findings';
 import { useDecision, useDecisionList, useDecisionSaved } from './useDecisions';
 import { useDraft, type DraftStatus } from './useDraft';
+import { PlaygroundSheet } from './playground-sheet';
 import type { SimulatorRun } from './jdm-graph';
 import { jsonText, ScenarioDialog } from './scenario-dialog';
 import { useEditorTour } from './editor-tour';
@@ -157,6 +159,21 @@ function Editor({ project, decision, others }: { project: Project; decision: Dec
   const onGraphReady = useCallback(() => setGraphReady(true), []);
   useEditorTour(graphReady);
 
+  // The assistant (DNK-111): a proposal's graph is saved by the server at the revision the
+  // editor shows, after its own edits are saved; the editor then reloads the draft.
+  const assistantDecision = useMemo(() => ({ key: decision.key, graph: draft.graph }), [decision.key, draft.graph]);
+  const { settle, currentRevision, loadTheirs } = draft;
+  const prepareForProposal = useCallback(
+    async () => ((await settle()) ? currentRevision() : null),
+    [settle, currentRevision],
+  );
+  const onProposalAccepted = useCallback(
+    (proposal: { taken?: { graph: boolean } | null }) => {
+      if (proposal.taken?.graph) void loadTheirs();
+    },
+    [loadTheirs],
+  );
+
   const simulate = useCallback(
     (graph: unknown, context: unknown) => simulateDecision(project.id, decision.id, graph, context),
     [project.id, decision.id],
@@ -174,6 +191,18 @@ function Editor({ project, decision, others }: { project: Project; decision: Dec
           <SaveStatus status={draft.status} onRetry={draft.retry} />
         </span>
         <div className="ml-auto flex flex-wrap items-center gap-2">
+          <span className="inline-flex">
+            <PlaygroundSheet project={project} decision={decision} graph={draft.graph} />
+          </span>
+          <span className="inline-flex">
+            <AssistantSheet
+              project={project}
+              decision={assistantDecision}
+              editable={editable}
+              prepare={prepareForProposal}
+              onAccepted={onProposalAccepted}
+            />
+          </span>
           <span data-tour="editor-fields" className="inline-flex">
             <InputFieldsSheet
               graph={draft.graph}

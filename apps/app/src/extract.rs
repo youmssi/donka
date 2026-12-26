@@ -235,3 +235,47 @@ async fn path_id(parts: &mut Parts, state: &AppState, name: &str) -> Option<Uuid
         .ok()?;
     params.get(name).and_then(|id| Uuid::parse_str(id).ok())
 }
+
+/// The library document in the `{document_id}` path segment; a malformed id is
+/// `404 DOCUMENT_NOT_FOUND`.
+pub struct DocumentId(pub Uuid);
+
+impl FromRequestParts<AppState> for DocumentId {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, ApiError> {
+        path_id(parts, state, "document_id")
+            .await
+            .map(Self)
+            .ok_or(ApiError::DocumentNotFound)
+    }
+}
+
+/// The proposal in the `{proposal_id}` path segment; a malformed id is
+/// `404 PROPOSAL_NOT_FOUND`.
+pub struct ProposalId(pub Uuid);
+
+impl FromRequestParts<AppState> for ProposalId {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, ApiError> {
+        path_id(parts, state, "proposal_id")
+            .await
+            .map(Self)
+            .ok_or(ApiError::ProposalNotFound)
+    }
+}
+
+/// The `reading_id` of the path (DNK-122); a malformed one reads as not found.
+pub struct ReadingId(pub Uuid);
+
+impl FromRequestParts<AppState> for ReadingId {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, ApiError> {
+        path_id(parts, state, "reading_id")
+            .await
+            .map(Self)
+            .ok_or(ApiError::ReadingNotFound)
+    }
+}

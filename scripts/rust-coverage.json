@@ -1,8 +1,24 @@
 {
   "minimumLinePercent": 70,
   "modules": [
+    "apps/app/src/auth.rs",
+    "apps/app/src/config",
+    "apps/app/src/config.rs",
+    "apps/app/src/error",
+    "apps/app/src/error.rs",
+    "apps/app/src/extract.rs",
+    "apps/app/src/install",
+    "apps/app/src/lib.rs",
+    "apps/app/src/licence.rs",
+    "apps/app/src/load.rs",
+    "apps/app/src/rate_limit.rs",
+    "apps/app/src/request_id.rs",
+    "apps/app/src/reseal.rs",
+    "apps/app/src/routes",
+    "apps/app/src/updates.rs",
     "crates/analysis/src",
     "crates/audit/src",
+    "crates/authoring/src",
     "crates/decision-log/src",
     "crates/decision/src",
     "crates/engine/src",
@@ -10,9 +26,12 @@
     "crates/identity/src",
     "crates/installation/src",
     "crates/licence/src",
+    "crates/mail/src",
+    "crates/model/src",
     "crates/pack/src",
     "crates/project/src",
     "crates/release/src",
-    "crates/shared/src/pdf.rs"
+    "crates/shared/src",
+    "crates/storage/src"
   ]
 }

@@ -14,6 +14,9 @@
 | [010](010-fieldkit-stands-alone.md) | Fieldkit stands alone: forms from Fieldkit, a JSON Schema file or a Donka release; responses to Fieldkit, a webhook or Donka |
 | [011](011-fieldkit-portal.md) | A Fieldkit portal per organisation on its own domain; catalogue published from Studio; one question per screen or pages; Fieldkit's own theme and the organisation's brand |
 | [012](012-fieldkit-accounts-on-better-auth.md) | Fieldkit form owners' accounts and workspaces on Better Auth, with Argon2id; session tokens not hashed, unlike Studio |
+| [013](013-ai-authoring-grounded-proposals.md) | AI authoring proposes grounded, engine-checked changes that the owner accepts; Ollama or a paid API on one model setting |
+| [014](014-verification-through-the-runtime.md) | Studio verifies a request at the branch through the environment's Runtime, with a token it issues; every connector call stays in the Runtime |
+| [015](015-authoring-pipeline-and-tooling.md) | Authoring reads documents, agrees the data, finds rules section by section and drafts each decision; Docling and a vision model as optional readers, the AI SDK for streaming, OpenTelemetry for tracing, no bundled gateway or tracing stack |
 
 ## Product decisions (signed off 2026-09-28)
 

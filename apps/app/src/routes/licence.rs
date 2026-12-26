@@ -29,6 +29,7 @@ pub enum LicensedModule {
     Explain,
     Connectors,
     Analysis,
+    Authoring,
 }
 
 impl From<Module> for LicensedModule {
@@ -37,6 +38,7 @@ impl From<Module> for LicensedModule {
             Module::Explain => Self::Explain,
             Module::Connectors => Self::Connectors,
             Module::Analysis => Self::Analysis,
+            Module::Authoring => Self::Authoring,
         }
     }
 }

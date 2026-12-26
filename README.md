@@ -3,11 +3,13 @@
 <h1 align="center">Donka Studio</h1>
 
 <p align="center">
-    Build, test, approve and release decisions, then explain every one of them
+    The business rules management system: build, test, approve and release decisions, then explain every one of them
 </p>
 
 <p align="center">
     <a href="https://github.com/youmssi/donka/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/youmssi/donka/ci.yml?branch=develop&label=CI" alt="CI"/></a>
+    <a href="https://github.com/youmssi/donka/releases/latest"><img src="https://img.shields.io/github/v/release/youmssi/donka?label=release" alt="Latest release"/></a>
+    <a href="https://scorecard.dev/viewer/?uri=github.com/youmssi/donka"><img src="https://api.securityscorecards.dev/projects/github.com/youmssi/donka/badge" alt="OpenSSF Scorecard"/></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-proprietary-555" alt="License: proprietary"/></a>
     <img src="https://img.shields.io/badge/rust-stable-b7410e?logo=rust&logoColor=white" alt="Rust stable"/>
     <img src="https://img.shields.io/badge/Next.js-static%20export-000?logo=nextdotjs&logoColor=white" alt="Next.js static export"/>
@@ -17,27 +19,32 @@
 </p>
 
 <p align="center">
+    <a href="https://github.com/youmssi/donka-docs">Documentation</a> ·
     <a href="docs/ARCHITECTURE.md">Architecture</a> ·
     <a href="docs/ROADMAP.md">Roadmap</a> ·
     <a href="docs/backlog/stage-1.md">Backlog</a> ·
     <a href="docs/adr/README.md">Decisions</a> ·
-    <a href="CONTRIBUTING.md">Contributing</a>
+    <a href="CONTRIBUTING.md">Contributing</a> ·
+    <a href="SECURITY.md">Security</a>
 </p>
 
 ## Introduction
 
-Donka is a decision management platform for teams that manage business rules. They build rules
-visually, test them, get them approved by a second person and release them to a Runtime that
-customer systems call. Every production decision can be found, explained in plain language and
-replayed.
+Donka is a business rules management system (BRMS), and Donka Studio is where the rules live.
+Teams model their rules visually as decision graphs, tables and expressions, test them on
+scenarios, version and compare them, have each production release approved by a second person,
+and deploy it. Every decision served afterwards can be found, explained in plain language and
+replayed against the release that made it.
 
-Credit scoring and risk at banks and microfinance lenders are the first use cases. The same
-workflow also supports insurance eligibility, mobile-money limits, order discounts and public
-services: JSON goes in, rules decide, and JSON comes out.
+A rule takes JSON in and gives JSON out, so Studio belongs to no single trade: eligibility,
+pricing, limits, routing or compliance checks follow the same workflow. Banking risk and credit
+is where Donka is applied first, when Studio works with the
+[Donka Runtime](https://github.com/youmssi/donka-runtime),
+[donka-scorecard](https://github.com/youmssi/donka-scorecard),
+[Fieldkit](https://github.com/youmssi/fieldkit) and the [starter packs](packs/README.md).
 
-Donka Studio is the control plane: the web app where that work happens and the service behind
-it. It is self-hosted, one installation per customer, and built on the open-source
-[ZEN engine](https://github.com/gorules/zen) (MIT).
+Studio is self-hosted, one installation per organisation: a web app and the service behind it,
+built on the open-source [ZEN engine](https://github.com/gorules/zen) (MIT).
 
 ## Features
 
@@ -60,27 +67,79 @@ it. It is self-hosted, one installation per customer, and built on the open-sour
 - **Audit log**: every change, by whom and when, filterable and exportable to CSV
 - **CI/CD**: pipelines pull release artifacts with read-only CI tokens and the
   [Donka CLI](https://github.com/youmssi/donka-cli)
+- **Drafting from documents**: a document library per project, scanned pages included; the
+  assistant reads a policy section by section, agrees the data with you, groups the rules into
+  decisions and drafts each one, checked by the engine before you accept any of it (Ollama or a
+  paid API, [measured per model](docs/authoring-accuracy.md))
+- **Playground**: a form, the rules and a proposal side by side, with the applicants a change
+  swaps in or out
+- **Packs**: start a project from a ready-made decision (retail credit, KYC risk rating,
+  mobile-money limits, SME treasury) or from a scorecard built with
+  [donka-scorecard](https://github.com/youmssi/donka-scorecard)
+- **Effective dates and impact**: schedule a policy for a date, see which past applicants a
+  change affects, and watch the decision mix and population stability after release
+- **Requests and follow-up**: pre-qualification from a [Fieldkit](https://github.com/youmssi/fieldkit)
+  form, assigned to branch staff, verified, with every call logged
+- **People's rights**: find, report on and anonymise one person's decisions, and review a
+  contested decision
+- **Sign-in**: the organisation's identity provider (OIDC) or a password with a second step
 
-## How the pieces fit
+## How Studio fits
 
-```
-Request ───▶ Fieldkit form ─▶ Customer backend ──evaluate──▶ Donka Runtime ──▶ external APIs
-                                                                 ▲    │
-                                             poll + hot reload   │    │ decision log (async)
-                                                                 │    ▼
-                                                   Release storage ◀── Donka Studio (this repo)
-                                                   (MinIO / S3)        web + app + Postgres
-                                                         │
-                                                         └──▶ CI/CD pipelines (Donka CLI)
+Studio is the control plane. It never answers your systems' requests itself: it publishes
+signed releases, which the Runtime serves, and it receives what the Runtime decided.
+
+```mermaid
+flowchart LR
+    subgraph studio["Donka Studio · this repository"]
+        web["Web app<br/>Next.js"] --> api["API and jobs<br/>Rust · Axum"]
+        api --> db[("PostgreSQL")]
+    end
+    scorecard["donka-scorecard"] -- "pack" --> studio
+    studio -- "signed releases" --> store[("Release storage<br/>S3 · MinIO · folder")]
+    store -- "hot reload" --> runtime["Donka Runtime"]
+    runtime -- "decision log" --> studio
+    systems["Your systems"] -- "evaluate" --> runtime
+    cli["Donka CLI"] -- "pulls releases<br/>and contracts" --> studio
+    fieldkit["Fieldkit<br/>(optional)"] -- "contract,<br/>follow-up requests" --> studio
+    fieldkit -- "evaluate" --> runtime
+    style studio fill:#e8eef7,stroke:#1d4f91,stroke-width:2px
 ```
 
 | Repository | What it is |
 | --- | --- |
 | **youmssi/donka** (this repo) | Studio: authoring, tests, releases, approvals, audit, decision log, explanations |
-| [youmssi/donka-runtime](https://github.com/youmssi/donka-runtime) | Serves decisions from published releases (fork of `gorules/agent-public`, MIT) |
-| [youmssi/donka-cli](https://github.com/youmssi/donka-cli) | Pulls releases into CI/CD pipelines (fork of `gorules/cli`, MIT) |
+| [youmssi/donka-runtime](https://github.com/youmssi/donka-runtime) | The decision service your systems call; serves published releases (fork of `gorules/agent-public`, MIT) |
+| [youmssi/donka-cli](https://github.com/youmssi/donka-cli) | Pulls releases and input contracts into CI/CD pipelines (fork of `gorules/cli`, MIT) |
+| [youmssi/fieldkit](https://github.com/youmssi/fieldkit) | A standalone form tool that can also put a Studio release's questions online |
+| [youmssi/donka-scorecard](https://github.com/youmssi/donka-scorecard) | Builds a statistical scorecard and exports it as a pack Studio imports |
+| [youmssi/donka-docs](https://github.com/youmssi/donka-docs) | The product documentation, built for each release |
+
+## Stack
+
+| Part | Technology |
+| --- | --- |
+| API and background jobs | Rust (stable), Axum 0.8, Tokio, SQLx 0.9 |
+| Rules engine | [ZEN engine](https://github.com/gorules/zen) 2.1.6, the same version as the Runtime |
+| Database | PostgreSQL 18, decision records encrypted at rest |
+| Web app | Next.js 16 (static export, served by the API on one origin), React 19, TanStack Form and Query, Tailwind CSS 4, shadcn/ui on Radix, next-intl (English, French) |
+| Rule editor | JDM editor, a maintained fork |
+| Drafting assistant | AI SDK 7, with Ollama on the server or a paid API |
+| Release storage | S3 or an S3-compatible store (MinIO, Ceph), or a folder on one server |
+| Sign-in | OpenID Connect, or a password with a second step |
+| Observability | tracing, OpenTelemetry over OTLP |
+| Tests | cargo test, Vitest, Playwright on the running stack, Storybook |
 
 ## Install
+
+**Everything on your machine, in two commands** (Studio, the Runtime and Fieldkit, connected,
+with a language model on the machine or a paid API): [Donka on your machine](docs/local.md)
+([français](docs/local.fr.md)).
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/youmssi/donka/develop/workspace/get.sh | bash
+cd donka-workspace && ./donka-local
+```
 
 Studio, a Runtime, PostgreSQL and MinIO on one server, with defaults that work out of the box:
 
@@ -132,6 +191,10 @@ curl -s -b jar -X POST localhost:8080/api/v1/simulate -H 'x-donka-csrf: 1' \
 
 ## Documentation
 
+The product documentation, for the teams that evaluate, integrate and run Donka (get started,
+integrate, operate, security answers, generated API and CLI references, in English and French),
+is built for each release from these pages in [donka-docs](https://github.com/youmssi/donka-docs).
+
 | Page | What it covers |
 | --- | --- |
 | [Install and operate](docs/install.md) · [Installer et exploiter](docs/install.fr.md) | Docker Compose install, smoke test, backups, upgrades, secrets |
@@ -141,6 +204,8 @@ curl -s -b jar -X POST localhost:8080/api/v1/simulate -H 'x-donka-csrf: 1' \
 | [Decision-log feed](docs/decision-log-feed.md) | How Runtimes send decisions to Studio |
 | [Live demo runbook](docs/live-demo.md) | Setting up and operating the public demo on free plans, stage by stage |
 | [Performance](docs/performance.md) · [Performance (FR)](docs/performance.fr.md) | Load-test targets, results and how to reproduce them |
+| [Limits](docs/limits.md) · [Limites (FR)](docs/limits.fr.md) | Image size, start, memory and the largest decision, measured, and what can be raised |
+| [Authoring accuracy](docs/authoring-accuracy.md) · [Précision de l'aide à l'écriture (FR)](docs/authoring-accuracy.fr.md) | How well a model drafts rules from a policy, how it is measured, and the results |
 | [Threat model](docs/security/threat-model.md) · [Security policy](SECURITY.md) | Threats, mitigations and open items; how to report a vulnerability |
 | [Rules sync](docs/rules-sync.md) | How CI pipelines pull release artifacts |
 | [Engineering guides](docs/engineering/) | Principles, backend and frontend conventions |
@@ -160,6 +225,7 @@ Read [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md) first. Each s
 cargo fmt --all --check && cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked                      # integration tests need DATABASE_URL
 pnpm --dir apps/web lint && pnpm --dir apps/web typecheck && pnpm --dir apps/web test
+node scripts/check-links.mjs                         # every relative link and heading of the docs
 ```
 
 ## License

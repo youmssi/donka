@@ -616,3 +616,351 @@ async fn an_analysis_that_cannot_answer_says_why_before_opening_a_record(db: PgP
         "APPROVAL_NOT_FOUND",
     );
 }
+
+/// Three production decisions of `limit` (two above the threshold, one below), and a pending
+/// approval of a release whose `limit` is `content`. Returns the owner's session, the project,
+/// the approval and the time the records were made.
+async fn pending_with_records(
+    app: &TestApp,
+    content: Value,
+) -> (String, String, String, DateTime<Utc>) {
+    let (admin, _alan, p, live, decision) = in_production(app).await;
+    outcome_field(app, &admin, &p).await;
+    let at = now(app);
+    let token = production_token(app, &admin).await;
+    let batch = json!([
+        record(&p, &live, at, 12, 10),
+        record(&p, &live, at + Duration::seconds(1), 42, 10),
+        record(&p, &live, at + Duration::seconds(2), 5, 0),
+    ]);
+    let receipt = feed(app, &token, batch).await;
+    assert_eq!(receipt.body["accepted"], 3, "{}", receipt.body);
+    let saved = call(
+        app,
+        "PUT",
+        &format!("/projects/{p}/decisions/{decision}"),
+        Some(json!({ "content": content, "revision": 1 })),
+        &admin,
+    )
+    .await;
+    assert_eq!(saved.status, StatusCode::OK, "{}", saved.body);
+    let candidate = stage(app, &admin, &p, &decision, 2, "Proposal").await;
+    let asked = request_approval(app, &admin, &p, &candidate).await;
+    assert_eq!(asked.status, StatusCode::CREATED, "{}", asked.body);
+    let approval = asked.body["id"].as_str().unwrap().to_owned();
+    (admin, p, approval, at)
+}
+
+#[sqlx::test(migrator = "donka_db::MIGRATOR")]
+async fn a_second_run_waits_its_turn_and_a_waiting_run_can_be_cancelled(db: PgPool) {
+    let app = with_database(db.clone());
+    let (admin, p, approval, at) = pending_with_records(&app, proposed()).await;
+    let period = (at - Duration::hours(1), at + Duration::hours(1));
+
+    // A first run, then held as if it were still reading: the project's one slot is taken.
+    let first = start(&app, &admin, &p, &approval, "limit", period.0, period.1).await;
+    let first = first.body["id"].as_str().unwrap().to_owned();
+    assert_eq!(
+        settled(&app, &admin, &p, &first).await["status"],
+        "succeeded"
+    );
+    sqlx::query("UPDATE analysis_jobs SET status='running' WHERE id=$1::uuid")
+        .bind(&first)
+        .execute(&db)
+        .await
+        .unwrap();
+
+    // The second waits: queued, nothing read, however long it is asked.
+    let second = start(&app, &admin, &p, &approval, "limit", period.0, period.1).await;
+    assert_eq!(second.status, StatusCode::ACCEPTED, "{}", second.body);
+    let second = second.body["id"].as_str().unwrap().to_owned();
+    tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+    let waiting = call(
+        &app,
+        "GET",
+        &format!("/projects/{p}/analysis/{second}"),
+        None,
+        &admin,
+    )
+    .await;
+    assert_eq!(waiting.body["status"], "queued", "{}", waiting.body);
+    assert_eq!(waiting.body["recordsRead"], 0, "{}", waiting.body);
+
+    // Cancelled while it waits: it stops without opening a record, and says so in the audit.
+    let cancelled = call(
+        &app,
+        "POST",
+        &format!("/projects/{p}/analysis/{second}/cancel"),
+        None,
+        &admin,
+    )
+    .await;
+    assert_eq!(cancelled.status, StatusCode::OK, "{}", cancelled.body);
+    let stopped = settled(&app, &admin, &p, &second).await;
+    assert_eq!(stopped["status"], "cancelled", "{stopped}");
+    assert_eq!(stopped["recordsRead"], 0, "{stopped}");
+    let completed = audit_of(&app, &admin, &p, "analysis.run_completed").await;
+    let details: Vec<_> = completed["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|item| item["details"].clone())
+        .collect();
+    assert!(
+        details.iter().any(|d| d["jobId"] == json!(second)
+            && d["status"] == "cancelled"
+            && d["recordsRead"] == 0),
+        "{completed}"
+    );
+
+    // Once the slot is free again, the next run reads every record and reports its progress.
+    sqlx::query("UPDATE analysis_jobs SET status='succeeded' WHERE id=$1::uuid")
+        .bind(&first)
+        .execute(&db)
+        .await
+        .unwrap();
+    let third = start(&app, &admin, &p, &approval, "limit", period.0, period.1).await;
+    let third = third.body["id"].as_str().unwrap().to_owned();
+    let done = settled(&app, &admin, &p, &third).await;
+    assert_eq!(done["status"], "succeeded", "{done}");
+    assert_eq!(done["recordsRead"], 3, "{done}");
+}
+
+#[sqlx::test(migrator = "donka_db::MIGRATOR")]
+async fn records_the_proposal_cannot_take_are_counted_by_reason(db: PgPool) {
+    let app = with_database(db);
+    // The proposal asks for an income the recorded requests never had.
+    let mut content = proposed();
+    let input = content["nodes"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|node| node["type"] == "inputNode")
+        .unwrap();
+    input["content"] = json!({ "schema": json!({
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "required": ["input", "income"],
+        "properties": { "input": { "type": "number" }, "income": { "type": "number" } }
+    }).to_string() });
+    let (admin, p, approval, at) = pending_with_records(&app, content).await;
+
+    let queued = start(
+        &app,
+        &admin,
+        &p,
+        &approval,
+        "limit",
+        at - Duration::hours(1),
+        at + Duration::hours(1),
+    )
+    .await;
+    let job = queued.body["id"].as_str().unwrap().to_owned();
+    let finished = settled(&app, &admin, &p, &job).await;
+    let result = &finished["result"];
+    // Every record is counted, none compared, none dropped.
+    assert_eq!(result["recordsRead"], 3, "{finished}");
+    assert_eq!(result["recordsCompared"], 0, "{finished}");
+    assert_eq!(
+        result["uncomparable"],
+        json!({ "contractRejected": 3 }),
+        "{finished}"
+    );
+    assert_eq!(result["transitions"], json!([]), "{finished}");
+}
+
+#[sqlx::test(migrator = "donka_db::MIGRATOR")]
+async fn a_run_reads_at_most_its_limit_and_keeps_no_personal_input(db: PgPool) {
+    let app = with_database(db.clone());
+    let (_admin, p, approval, at) = pending_with_records(&app, proposed()).await;
+
+    // An installation that allows two records per run.
+    let admin = app
+        .identity
+        .find_by_email(ADMIN_EMAIL)
+        .await
+        .unwrap()
+        .unwrap();
+    let access = app
+        .projects
+        .access(admin.id, p.parse().unwrap())
+        .await
+        .unwrap();
+    let analysis = donka_analysis::Analysis::new(
+        db.clone(),
+        app.decision_log.clone(),
+        app.releases.clone(),
+        std::sync::Arc::new(donka_engine::ZenRuntime::new(1)),
+        true,
+        2,
+    );
+    let queued = analysis
+        .start(
+            &access,
+            approval.parse().unwrap(),
+            "limit".to_owned(),
+            at - Duration::hours(1),
+            at + Duration::hours(1),
+        )
+        .await
+        .unwrap();
+    let mut job = analysis.get(&access, queued.id).await.unwrap();
+    for _ in 0..100 {
+        if !matches!(job.status.as_str(), "queued" | "running") {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        job = analysis.get(&access, queued.id).await.unwrap();
+    }
+    assert_eq!(job.status, "succeeded");
+    assert_eq!(job.records_read, 2);
+    let result = job.result.unwrap();
+    assert_eq!(result.records_available, 3);
+    assert!(result.truncated, "the third record was left unread");
+
+    // The limit is in the audit of the start; the number read in the audit of the end.
+    let started: (Value,) = sqlx::query_as(
+        "SELECT details FROM audit_events WHERE action='analysis.run_started' ORDER BY occurred_at DESC LIMIT 1",
+    )
+    .fetch_one(&db)
+    .await
+    .unwrap();
+    assert_eq!(started.0["maxRecords"], 2, "{}", started.0);
+
+    // What the run keeps holds counts and record identifiers only, never what people answered.
+    let kept: Vec<(String,)> = sqlx::query_as(
+        "SELECT result::text FROM analysis_jobs UNION ALL \
+         SELECT record_id::text FROM analysis_job_records",
+    )
+    .fetch_all(&db)
+    .await
+    .unwrap();
+    for (text,) in kept {
+        assert!(
+            !text.contains("CM-1984-0042") && !text.contains("nationalId"),
+            "{text}"
+        );
+    }
+
+    // A run naming records still within retention stays; once they are past it, the run goes
+    // before the purge removes them.
+    assert_eq!(analysis.forget_purged_records().await.unwrap(), 0);
+    sqlx::query(
+        "UPDATE analysis_job_records SET evaluated_at = evaluated_at - interval '20 years'",
+    )
+    .execute(&db)
+    .await
+    .unwrap();
+    assert_eq!(analysis.forget_purged_records().await.unwrap(), 1);
+    assert!(analysis.get(&access, queued.id).await.is_err());
+}
+
+/// The playground (DNK-58): an owner runs a draft that is neither saved nor released against the
+/// records production decided, with the same limits, audit and result as a run for an approval.
+#[sqlx::test(migrator = "donka_db::MIGRATOR")]
+async fn an_owner_runs_a_playground_draft_against_what_production_decided(db: PgPool) {
+    let app = with_database(db.clone());
+    let (admin, alan, p, live, _decision) = in_production(&app).await;
+    let at = now(&app);
+    let body = |content: Value| {
+        json!({
+            "decisionKey": "limit",
+            "content": content,
+            "from": at - Duration::hours(1),
+            "until": at + Duration::hours(1),
+        })
+    };
+
+    // Like a run for an approval, it needs the outcome field first.
+    let unconfigured = call(
+        &app,
+        "POST",
+        &format!("/projects/{p}/analysis"),
+        Some(body(proposed())),
+        &admin,
+    )
+    .await;
+    assert_eq!(
+        unconfigured.status,
+        StatusCode::UNPROCESSABLE_ENTITY,
+        "{}",
+        unconfigured.body
+    );
+    outcome_field(&app, &admin, &p).await;
+    // Production's decisions, recorded once the outcome field is set.
+    let token = production_token(&app, &admin).await;
+    let batch = json!([
+        record(&p, &live, at, 12, 10),
+        record(&p, &live, at + Duration::seconds(1), 42, 10),
+        record(&p, &live, at + Duration::seconds(2), 5, 0),
+    ]);
+    assert_eq!(feed(&app, &token, batch).await.status, StatusCode::OK);
+
+    // Only owners: an editor or a viewer is refused before anything is read.
+    let vera = signed_in_user(&app, VIEWER, false).await;
+    let added = call(
+        &app,
+        "POST",
+        &format!("/projects/{p}/members"),
+        Some(json!({ "email": VIEWER, "role": "editor" })),
+        &admin,
+    )
+    .await;
+    assert_eq!(added.status, StatusCode::CREATED, "{}", added.body);
+    let refused = call(
+        &app,
+        "POST",
+        &format!("/projects/{p}/analysis"),
+        Some(body(proposed())),
+        &vera,
+    )
+    .await;
+    assert_eq!(refused.status, StatusCode::FORBIDDEN, "{}", refused.body);
+
+    // A draft the engine cannot read is refused at once, naming the decision.
+    let broken = call(
+        &app,
+        "POST",
+        &format!("/projects/{p}/analysis"),
+        Some(body(json!({ "nodes": "not a list" }))),
+        &alan,
+    )
+    .await;
+    assert_eq!(
+        broken.status,
+        StatusCode::UNPROCESSABLE_ENTITY,
+        "{}",
+        broken.body
+    );
+    assert!(broken.body.to_string().contains("limit"), "{}", broken.body);
+
+    let queued = call(
+        &app,
+        "POST",
+        &format!("/projects/{p}/analysis"),
+        Some(body(proposed())),
+        &alan,
+    )
+    .await;
+    assert_eq!(queued.status, StatusCode::ACCEPTED, "{}", queued.body);
+    assert_eq!(queued.body["status"], "queued");
+    let job = queued.body["id"].as_str().unwrap().to_owned();
+    let finished = settled(&app, &alan, &p, &job).await;
+    assert_eq!(finished["status"], "succeeded", "{finished}");
+    let result = &finished["result"];
+    assert_eq!(result["recordsCompared"], 3, "{finished}");
+    assert_eq!(result["before"], json!({ "0": 1, "10": 2 }), "{finished}");
+    assert_eq!(result["after"], json!({ "0": 1, "20": 2 }), "{finished}");
+
+    // Recorded like any run, and said to come from a draft.
+    let started = audit_of(&app, &admin, &p, "analysis.run_started").await;
+    assert_eq!(started["total"], 1, "{started}");
+    assert_eq!(
+        started["items"][0]["details"]["source"], "draft",
+        "{started}"
+    );
+    assert_eq!(
+        audit_of(&app, &admin, &p, "analysis.run_completed").await["total"],
+        1
+    );
+}

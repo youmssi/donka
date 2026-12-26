@@ -156,6 +156,17 @@ export function startAnalysis(
   });
 }
 
+/** A draft from the playground against what production decided (DNK-58); nothing is saved. */
+export function startDraftAnalysis(
+  projectId: string,
+  body: { decisionKey: string; content: unknown; from: string; until: string },
+): Promise<ActionResult<AnalysisJob>> {
+  return attempt(async () => {
+    const response = await http.post(`${project(projectId)}/analysis`, { json: body });
+    return response.ok ? success(await response.json<AnalysisJob>()) : failure(response);
+  });
+}
+
 export function latestAnalysis(projectId: string, approvalId: string): Promise<ActionResult<AnalysisJob | null>> {
   return attempt(async () => {
     const response = await http.get(`${approval(projectId, approvalId)}/analysis`);

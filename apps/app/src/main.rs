@@ -40,10 +40,16 @@ async fn main() -> anyhow::Result<()> {
         Ok(config) => config,
         Err(err) => exit_with(&format!("invalid configuration: {err}")),
     };
-    let telemetry = donka_app::telemetry::init(config.otel_enabled)
+    let telemetry = donka_app::telemetry::init(config.otel_enabled, config.readable_logs)
         .unwrap_or_else(|err| exit_with(&format!("DONKA_OTEL_ENABLED: {err}")));
     if config.otel_enabled {
         tracing::info!("traces and request metrics are exported over OTLP");
+    }
+    donka_model::trace::record_content(config.model_trace_content);
+    if config.model_trace_content {
+        tracing::warn!(
+            "model calls' spans carry the prompts and answers (DONKA_MODEL_TRACE_CONTENT)"
+        );
     }
     let runtime: Arc<dyn DecisionRuntime> = Arc::new(match config.engine_workers {
         Some(n) => ZenRuntime::new(n),
@@ -114,17 +120,50 @@ async fn main() -> anyhow::Result<()> {
         .unwrap_or_else(|err| exit_with(&format!("DONKA_DECISION_LOG_KEY {err}")))
         .with_previous(config.decision_log_previous_keys.iter().map(String::as_str))
         .unwrap_or_else(|err| exit_with(&format!("DONKA_DECISION_LOG_PREVIOUS_KEYS {err}")));
+    let cipher = Arc::new(cipher);
     let person_key = PersonKey::from_base64(&config.person_index_key)
         .unwrap_or_else(|err| exit_with(&format!("DONKA_PERSON_INDEX_KEY {err}")));
     let decision_log = DecisionLog::new(
         db.clone(),
         clock.clone(),
-        Arc::new(cipher),
+        cipher.clone(),
         Arc::new(person_key),
         releases.clone(),
         runtime.clone(),
         Duration::days(config.decision_log_retention_days.into()),
+    )
+    .with_callback_delay(Duration::days(config.intake_callback_days.into()))
+    .with_contact_target(Duration::hours(config.intake_contact_hours.into()))
+    .with_runtimes(donka_decision_log::verification::RuntimeAddresses::new(
+        config.runtime_url_staging.clone(),
+        config.runtime_url_production.clone(),
+    ));
+    let library = donka_authoring::Library::new(
+        db.clone(),
+        clock.clone(),
+        cipher.clone(),
+        config.document_max_bytes,
     );
+    let proposals = donka_authoring::Proposals::new(db.clone(), clock.clone(), cipher.clone());
+    let readings = donka_authoring::Readings::new(db.clone(), clock.clone(), cipher.clone());
+    match readings.interrupted().await {
+        Ok(0) => {}
+        Ok(count) => tracing::warn!(
+            count,
+            "readings left running by the last stop were marked failed"
+        ),
+        Err(err) => tracing::error!(%err, "readings left running could not be marked failed"),
+    }
+    let conversations =
+        donka_authoring::Conversations::new(db.clone(), clock.clone(), cipher.clone());
+    match proposals.interrupted().await {
+        Ok(0) => {}
+        Ok(count) => tracing::warn!(
+            count,
+            "proposals left drafting by the last stop were marked failed"
+        ),
+        Err(err) => tracing::error!(%err, "proposals left drafting could not be marked failed"),
+    }
     let analysis = donka_analysis::Analysis::new(
         db.clone(),
         decision_log.clone(),
@@ -198,7 +237,10 @@ async fn main() -> anyhow::Result<()> {
     let mailer = SmtpMailer::new(&config.smtp_url, &config.smtp_from)
         .unwrap_or_else(|err| exit_with(&format!("DONKA_SMTP_URL / DONKA_SMTP_FROM: {err}")));
     tokio::spawn(donka_app::publish_worker::run(releases.clone()));
-    tokio::spawn(donka_app::purge_worker::run(decision_log.clone()));
+    tokio::spawn(donka_app::purge_worker::run(
+        decision_log.clone(),
+        analysis.clone(),
+    ));
     let installation = donka_installation::Installation::new(db.clone(), clock.clone());
     // A change of modules takes effect at this start, and is audited here (DNK-74).
     let modules = config
@@ -218,8 +260,15 @@ async fn main() -> anyhow::Result<()> {
         identity.clone(),
         releases.clone(),
         analysis.clone(),
+        decision_log.clone(),
         installation.clone(),
         Arc::new(mailer),
+        config.public_url.clone(),
+    ));
+    tokio::spawn(donka_app::intake_worker::run(
+        decision_log.clone(),
+        projects.clone(),
+        identity.clone(),
         config.public_url.clone(),
     ));
 
@@ -228,6 +277,14 @@ async fn main() -> anyhow::Result<()> {
         donka_explain::Explainer::new(settings)
             .unwrap_or_else(|err| exit_with(&format!("DONKA_EXPLAIN_URL {err}")))
     });
+
+    let library = library.with_readers(document_readers(
+        config.document_reader_url.as_deref(),
+        config.document_reader_api_key.clone(),
+        config.document_reader_timeout_seconds,
+        config.document_vision_model.as_deref(),
+        explainer.as_ref(),
+    ));
 
     if let Some(dir) = &config.web_dir {
         donka_app::web::check_export(dir).unwrap_or_else(|err| exit_with(&err));
@@ -254,7 +311,7 @@ async fn main() -> anyhow::Result<()> {
     }
     let licensing = donka_app::licence::Licensing::new(
         config.licence_file.clone(),
-        config.modules.clone(),
+        donka_app::config::modules_with_a_model(config.modules.clone(), config.explain.is_some()),
         licence_key,
         clock.clone(),
     );
@@ -291,6 +348,28 @@ async fn main() -> anyhow::Result<()> {
                 "demo: the retail-credit pack is imported, released and deployed to staging"
             ),
             Err(err) => tracing::error!(%err, "demo: cannot set up the demo project"),
+        }
+    }
+    if let (true, Some(dir)) = (config.demo, &config.demo_fieldkit_dir) {
+        let admin = config.bootstrap_admin_email.as_deref().unwrap_or_default();
+        let wired = donka_app::demo::wire_fieldkit(
+            &identity,
+            &projects,
+            &releases,
+            &decision_log,
+            admin,
+            dir,
+        )
+        .await;
+        match wired {
+            Ok(donka_app::wiring::Wired::Issued) => tracing::info!(
+                dir = %dir.display(),
+                "demo: Fieldkit's tokens are issued and written"
+            ),
+            Ok(donka_app::wiring::Wired::Already) => {}
+            Err(err) => {
+                tracing::error!(%err, "demo: cannot wire Fieldkit (DONKA_DEMO_FIELDKIT_DIR)")
+            }
         }
     }
     if config.demo_visitors {
@@ -336,6 +415,19 @@ async fn main() -> anyhow::Result<()> {
                 minimum_bin: config.stability_minimum_bin,
                 alerts: config.stability_alerts,
             },
+            authoring: explainer.as_ref().map(|explainer| {
+                let client = explainer.client();
+                config
+                    .authoring_model
+                    .as_deref()
+                    .map_or_else(|| client.clone(), |model| client.with_model(model))
+            }),
+            authoring_attempts: config.authoring_attempts,
+            authoring_drafts: config.authoring_drafts,
+            library,
+            readings,
+            proposals,
+            conversations,
             explainer,
             audit,
             packs,
@@ -441,4 +533,26 @@ async fn warn_about_previous_keys(decision_log: &DecisionLog) {
             );
         }
     }
+}
+
+/// The readers that take scans, pictures and tables (DNK-121): a Docling service and a vision
+/// model on the explanations' endpoint, each when configured.
+fn document_readers(
+    url: Option<&str>,
+    api_key: Option<String>,
+    timeout_seconds: u64,
+    vision_model: Option<&str>,
+    explainer: Option<&donka_explain::Explainer>,
+) -> donka_authoring::reader::Readers {
+    let timeout = std::time::Duration::from_secs(timeout_seconds);
+    let docling = url.map(|url| {
+        tracing::info!(%url, "documents are read by Docling when it answers");
+        donka_authoring::reader::Docling::new(url, api_key, timeout)
+            .unwrap_or_else(|err| exit_with(&format!("DONKA_DOCUMENT_READER_URL {err}")))
+    });
+    let vision = vision_model.zip(explainer).map(|(model, explainer)| {
+        tracing::info!(%model, "scanned pages and pictures are read by the vision model");
+        explainer.client().with_model(model)
+    });
+    donka_authoring::reader::Readers::new(docling, vision)
 }

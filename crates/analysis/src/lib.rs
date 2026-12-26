@@ -145,6 +145,8 @@ pub enum AnalysisError {
     InvalidPeriod,
     #[error("the decision log must have an outcome field before analysis can run")]
     OutcomeNotConfigured,
+    #[error("decision '{key}' cannot be read: {message}")]
+    InvalidDraft { key: String, message: String },
     #[error(transparent)]
     Project(#[from] ProjectError),
     #[error(transparent)]
@@ -181,7 +183,8 @@ pub struct Analysis {
 struct JobExecution {
     id: Uuid,
     access: Access,
-    release_id: Uuid,
+    /// The decisions to evaluate: a pending release's, or production's with one draft in place.
+    candidate: BTreeMap<String, Value>,
     production_id: Option<Uuid>,
     decision_key: String,
     from: DateTime<Utc>,
@@ -205,6 +208,21 @@ impl Analysis {
             enabled,
             max_records,
         }
+    }
+
+    /// Removes the runs that name a record past the decision log's retention, so the purge
+    /// leaves no run pointing at a record that is gone. Returns how many runs went.
+    pub async fn forget_purged_records(&self) -> Result<u64, AnalysisError> {
+        let before = self.log.retention_cutoff();
+        let removed = sqlx::query(
+            "DELETE FROM analysis_jobs WHERE id IN ( \
+                 SELECT job_id FROM analysis_job_records WHERE evaluated_at < $1 \
+             )",
+        )
+        .bind(before)
+        .execute(&self.pool)
+        .await?;
+        Ok(removed.rows_affected())
     }
 
     /// Queues a run for a pending approval. The owner is checked before any record is opened.
@@ -263,7 +281,81 @@ impl Analysis {
         let execution = JobExecution {
             id,
             access: *access,
-            release_id: review.approval.release_id,
+            candidate: proposed,
+            production_id: production,
+            decision_key,
+            from,
+            until,
+        };
+        task::spawn(async move {
+            this.execute(execution).await;
+        });
+        Ok(Job {
+            id,
+            status: "queued".into(),
+            records_read: 0,
+            result: None,
+        })
+    }
+
+    /// Queues a run of a draft from the playground (DNK-58): production's release with this one
+    /// decision replaced, against what production decided. Same owners, limits, audit and
+    /// result as a run for an approval; the draft itself is not stored.
+    pub async fn start_draft(
+        &self,
+        access: &Access,
+        decision_key: String,
+        draft: Value,
+        from: DateTime<Utc>,
+        until: DateTime<Utc>,
+    ) -> Result<Job, AnalysisError> {
+        if !self.enabled {
+            return Err(AnalysisError::Disabled);
+        }
+        access.require(Role::Owner)?;
+        if from >= until {
+            return Err(AnalysisError::InvalidPeriod);
+        }
+        if self.log.settings(access).await?.outcome_field.is_none() {
+            return Err(AnalysisError::OutcomeNotConfigured);
+        }
+        let production = self
+            .releases
+            .environments(access)
+            .await?
+            .into_iter()
+            .find(|env| env.environment == Environment::Production)
+            .and_then(|env| env.live.map(|deployment| deployment.release_id));
+        let mut candidate = match production {
+            Some(release_id) => self.releases.contents(access, release_id).await?,
+            None => BTreeMap::new(),
+        };
+        candidate.insert(decision_key.clone(), draft);
+        if let Err(error) = Bundle::from_json(candidate.clone()) {
+            return Err(AnalysisError::InvalidDraft {
+                key: decision_key,
+                message: error.to_string(),
+            });
+        }
+
+        let id = Uuid::new_v4();
+        let now = Utc::now();
+        let mut tx = self.pool.begin().await?;
+        sqlx::query(
+            "INSERT INTO analysis_jobs (id, project_id, approval_id, release_id, decision_key, started_by, from_at, until_at, status, created_at, source) \
+             VALUES ($1,$2,NULL,$3,$4,$5,$6,$7,'queued',$8,'draft')"
+        ).bind(id).bind(access.project_id()).bind(production)
+            .bind(&decision_key).bind(access.user_id()).bind(from).bind(until).bind(now)
+            .execute(&mut *tx).await?;
+        donka_audit::record(&mut tx, Event::new(now, Some(access.user_id()), Action::AnalysisRunStarted)
+            .in_project(access.project_id()).with_details(json!({"jobId":id,"source":"draft","decisionKey":decision_key,"from":from,"until":until,"maxRecords":self.max_records}))).await?;
+        tx.commit().await?;
+
+        let this = self.clone();
+        let execution = JobExecution {
+            id,
+            access: *access,
+            candidate,
             production_id: production,
             decision_key,
             from,
@@ -471,12 +563,11 @@ impl Analysis {
     async fn execute_claimed(&self, execution: &JobExecution) -> Result<(), AnalysisError> {
         let id = execution.id;
         let access = &execution.access;
-        let release_id = execution.release_id;
         let production_id = execution.production_id;
         let decision_key = execution.decision_key.as_str();
         let from = execution.from;
         let until = execution.until;
-        let contents = self.releases.contents(access, release_id).await?;
+        let contents = execution.candidate.clone();
         let candidate = contents
             .get(decision_key)
             .cloned()

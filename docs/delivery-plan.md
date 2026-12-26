@@ -116,6 +116,8 @@ By owner decision on 2026-12-13, the launch stories run now, alongside DNK-93: D
 every database to PostgreSQL 18 with a one-command major upgrade, DNK-105 runs a live connected
 demo on free hosting, DNK-106 brings the documentation and READMEs up to the released product,
 and DNK-107 prepares the public opening. None of them approves a pilot or production deployment.
+By owner request on 2026-12-20, DNK-108 runs the whole of Donka on one machine in two commands,
+with decisions explained by Ollama on the machine or by a paid API the owner plugs in.
 
 ## Phase 3 — enterprise
 
