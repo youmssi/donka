@@ -7,13 +7,14 @@ avec un modèle de langage sur la machine ou une API payante. C'est pour les dé
 experts et quiconque essaie Donka ; une installation pour des données réelles suit le
 [guide d'installation](install.fr.md).
 
-Il faut Git, Docker avec le plugin Compose (2.24 ou plus) et environ 10 Go d'espace disque libre
-(15 Go avec un modèle local).
+Il faut Git, le [CLI GitHub](https://cli.github.com), Docker avec le plugin Compose (2.24 ou
+plus) et environ 10 Go d'espace disque libre (15 Go avec un modèle local). Le dépôt de Studio est
+privé : connectez-vous une fois avec `gh auth login`, avec un compte GitHub qui peut le lire.
 
 ## 1. Récupérer tous les dépôts
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/youmssi/donka/develop/workspace/get.sh | bash
+gh api -H 'Accept: application/vnd.github.raw' 'repos/youmssi/donka/contents/workspace/get.sh?ref=develop' | bash
 ```
 
 Il crée un dossier `donka-workspace` avec Studio (`donka`), le Runtime, le CLI, Fieldkit, la
