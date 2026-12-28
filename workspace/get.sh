@@ -5,9 +5,8 @@
 #   bash get.sh [folder] [--branch <branch>] [--with-forks]
 #
 # It clones what is missing and brings up to date what is there (a fast-forward of a clean
-# checkout; a checkout with local changes is only fetched). Fieldkit's repository is private:
-# with the GitHub CLI signed in (`gh auth login`), or Git credentials for github.com, it is
-# cloned like the others; without access it is skipped with a message and everything else works.
+# checkout; a checkout with local changes is only fetched). A repository that cannot be cloned
+# is skipped with a message and everything else works.
 # Then: cd <folder> && ./donka-local
 set -euo pipefail
 

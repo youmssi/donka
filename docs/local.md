@@ -7,8 +7,7 @@ with a language model on the machine or a paid API. It is for developers, expert
 trying Donka; an installation for real data follows the [installation guide](install.md).
 
 You need Git, Docker with the Compose plugin (2.24 or later) and about 10 GB of free disk space
-(15 GB with a local model). Fieldkit's repository is private: sign in with the GitHub CLI
-(`gh auth login`) first to include it.
+(15 GB with a local model).
 
 ## 1. Get every repository
 

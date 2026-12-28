@@ -112,8 +112,8 @@ build_images() {
     FIELDKIT_IMAGE="$LOCAL_REGISTRY/fieldkit:$LOCAL_TAG"
   else
     FIELDKIT_IMAGE=""
-    say "Fieldkit is not in the workspace (private repository): it is left out." \
-      "Fieldkit n'est pas dans l'espace (dépôt privé) : il est laissé de côté."
+    say "Fieldkit is not in the workspace: it is left out." \
+      "Fieldkit n'est pas dans l'espace : il est laissé de côté."
   fi
   REGISTRY="$LOCAL_REGISTRY"; STUDIO_VERSION="$LOCAL_TAG"; RUNTIME_VERSION="$LOCAL_TAG"
 }
