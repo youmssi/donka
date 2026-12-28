@@ -8,8 +8,7 @@ experts et quiconque essaie Donka ; une installation pour des données réelles 
 [guide d'installation](install.fr.md).
 
 Il faut Git, Docker avec le plugin Compose (2.24 ou plus) et environ 10 Go d'espace disque libre
-(15 Go avec un modèle local). Le dépôt de Fieldkit est privé : connectez-vous d'abord avec le CLI
-GitHub (`gh auth login`) pour l'inclure.
+(15 Go avec un modèle local).
 
 ## 1. Récupérer tous les dépôts
 
