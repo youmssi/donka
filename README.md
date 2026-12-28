@@ -136,8 +136,11 @@ flowchart LR
 with a language model on the machine or a paid API): [Donka on your machine](docs/local.md)
 ([français](docs/local.fr.md)).
 
+Studio's repository is private: sign in once with the [GitHub CLI](https://cli.github.com)
+(`gh auth login`), with an account that can read it.
+
 ```bash
-curl -fsSL https://raw.githubusercontent.com/youmssi/donka/develop/workspace/get.sh | bash
+gh api -H 'Accept: application/vnd.github.raw' 'repos/youmssi/donka/contents/workspace/get.sh?ref=develop' | bash
 cd donka-workspace && ./donka-local
 ```
 

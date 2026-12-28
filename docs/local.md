@@ -6,13 +6,14 @@ Two commands run the whole of Donka on one computer: Studio, the Runtime and Fie
 with a language model on the machine or a paid API. It is for developers, experts and anyone
 trying Donka; an installation for real data follows the [installation guide](install.md).
 
-You need Git, Docker with the Compose plugin (2.24 or later) and about 10 GB of free disk space
-(15 GB with a local model).
+You need Git, the [GitHub CLI](https://cli.github.com), Docker with the Compose plugin (2.24 or
+later) and about 10 GB of free disk space (15 GB with a local model). Studio's repository is
+private: sign in once with `gh auth login`, with a GitHub account that can read it.
 
 ## 1. Get every repository
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/youmssi/donka/develop/workspace/get.sh | bash
+gh api -H 'Accept: application/vnd.github.raw' 'repos/youmssi/donka/contents/workspace/get.sh?ref=develop' | bash
 ```
 
 It makes a `donka-workspace` folder with Studio (`donka`), the Runtime, the CLI, Fieldkit, the

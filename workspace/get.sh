@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # Every Donka repository in one folder, in one command (DNK-108).
 #
-#   curl -fsSL https://raw.githubusercontent.com/youmssi/donka/develop/workspace/get.sh | bash
+#   gh api -H 'Accept: application/vnd.github.raw' 'repos/youmssi/donka/contents/workspace/get.sh?ref=develop' | bash
 #   bash get.sh [folder] [--branch <branch>] [--with-forks]
 #
-# It clones what is missing and brings up to date what is there (a fast-forward of a clean
-# checkout; a checkout with local changes is only fetched). A repository that cannot be cloned
-# is skipped with a message and everything else works.
+# Studio's repository (donka) is private: sign in first with the GitHub CLI (`gh auth login`),
+# with an account that can read it; the script then clones through it. It clones what is
+# missing and brings up to date what is there (a fast-forward of a clean checkout; a checkout
+# with local changes is only fetched). A repository that cannot be cloned is skipped with a
+# message; without donka, the script stops.
 # Then: cd <folder> && ./donka-local
 set -euo pipefail
 
@@ -75,7 +77,11 @@ say "Donka workspace in $root" "Espace Donka dans $root"
 for repo in "${REPOS[@]}"; do clone "$repo" "$branch"; done
 if $with_forks; then for repo in "${FORKS[@]}"; do clone "$repo" main; done; fi
 
-[ -d donka/.git ] || { say "The donka repository is needed." "Le dépôt donka est nécessaire." >&2; exit 1; }
+[ -d donka/.git ] || {
+  say "Studio's repository (donka) is needed and private: sign in with \`gh auth login\`, with an account that can read it, and run this again." \
+    "Le dépôt de Studio (donka) est nécessaire et privé : connecte-toi avec \`gh auth login\`, avec un compte qui peut le lire, puis relance." >&2
+  exit 1
+}
 ln -sf donka/workspace/donka-local donka-local
 echo
 say "Next:  cd $folder && ./donka-local" "Ensuite :  cd $folder && ./donka-local"
