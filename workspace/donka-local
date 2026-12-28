@@ -279,7 +279,19 @@ wait_for_studio() {
 pull_model() {
   step "Downloading the model $MODEL into Ollama (once)" "Téléchargement du modèle $MODEL dans Ollama (une fois)"
   for _ in $(seq 1 30); do dc exec -T ollama ollama list >/dev/null 2>&1 && break; sleep 2; done
-  dc exec -T ollama ollama pull "$MODEL"
+  # A slow or unsteady connection drops a download of several gigabytes: Ollama resumes where it
+  # stopped, so try a few times. Donka runs without the model; only explanations wait for it.
+  local attempt
+  for attempt in 1 2 3 4 5; do
+    dc exec -T ollama ollama pull "$MODEL" && return 0
+    [ "$attempt" = 5 ] || { say "The download stopped; it resumes in 10 seconds ($attempt/5)." \
+      "Le téléchargement s'est arrêté ; il reprend dans 10 secondes ($attempt/5)."; sleep 10; }
+  done
+  say "The model $MODEL is not downloaded yet: Donka runs, and decisions are explained once it is.
+Resume the download with:  docker exec donka-local-ollama-1 ollama pull $MODEL" \
+    "Le modèle $MODEL n'est pas encore téléchargé : Donka tourne, et les décisions seront expliquées une fois qu'il le sera.
+Reprends le téléchargement avec :  docker exec donka-local-ollama-1 ollama pull $MODEL"
+  return 0
 }
 
 up_installation() {
