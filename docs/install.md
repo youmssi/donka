@@ -460,8 +460,10 @@ question box, the Up and Down arrows bring back the questions asked in this sess
 
 A reverse proxy in front of Studio must pass the events on as they come rather than hold the
 response until it is whole. Studio sends `X-Accel-Buffering: no`, which nginx honours; for another
-proxy, turn response buffering off for that path. Its read timeout must also be longer than the
-model's slowest answer (`DONKA_EXPLAIN_TIMEOUT_SECONDS`).
+proxy, turn response buffering off for that path. Its read timeout must also be longer than
+`DONKA_EXPLAIN_TIMEOUT_SECONDS`, which Studio waits for each piece of a streamed answer (and for
+the whole of one that is not streamed). A model on a processor rather than a GPU can take minutes
+to start answering: set 600 there.
 
 ## 2. Smoke test after each deploy
 

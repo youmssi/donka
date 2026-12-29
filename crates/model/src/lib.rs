@@ -80,6 +80,8 @@ pub struct Settings {
     pub api_key: String,
     pub protocol: Protocol,
     pub model: String,
+    /// The longest wait for the whole answer when it is not streamed, and for each piece of a
+    /// streamed answer, so a long answer that keeps coming is never cut off.
     pub timeout: Duration,
     /// Messages API only: let the endpoint answer a declined request with
     /// another model (`fallbacks: "default"`). Only Anthropic's own API accepts it.
@@ -276,8 +278,12 @@ impl Client {
         if settings.model.trim().is_empty() {
             return Err("names no model".into());
         }
+        // The timeout bounds each wait for the endpoint (connecting, then every piece it sends),
+        // not the whole answer: a streamed answer may take minutes while pieces keep arriving.
+        // A request that is not streamed is bounded as a whole in `send_once`.
         let http = reqwest::Client::builder()
-            .timeout(settings.timeout)
+            .connect_timeout(settings.timeout)
+            .read_timeout(settings.timeout)
             .build()
             .map_err(|err| err.to_string())?;
         Ok(Self {
@@ -520,6 +526,11 @@ impl Client {
             Protocol::OpenAi => {
                 self.openai_request(system, messages, limit, json_schema, mode, stream)
             }
+        };
+        let request = if stream {
+            request
+        } else {
+            request.timeout(self.settings.timeout)
         };
         let response = request.send().await.map_err(|err| {
             tracing::warn!(error = %err, "language model unreachable");

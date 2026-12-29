@@ -497,7 +497,9 @@ pendant la session.
 Un proxy inverse devant Studio doit transmettre les événements au fil de l'eau plutôt que garder
 la réponse jusqu'à la fin. Studio envoie `X-Accel-Buffering: no`, que nginx respecte ; pour un
 autre proxy, désactivez la mise en mémoire tampon des réponses sur ce chemin. Son délai de lecture
-doit aussi dépasser la réponse la plus lente du modèle (`DONKA_EXPLAIN_TIMEOUT_SECONDS`).
+doit aussi dépasser `DONKA_EXPLAIN_TIMEOUT_SECONDS`, que Studio attend pour chaque morceau d'une
+réponse en flux (et pour la totalité d'une réponse qui n'est pas en flux). Un modèle sur un
+processeur plutôt qu'un GPU peut mettre plusieurs minutes à commencer : mettez 600.
 
 ## 2. Test de fumée après chaque déploiement
 
