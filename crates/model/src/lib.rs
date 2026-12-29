@@ -145,6 +145,11 @@ pub enum Streamed<'a> {
     Restart,
     /// The next piece of the answer's text, as the endpoint sent it.
     Text(&'a str),
+    /// The next piece of a reasoning model's thinking, sent apart from the answer: the
+    /// OpenAI-compatible `reasoning` (Ollama, vLLM) or `reasoning_content` field, or the Messages
+    /// API's thinking. It is never part of the answer. A model that writes its thinking in the
+    /// answer between `<think>` tags sends it as text: [`streamed_thinking`] reads it there.
+    Thinking(&'a str),
 }
 
 /// Where a streamed request reports, when there is one.
@@ -340,8 +345,9 @@ impl Client {
     }
 
     /// [`Client::ask_json`], with the endpoint's streamed answer: `on` gets
-    /// [`Streamed::Restart`] when each request starts and [`Streamed::Text`] for each piece of
-    /// the answer as it arrives. The result is checked exactly as [`Client::ask_json`] checks it.
+    /// [`Streamed::Restart`] when each request starts, [`Streamed::Thinking`] for each piece of a
+    /// reasoning model's thinking and [`Streamed::Text`] for each piece of the answer as it
+    /// arrives. The result is checked exactly as [`Client::ask_json`] checks it.
     pub async fn ask_json_streaming(
         &self,
         request: &JsonRequest<'_>,
@@ -606,8 +612,8 @@ impl Client {
             while let Some(end) = pending.iter().position(|byte| *byte == b'\n') {
                 let line: Vec<u8> = pending.drain(..=end).collect();
                 let line = String::from_utf8_lossy(&line);
-                if let Some(text) = events.line(line.trim_end_matches(['\r', '\n']))? {
-                    on(Streamed::Text(&text));
+                if let Some(piece) = events.line(line.trim_end_matches(['\r', '\n']))? {
+                    piece.send(on);
                 }
             }
             if events.done {
@@ -616,8 +622,8 @@ impl Client {
         }
         if !pending.is_empty() {
             let line = String::from_utf8_lossy(&pending).into_owned();
-            if let Some(text) = events.line(line.trim_end())? {
-                on(Streamed::Text(&text));
+            if let Some(piece) = events.line(line.trim_end())? {
+                piece.send(on);
             }
         }
         read(events.text, events.model.as_deref(), events.tokens)
@@ -787,6 +793,21 @@ pub fn parse_json(text: &str) -> Option<Value> {
     None
 }
 
+/// A piece of a streamed answer: its text, or the model's thinking.
+enum Piece {
+    Text(String),
+    Thinking(String),
+}
+
+impl Piece {
+    fn send(&self, on: &mut (dyn FnMut(Streamed<'_>) + Send)) {
+        match self {
+            Self::Text(text) => on(Streamed::Text(text)),
+            Self::Thinking(text) => on(Streamed::Thinking(text)),
+        }
+    }
+}
+
 /// A streamed answer being read, one server-sent event line at a time: OpenAI-compatible
 /// `data: {"choices":[{"delta":{"content":…}}]}` lines ending with `data: [DONE]`, or the
 /// Messages API's `message_start`, `content_block_delta`, `message_delta` and `message_stop`.
@@ -809,8 +830,8 @@ impl Events {
         }
     }
 
-    /// Reads one line; returns the text it adds, if any.
-    fn line(&mut self, line: &str) -> Result<Option<String>, ModelError> {
+    /// Reads one line; returns the text or thinking it adds, if any.
+    fn line(&mut self, line: &str) -> Result<Option<Piece>, ModelError> {
         let Some(data) = line.strip_prefix("data:") else {
             return Ok(None);
         };
@@ -826,12 +847,17 @@ impl Events {
             Protocol::OpenAi => self.openai(&event)?,
             Protocol::Anthropic => self.anthropic(&event)?,
         };
-        Ok(piece.filter(|text| !text.is_empty()).inspect(|text| {
-            self.text.push_str(text);
-        }))
+        Ok(match piece {
+            Some(Piece::Text(text)) if !text.is_empty() => {
+                self.text.push_str(&text);
+                Some(Piece::Text(text))
+            }
+            Some(Piece::Thinking(text)) if !text.is_empty() => Some(Piece::Thinking(text)),
+            _ => None,
+        })
     }
 
-    fn openai(&mut self, event: &Value) -> Result<Option<String>, ModelError> {
+    fn openai(&mut self, event: &Value) -> Result<Option<Piece>, ModelError> {
         if let Some(model) = event["model"].as_str() {
             self.model = Some(model.to_owned());
         }
@@ -845,10 +871,18 @@ impl Events {
         if choice["finish_reason"] == "content_filter" || choice["delta"]["refusal"].is_string() {
             return Err(ModelError::Declined);
         }
-        Ok(choice["delta"]["content"].as_str().map(str::to_owned))
+        let delta = &choice["delta"];
+        if let Some(text) = delta["content"].as_str().filter(|text| !text.is_empty()) {
+            return Ok(Some(Piece::Text(text.to_owned())));
+        }
+        // Ollama and vLLM send a reasoning model's thinking apart, under one name or the other.
+        Ok(["reasoning", "reasoning_content"]
+            .iter()
+            .find_map(|key| delta[*key].as_str())
+            .map(|text| Piece::Thinking(text.to_owned())))
     }
 
-    fn anthropic(&mut self, event: &Value) -> Result<Option<String>, ModelError> {
+    fn anthropic(&mut self, event: &Value) -> Result<Option<Piece>, ModelError> {
         match event["type"].as_str() {
             Some("message_start") => {
                 let message = &event["message"];
@@ -856,9 +890,14 @@ impl Events {
                 self.tokens.input = message["usage"]["input_tokens"].as_u64().unwrap_or(0);
                 Ok(None)
             }
-            Some("content_block_delta") if event["delta"]["type"] == "text_delta" => {
-                Ok(event["delta"]["text"].as_str().map(str::to_owned))
-            }
+            Some("content_block_delta") if event["delta"]["type"] == "text_delta" => Ok(event
+                ["delta"]["text"]
+                .as_str()
+                .map(|text| Piece::Text(text.to_owned()))),
+            Some("content_block_delta") if event["delta"]["type"] == "thinking_delta" => Ok(event
+                ["delta"]["thinking"]
+                .as_str()
+                .map(|text| Piece::Thinking(text.to_owned()))),
             Some("message_delta") => {
                 if event["delta"]["stop_reason"] == "refusal" {
                     return Err(ModelError::Declined);
@@ -876,6 +915,24 @@ impl Events {
             _ => Ok(None),
         }
     }
+}
+
+/// The thinking a reasoning model has written so far in its answer, between `<think>` and
+/// `</think>` (Qwen, DeepSeek R1 and others when the endpoint does not send it apart), or `None`
+/// when the answer does not start with it. Whether it is finished is the second value.
+pub fn streamed_thinking(written: &str) -> Option<(&str, bool)> {
+    let rest = written.trim_start().strip_prefix("<think>")?;
+    Some(match rest.find("</think>") {
+        Some(end) => (&rest[..end], true),
+        // A tag cut in the middle is left for the next piece.
+        None => {
+            let cut = (1.."</think>".len())
+                .rev()
+                .find(|n| rest.ends_with(&"</think>"[..*n]))
+                .unwrap_or(0);
+            (&rest[..rest.len() - cut], false)
+        }
+    })
 }
 
 /// A top-level string field of the JSON object a model has written so far, as far as it goes:

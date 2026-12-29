@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import type { LibraryDocument } from '@/modules/documents';
@@ -165,15 +165,86 @@ describe('ConversationPanel', () => {
     renderPanel();
     await userEvent.type(await screen.findByLabelText('Your question'), 'Who is eligible?{Enter}');
     expect(await screen.findByText('Applicants of 21')).toBeInTheDocument();
-    expect(screen.getByText('Writing…')).toBeInTheDocument();
+    expect(screen.getByText('Writing the answer…')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Stop' })).toBeInTheDocument();
     stream.release();
     expect(await screen.findByText('Applicants of 21 to 65.')).toBeInTheDocument();
-    expect(screen.queryByText('Writing…')).not.toBeInTheDocument();
+    expect(screen.queryByText('Writing the answer…')).not.toBeInTheDocument();
     expect(
       within(screen.getByRole('log', { name: 'Conversation' })).getByRole('list', { name: 'Sources' }),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^send$/i })).toBeInTheDocument();
+  });
+
+  it('shows what the assistant does and its thinking while it works, and keeps none of it', async () => {
+    const stream = streamExchange(exchange(), ['Applicants ', 'of 21'], {
+      hold: true,
+      thinking: ['Section 4 ', 'gives the ages.'],
+      holdThinking: true,
+    });
+    renderPanel();
+    await userEvent.type(await screen.findByLabelText('Your question'), 'Who is eligible?{Enter}');
+    const steps = await screen.findByLabelText('What the assistant is doing');
+    // Thinking: open while it comes, its seconds counted.
+    expect(await within(steps).findByText('Thinking…')).toBeInTheDocument();
+    expect(within(steps).getByText('Read the decision')).toBeInTheDocument();
+    expect(within(steps).getByText('Section 4 gives the ages.')).toBeVisible();
+    expect(within(steps).getByRole('button', { name: /thinking/i })).toHaveAttribute('aria-expanded', 'true');
+    expect(within(steps).getAllByText(/^\d+ s$/).length).toBeGreaterThan(0);
+    expect(screen.getByText('The assistant is thinking.')).toBeInTheDocument();
+
+    // Writing: the thinking folds, and can be opened again.
+    stream.think();
+    expect(await within(steps).findByText('Writing the answer…')).toBeInTheDocument();
+    const thought = within(steps).getByRole('button', { name: /thought/i });
+    expect(thought).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(thought);
+    expect(thought).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('Applicants of 21')).toBeInTheDocument();
+
+    // Only the question and the checked answer stay.
+    stream.release();
+    expect(await screen.findByText('Applicants of 21 to 65.')).toBeInTheDocument();
+    expect(screen.queryByLabelText('What the assistant is doing')).not.toBeInTheDocument();
+    expect(screen.queryByText('Section 4 gives the ages.')).not.toBeInTheDocument();
+  });
+
+  it('shows that it reads the decision before the model answers', async () => {
+    const stream = streamExchange(exchange(), ['Applicants of 21 to 65.'], { holdThinking: true });
+    renderPanel();
+    await userEvent.type(await screen.findByLabelText('Your question'), 'Who is eligible?{Enter}');
+    const steps = await screen.findByLabelText('What the assistant is doing');
+    expect(within(steps).getByText('Reading the decision…')).toBeInTheDocument();
+    expect(within(steps).queryByText('Thinking…')).not.toBeInTheDocument();
+    expect(screen.getByText('The assistant is reading the decision.')).toBeInTheDocument();
+    stream.think();
+    expect(await screen.findByText('Applicants of 21 to 65.')).toBeInTheDocument();
+  });
+
+  it('brings back the questions asked, as in a terminal', async () => {
+    streamExchange(exchange(), ['Applicants of 21 to 65.']);
+    renderPanel();
+    const box = await screen.findByLabelText('Your question');
+    await userEvent.type(box, 'Who is eligible?{Enter}');
+    await screen.findByRole('button', { name: /^send$/i });
+    streamExchange(exchange(), ['Applicants of 21 to 65.']);
+    await userEvent.type(box, 'And at 70?{Enter}');
+    await waitFor(() => expect(box).toHaveValue(''));
+    await screen.findByRole('button', { name: /^send$/i });
+
+    await userEvent.type(box, '{ArrowUp}');
+    expect(box).toHaveValue('And at 70?');
+    await userEvent.type(box, '{ArrowUp}');
+    expect(box).toHaveValue('Who is eligible?');
+    await userEvent.type(box, '{ArrowUp}');
+    expect(box).toHaveValue('Who is eligible?');
+    await userEvent.type(box, '{ArrowDown}');
+    expect(box).toHaveValue('And at 70?');
+    await userEvent.type(box, '{ArrowDown}');
+    expect(box).toHaveValue('');
+    // A question being written is left alone.
+    await userEvent.type(box, 'Why{ArrowUp}');
+    expect(box).toHaveValue('Why');
   });
 
   it('stops an answer being written, and keeps the question', async () => {
@@ -264,7 +335,7 @@ describe('ConversationPanel', () => {
     const log = screen.getByRole('log', { name: 'Conversation' });
     expect(await within(log).findByRole('list', { name: 'Sources' })).toBeInTheDocument();
     expect(within(log).getAllByText('Applicants of 21 to 65.')).toHaveLength(1);
-    expect(screen.queryByText('Writing…')).not.toBeInTheDocument();
+    expect(screen.queryByText('Writing the answer…')).not.toBeInTheDocument();
     finish();
     expect(await screen.findByRole('button', { name: /^send$/i })).toBeInTheDocument();
     expect(within(log).getAllByText('Applicants of 21 to 65.')).toHaveLength(1);

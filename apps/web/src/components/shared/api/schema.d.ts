@@ -1021,7 +1021,8 @@ export interface paths {
     /**
      * [`ask`], with the answer written as the model writes it (DNK-119): the body is the AI SDK's UI
      *     message stream (server-sent events), which `useChat` reads. It sends the kept question as a
-     *     `data-question` part, the answer's text as `text-delta` parts (a model that starts again ends
+     *     `data-question` part, a reasoning model's thinking as `reasoning-delta` parts while it thinks
+     *     (shown, never kept), the answer's text as `text-delta` parts (a model that starts again ends
      *     the text and starts a new one, after a `data-restart` part), then the exchange as a
      *     `data-exchange` part, exactly what the JSON route returns. A problem found before the model is
      *     asked is the JSON route's error and status; one after is an `error` part. Closing the
@@ -7641,7 +7642,7 @@ export interface operations {
       };
     };
     responses: {
-      /** @description The AI SDK UI message stream (text/event-stream): start, data-question, text-start, text-delta…, text-end, data-exchange (a ConversationExchange), finish, then [DONE]; or an error part whose errorText is an error body */
+      /** @description The AI SDK UI message stream (text/event-stream): start, data-question, a reasoning model's thinking as reasoning-start, reasoning-delta… and reasoning-end, text-start, text-delta…, text-end, data-exchange (a ConversationExchange), finish, then [DONE]; or an error part whose errorText is an error body */
       200: {
         headers: {
           [name: string]: unknown;

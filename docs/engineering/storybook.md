@@ -52,6 +52,7 @@ controls instead show their relevant variants, disabled states and interactions.
 | Shared/Layout | BrandMark, Brand, AppShell, CenteredColumn, PageHeader, LanguageSwitch, ThemeToggle | Branding/preferences, heading, public shell |
 | Shared/Tour | TourProvider, usePageTour, useCurrentTour | Replayable two-step tour |
 | UI/Actions | Button, RadioGroup, Label, Spinner, Sonner | Variants, pending, disabled, radio choices, success/error toasts |
+| UI/Assistant | Trace, Collapsible; Message | Reading, thinking (open, folds), writing, checking, failed step |
 | UI/Content | Person, ShownOnceToken; Avatar, Card, Item, Badge | Card, list, long email/fallback avatar, token, clipboard failure |
 | UI/Navigation | Pager; Breadcrumb, Tabs, Separator, Command, Kbd, DropdownMenu, Pagination | Tabs, command search, menu, pagination |
 | UI/Overlays | Dialog, AlertDialog, Sheet, Popover, Tooltip | Open, dismiss and confirmation controls |

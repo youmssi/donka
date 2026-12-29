@@ -334,7 +334,8 @@ async fn error_part(error: ApiError) -> serde_json::Value {
 
 /// [`ask`], with the answer written as the model writes it (DNK-119): the body is the AI SDK's UI
 /// message stream (server-sent events), which `useChat` reads. It sends the kept question as a
-/// `data-question` part, the answer's text as `text-delta` parts (a model that starts again ends
+/// `data-question` part, a reasoning model's thinking as `reasoning-delta` parts while it thinks
+/// (shown, never kept), the answer's text as `text-delta` parts (a model that starts again ends
 /// the text and starts a new one, after a `data-restart` part), then the exchange as a
 /// `data-exchange` part, exactly what the JSON route returns. A problem found before the model is
 /// asked is the JSON route's error and status; one after is an `error` part. Closing the
@@ -346,7 +347,7 @@ async fn error_part(error: ApiError) -> serde_json::Value {
     params(("project_id" = Uuid, Path)),
     request_body = ConversationQuestion,
     responses(
-        (status = 200, description = "The AI SDK UI message stream (text/event-stream): start, data-question, text-start, text-delta…, text-end, data-exchange (a ConversationExchange), finish, then [DONE]; or an error part whose errorText is an error body", content_type = "text/event-stream", body = String),
+        (status = 200, description = "The AI SDK UI message stream (text/event-stream): start, data-question, a reasoning model's thinking as reasoning-start, reasoning-delta… and reasoning-end, text-start, text-delta…, text-end, data-exchange (a ConversationExchange), finish, then [DONE]; or an error part whose errorText is an error body", content_type = "text/event-stream", body = String),
         (status = 400, description = "An empty or long question, an invalid key, more than 10 documents (INVALID_REQUEST)", body = ErrorBody),
         (status = 403, description = "Authoring is off (MODULE_NOT_LICENSED, MODULE_OFF)", body = ErrorBody),
         (status = 404, description = "A document is not in the library (DOCUMENT_NOT_FOUND)", body = ErrorBody),
@@ -372,23 +373,51 @@ pub async fn ask_stream(
     tokio::spawn(async move {
         let mut part = 0u32;
         let mut text_id = format!("{message_id}-{part}");
-        let _ = tx.send(event(json!({ "type": "text-start", "id": text_id })));
+        // The model's thinking, as a reasoning part ended when the answer starts: shown while it
+        // comes, never kept. Its text part starts with the first words of the answer.
+        let mut thinking: Option<String> = None;
+        let mut thought = 0u32;
+        let mut writing = false;
         let answered = {
             let sender = tx.clone();
+            let end_thinking = |thinking: &mut Option<String>| {
+                if let Some(id) = thinking.take() {
+                    let _ = sender.send(event(json!({ "type": "reasoning-end", "id": id })));
+                }
+            };
             let mut on = |written: Written<'_>| match written {
+                Written::Thinking(delta) => {
+                    let id = thinking.get_or_insert_with(|| {
+                        thought += 1;
+                        let id = format!("{message_id}-thinking-{thought}");
+                        let _ = sender.send(event(json!({ "type": "reasoning-start", "id": id })));
+                        id
+                    });
+                    let _ = sender.send(event(
+                        json!({ "type": "reasoning-delta", "id": id, "delta": delta }),
+                    ));
+                }
                 Written::Text(delta) => {
+                    end_thinking(&mut thinking);
+                    if !writing {
+                        writing = true;
+                        let _ = sender.send(event(json!({ "type": "text-start", "id": text_id })));
+                    }
                     let _ = sender.send(event(
                         json!({ "type": "text-delta", "id": text_id, "delta": delta }),
                     ));
                 }
                 Written::Restart => {
-                    let _ = sender.send(event(json!({ "type": "text-end", "id": text_id })));
+                    end_thinking(&mut thinking);
+                    if writing {
+                        writing = false;
+                        let _ = sender.send(event(json!({ "type": "text-end", "id": text_id })));
+                    }
                     let _ = sender.send(event(
                         json!({ "type": "data-restart", "data": {}, "transient": true }),
                     ));
                     part += 1;
                     text_id = format!("{message_id}-{part}");
-                    let _ = sender.send(event(json!({ "type": "text-start", "id": text_id })));
                 }
             };
             let asking = conversation::ask_streaming(
@@ -410,7 +439,12 @@ pub async fn ask_stream(
             tracing::info!("the reader left; the assistant was stopped");
             return;
         };
-        let _ = tx.send(event(json!({ "type": "text-end", "id": text_id })));
+        if let Some(id) = thinking {
+            let _ = tx.send(event(json!({ "type": "reasoning-end", "id": id })));
+        }
+        if writing {
+            let _ = tx.send(event(json!({ "type": "text-end", "id": text_id })));
+        }
         let done = match answered {
             Ok((reply, _, _)) => finish(&state, &access, asked, reply).await,
             Err(err) => Err(err.into()),
