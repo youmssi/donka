@@ -214,13 +214,17 @@ write_override() {
     echo "# Written by donka-local (DNK-108): Fieldkit and the local model next to the installation"
     echo "# donka-admin init wrote. Changed on each \`./donka-local up\`."
     echo "services:"
+    local app_env=()
     if [ "$MODE" = demo ]; then
-      cat <<'YAML'
-  app:
-    environment:
-      DONKA_DEMO_VISITORS: "true"
-      DONKA_DEMO_FIELDKIT_DIR: /var/lib/donka/wiring/fieldkit
-YAML
+      app_env+=('      DONKA_DEMO_VISITORS: "true"' '      DONKA_DEMO_FIELDKIT_DIR: /var/lib/donka/wiring/fieldkit')
+    fi
+    # A model on this machine's processor can take minutes to read a long question before its
+    # first word: Studio waits up to ten minutes for each piece of the answer.
+    if [ "$AI" = ollama ]; then app_env+=('      DONKA_EXPLAIN_TIMEOUT_SECONDS: "600"'); fi
+    if [ ${#app_env[@]} -gt 0 ]; then
+      echo "  app:"
+      echo "    environment:"
+      printf '%s\n' "${app_env[@]}"
     fi
     if [ -n "$FIELDKIT_IMAGE" ]; then
       echo "  fieldkit:"

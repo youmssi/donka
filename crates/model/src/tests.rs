@@ -671,3 +671,100 @@ async fn a_picture_goes_with_the_text_in_each_protocols_format() {
     assert_eq!(parts[0]["source"]["data"], "/9j/");
     assert_eq!(parts[1]["text"], "Page 1");
 }
+
+/// A fake OpenAI-style endpoint that streams `pieces` as server-sent events, waiting `gap`
+/// before each one, so an answer can take longer than the client's timeout as a whole.
+async fn serve_slow_stream(pieces: Vec<&'static str>, gap: Duration) -> String {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        let (mut socket, _) = listener.accept().await.unwrap();
+        // The request: its headers, then as many bytes as its content-length names.
+        let mut request = Vec::new();
+        let mut buffer = [0_u8; 4096];
+        loop {
+            let read = socket.read(&mut buffer).await.unwrap();
+            request.extend_from_slice(&buffer[..read]);
+            let text = String::from_utf8_lossy(&request).to_lowercase();
+            if let Some(end) = text.find("\r\n\r\n") {
+                let length = text
+                    .lines()
+                    .find_map(|line| line.strip_prefix("content-length:"))
+                    .and_then(|value| value.trim().parse::<usize>().ok())
+                    .unwrap_or(0);
+                if request.len() >= end + 4 + length {
+                    break;
+                }
+            }
+        }
+        socket
+            .write_all(b"HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\ntransfer-encoding: chunked\r\n\r\n")
+            .await
+            .unwrap();
+        let mut events: Vec<String> = pieces
+            .iter()
+            .map(|piece| {
+                let event = json!({ "model": "qwen3:4b",
+                    "choices": [{ "index": 0, "delta": { "content": piece } }] });
+                format!("data: {event}\n\n")
+            })
+            .collect();
+        events.push("data: [DONE]\n\n".into());
+        for event in events {
+            tokio::time::sleep(gap).await;
+            let chunk = format!("{:x}\r\n{event}\r\n", event.len());
+            if socket.write_all(chunk.as_bytes()).await.is_err() {
+                return;
+            }
+        }
+        let _ = socket.write_all(b"0\r\n\r\n").await;
+    });
+    format!("http://{address}/v1/chat/completions")
+}
+
+fn one_second_client(url: &str) -> Client {
+    Client::new(Settings {
+        url: url.into(),
+        api_key: "the-key".into(),
+        protocol: Protocol::OpenAi,
+        model: "qwen3:4b".into(),
+        timeout: Duration::from_secs(1),
+        fallbacks: false,
+    })
+    .unwrap()
+    .with_retry_delay(Duration::from_millis(10))
+}
+
+#[tokio::test]
+async fn a_streamed_answer_longer_than_the_timeout_is_not_cut_off_while_pieces_keep_coming() {
+    // A model on a laptop's processor: five pieces, 400 ms apart, about 2.4 s in all.
+    let pieces = vec![
+        "{\"threshold\": ",
+        "1500000, ",
+        "\"reason\": ",
+        "\"Section 3.2",
+        ".\"}",
+    ];
+    let url = serve_slow_stream(pieces, Duration::from_millis(400)).await;
+    let schema = schema();
+    let (streamed, mut on) = recorder();
+    let structured = one_second_client(&url)
+        .ask_json_streaming(&request(&schema), &mut on)
+        .await
+        .unwrap();
+    assert_eq!(structured.value["threshold"], 1_500_000);
+    assert_eq!(streamed.lock().unwrap()[0].len(), 5);
+}
+
+#[tokio::test]
+async fn a_stream_that_stops_for_longer_than_the_timeout_fails() {
+    let url = serve_slow_stream(vec!["{\"threshold\": ", "1}"], Duration::from_millis(1500)).await;
+    let schema = schema();
+    let (_, mut on) = recorder();
+    let error = one_second_client(&url)
+        .ask_json_streaming(&request(&schema), &mut on)
+        .await
+        .unwrap_err();
+    assert!(matches!(error, ModelError::Unreachable), "{error:?}");
+}
