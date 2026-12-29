@@ -30,11 +30,31 @@ export function textOf(message: UIMessage | undefined): string {
   return message.parts.map((part) => (part.type === 'text' ? part.text : '')).join('');
 }
 
-/** The answer as written so far: a model that starts again starts a new text part. */
-export function writtenSoFar(message: UIMessage | undefined): string {
-  const texts = (message?.parts ?? []).filter((part) => part.type === 'text');
-  const last = texts[texts.length - 1];
-  return last && last.type === 'text' ? last.text : '';
+/** Where the assistant's answer stands while it is written: its thinking, then its text. */
+export interface Progress {
+  /** A reasoning model's thinking, shown while it thinks and never kept. */
+  thinking: { text: string; done: boolean } | null;
+  /** The answer's text so far, and whether the model has finished writing it. */
+  answer: { text: string; done: boolean } | null;
+}
+
+/**
+ * The thinking and the answer of the newest attempt: a model asked again (an answer that did not
+ * match) starts a new text part, and only the last one, with the thinking before it, counts.
+ */
+export function progressOf(message: UIMessage | undefined): Progress {
+  const parts = message?.parts ?? [];
+  let thinking: Progress['thinking'] = null;
+  let answer: Progress['answer'] = null;
+  for (const part of parts) {
+    if (part.type === 'reasoning') {
+      if (answer) answer = null;
+      thinking = { text: part.text, done: part.state === 'done' };
+    } else if (part.type === 'text') {
+      answer = { text: part.text, done: part.state === 'done' };
+    }
+  }
+  return { thinking, answer };
 }
 
 /** The transport to `POST /projects/{id}/conversation/stream`, with the session and CSRF header. */

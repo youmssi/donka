@@ -85,6 +85,8 @@ test('a policy becomes a decision through the assistant, then is questioned and 
   await expect(assistant.getByText(answer.text, { exact: true })).toBeVisible({ timeout: 30_000 });
   await expect(assistant.getByRole('button', { name: m.conversation.send, exact: true })).toBeVisible();
   await expect(assistant.getByText(m.conversation.writing, { exact: true })).toBeHidden();
+  // The steps it showed while it worked are gone once the answer is kept.
+  await expect(assistant.getByLabel(m.conversation.steps, { exact: true })).toBeHidden();
   await expect(assistant.getByText(/Eligibility/).first()).toBeVisible();
   await guideShot(page, testInfo, 'draft-with-the-assistant', 3);
   await page.keyboard.press('Escape');

@@ -450,6 +450,14 @@ sends it on as server-sent events in the AI SDK's UI message stream
 it, and the screen then shows the kept answer with its sources. **Stop** closes the connection and
 Studio stops asking the model; the question stays in the conversation.
 
+While it works, the assistant shows its steps with the seconds each has taken: reading the
+decision, the model's thinking, writing the answer, then Studio checking it. A reasoning model's
+thinking (Qwen 3, DeepSeek R1, Claude's extended thinking) is sent on as the AI SDK's reasoning
+parts, from the OpenAI-compatible `reasoning` or `reasoning_content` field (Ollama, vLLM), the
+Messages API's thinking, or `<think>` tags at the start of the answer. The screen shows it open
+while it comes and folds it when the answer starts; it is never kept, audited or checked. In the
+question box, the Up and Down arrows bring back the questions asked in this session.
+
 A reverse proxy in front of Studio must pass the events on as they come rather than hold the
 response until it is whole. Studio sends `X-Accel-Buffering: no`, which nginx honours; for another
 proxy, turn response buffering off for that path. Its read timeout must also be longer than the

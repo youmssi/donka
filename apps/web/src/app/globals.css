@@ -1,5 +1,7 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
+/* shadcn's utilities and variants (shimmer, data-open…) used by the registry components. */
+@import 'shadcn/tailwind.css';
 
 /* Dark mode follows the `dark` class set by next-themes (system preference by default). */
 @custom-variant dark (&:is(.dark *));

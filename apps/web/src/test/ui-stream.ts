@@ -6,11 +6,20 @@ export const posted: unknown[] = [];
 
 /**
  * Answers `fetch` with the AI SDK UI message stream Studio's conversation route sends
- * (DNK-119): the question, the answer's text in `pieces`, then the exchange. With `hold`, the
- * stream pauses after the pieces until `release()` is called, so a test sees the answer as it is
- * written, or stops it.
+ * (DNK-119): the question, a reasoning model's `thinking` if given, the answer's text in `pieces`,
+ * then the exchange. With `hold`, the stream pauses after the pieces until `release()` is called,
+ * so a test sees the answer as it is written, or stops it; with `holdThinking`, it also pauses
+ * after the thinking (or before the answer, without thinking) until `think()` is called.
  */
-export function streamExchange(exchange: Exchange, pieces: string[], options: { hold?: boolean } = {}) {
+export function streamExchange(
+  exchange: Exchange,
+  pieces: string[],
+  options: { hold?: boolean; thinking?: string[]; holdThinking?: boolean } = {},
+) {
+  let think = () => {};
+  const thought = new Promise<void>((resolve) => {
+    think = resolve;
+  });
   let release = () => {};
   const held = new Promise<void>((resolve) => {
     release = resolve;
@@ -25,6 +34,12 @@ export function streamExchange(exchange: Exchange, pieces: string[], options: { 
           controller.enqueue(encoder.encode(`data: ${typeof part === 'string' ? part : JSON.stringify(part)}\n\n`));
         send({ type: 'start', messageId: 'a-1' });
         send({ type: 'data-question', data: exchange.question });
+        if (options.thinking) {
+          send({ type: 'reasoning-start', id: 'r-1' });
+          for (const delta of options.thinking) send({ type: 'reasoning-delta', id: 'r-1', delta });
+        }
+        if (options.holdThinking) await thought;
+        if (options.thinking) send({ type: 'reasoning-end', id: 'r-1' });
         send({ type: 'text-start', id: 't-0' });
         for (const delta of pieces) send({ type: 'text-delta', id: 't-0', delta });
         if (options.hold) {
@@ -50,7 +65,7 @@ export function streamExchange(exchange: Exchange, pieces: string[], options: { 
     });
   });
   vi.stubGlobal('fetch', fetch);
-  return { fetch, release: () => release() };
+  return { fetch, release: () => release(), think: () => think() };
 }
 
 /** Answers `fetch` with an `error` part carrying the error body, as Studio sends a failure. */

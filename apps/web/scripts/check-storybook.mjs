@@ -159,6 +159,12 @@ async function interactions(page, entry, m, theme, width) {
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
   }
+  if (entry.title === 'UI/Assistant' && entry.name === 'Thinking') {
+    const thinking = page.getByRole('button', { name: new RegExp(m.conversation.thinkingNow.replace('…', '')) });
+    await expect(thinking).toHaveAttribute('aria-expanded', 'true');
+    await thinking.click();
+    await expect(thinking).toHaveAttribute('aria-expanded', 'false');
+  }
   if (entry.title === 'Shared/Tour') {
     await page.getByRole('button', { name: m.help.tour, exact: true }).click();
     await expect(page.locator('.driver-popover')).toBeVisible();

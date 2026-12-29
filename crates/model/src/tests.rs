@@ -519,6 +519,7 @@ fn recorder() -> (Pieces, impl FnMut(Streamed<'_>) + Send) {
         match event {
             Streamed::Restart => seen.push(Vec::new()),
             Streamed::Text(text) => seen.last_mut().unwrap().push(text.to_owned()),
+            Streamed::Thinking(_) => {}
         }
     })
 }
@@ -670,4 +671,54 @@ async fn a_picture_goes_with_the_text_in_each_protocols_format() {
     assert_eq!(parts[0]["source"]["media_type"], "image/jpeg");
     assert_eq!(parts[0]["source"]["data"], "/9j/");
     assert_eq!(parts[1]["text"], "Page 1");
+}
+
+#[test]
+fn thinking_sent_apart_is_reported_as_thinking_and_left_out_of_the_answer() {
+    // Ollama and vLLM, OpenAI-compatible: `reasoning` or `reasoning_content` beside `content`.
+    let mut events = Events::new(Protocol::OpenAi);
+    let lines = [
+        r#"data: {"choices":[{"delta":{"content":"","reasoning":"Section 4 "}}]}"#,
+        r#"data: {"choices":[{"delta":{"reasoning_content":"gives ages."}}]}"#,
+        r#"data: {"choices":[{"delta":{"content":"{\"a\":1}"}}]}"#,
+        "data: [DONE]",
+    ];
+    let pieces: Vec<Option<Piece>> = lines.iter().map(|l| events.line(l).unwrap()).collect();
+    assert!(matches!(&pieces[0], Some(Piece::Thinking(t)) if t == "Section 4 "));
+    assert!(matches!(&pieces[1], Some(Piece::Thinking(t)) if t == "gives ages."));
+    assert!(matches!(&pieces[2], Some(Piece::Text(t)) if t == "{\"a\":1}"));
+    assert_eq!(events.text, "{\"a\":1}");
+    assert!(events.done);
+
+    // The Messages API's extended thinking.
+    let mut events = Events::new(Protocol::Anthropic);
+    let thinking = events
+        .line(r#"data: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"Ages first."}}"#)
+        .unwrap();
+    assert!(matches!(thinking, Some(Piece::Thinking(t)) if t == "Ages first."));
+    let text = events
+        .line(r#"data: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"21 to 65"}}"#)
+        .unwrap();
+    assert!(matches!(text, Some(Piece::Text(t)) if t == "21 to 65"));
+    assert_eq!(events.text, "21 to 65");
+}
+
+#[test]
+fn thinking_written_in_the_answer_is_read_as_far_as_it_goes() {
+    assert_eq!(streamed_thinking("{\"a\":1}"), None);
+    assert_eq!(streamed_thinking("<thi"), None);
+    assert_eq!(streamed_thinking("<think>Ages"), Some(("Ages", false)));
+    // A closing tag cut in the middle is not shown.
+    assert_eq!(
+        streamed_thinking("<think>Ages first.</th"),
+        Some(("Ages first.", false))
+    );
+    assert_eq!(
+        streamed_thinking("<think>Ages first.<"),
+        Some(("Ages first.", false))
+    );
+    assert_eq!(
+        streamed_thinking("\n<think>Âges d'abord.</think>{\"a\":1}"),
+        Some(("Âges d'abord.", true))
+    );
 }

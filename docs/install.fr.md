@@ -484,6 +484,16 @@ réponse entière avant de la garder, et l'écran affiche alors la réponse gard
 **Arrêter** ferme la connexion et Studio cesse d'interroger le modèle ; la question reste dans la
 conversation.
 
+Pendant qu'il travaille, l'assistant affiche ses étapes avec les secondes de chacune : lecture de
+la décision, réflexion du modèle, rédaction de la réponse, puis vérification par Studio. La
+réflexion d'un modèle qui raisonne (Qwen 3, DeepSeek R1, la réflexion étendue de Claude) est
+transmise comme parties de raisonnement de l'AI SDK, à partir du champ `reasoning` ou
+`reasoning_content` du protocole compatible OpenAI (Ollama, vLLM), de la réflexion de l'API
+Messages, ou des balises `<think>` au début de la réponse. L'écran la montre ouverte pendant
+qu'elle arrive et la replie quand la réponse commence ; elle n'est jamais gardée, auditée ni
+vérifiée. Dans le champ de question, les flèches haut et bas reprennent les questions posées
+pendant la session.
+
 Un proxy inverse devant Studio doit transmettre les événements au fil de l'eau plutôt que garder
 la réponse jusqu'à la fin. Studio envoie `X-Accel-Buffering: no`, que nginx respecte ; pour un
 autre proxy, désactivez la mise en mémoire tampon des réponses sur ce chemin. Son délai de lecture

@@ -29,6 +29,8 @@ struct Model {
     sent: Arc<Mutex<Vec<Value>>>,
     answers: Arc<Mutex<Vec<String>>>,
     failing: Arc<Mutex<bool>>,
+    /// Thinking streamed apart before the answer, as Ollama sends a reasoning model's.
+    thinking: Arc<Mutex<Option<String>>>,
 }
 
 impl Model {
@@ -40,6 +42,7 @@ impl Model {
                 answers.iter().map(|a| (*a).to_owned()).collect(),
             )),
             failing: Default::default(),
+            thinking: Default::default(),
         };
         let app = axum::Router::new()
             .route(
@@ -84,8 +87,19 @@ impl Model {
                         let streamed = model.sent.lock().unwrap()[index]["stream"] == json!(true);
                         if streamed {
                             // As Ollama streams: a chunk of a few characters per event.
-                            let chars: Vec<char> = text.chars().collect();
                             let mut events = String::new();
+                            if let Some(thinking) = model.thinking.lock().unwrap().as_deref() {
+                                let chars: Vec<char> = thinking.chars().collect();
+                                for piece in chars.chunks(5) {
+                                    let piece: String = piece.iter().collect();
+                                    events.push_str(&format!(
+                                        "data: {}\n\n",
+                                        json!({ "model": "qwen3:8b", "choices": [{ "index": 0,
+                                            "delta": { "content": "", "reasoning": piece } }] })
+                                    ));
+                                }
+                            }
+                            let chars: Vec<char> = text.chars().collect();
                             for piece in chars.chunks(7) {
                                 let piece: String = piece.iter().collect();
                                 events.push_str(&format!(
@@ -520,6 +534,88 @@ async fn the_answer_is_written_as_the_model_writes_it_then_kept_as_the_json_rout
     let messages = read.body.as_array().unwrap();
     assert_eq!(messages.len(), 2, "{}", read.body);
     assert_eq!(messages[1]["text"], "Applicants must be 21 to 65.");
+}
+
+/// The thinking a stream carries, read from its reasoning parts.
+fn thinking_of(parts: &[Value]) -> String {
+    parts
+        .iter()
+        .filter(|p| p["type"] == "reasoning-delta")
+        .map(|p| p["delta"].as_str().unwrap())
+        .collect()
+}
+
+const THINKING: &str = "Section 4 gives the ages. The answer is the range.";
+
+#[sqlx::test(migrator = "donka_db::MIGRATOR")]
+async fn a_reasoning_models_thinking_sent_apart_is_shown_before_the_answer_and_never_kept(
+    db: PgPool,
+) {
+    // As Ollama sends it: a `reasoning` field beside the answer's `content`.
+    thinking_is_shown(db, ANSWER, true).await;
+}
+
+#[sqlx::test(migrator = "donka_db::MIGRATOR")]
+async fn a_reasoning_models_thinking_written_in_the_answer_is_shown_and_never_kept(db: PgPool) {
+    thinking_is_shown(db, &format!("<think>{THINKING}</think>\n{ANSWER}"), false).await;
+}
+
+async fn thinking_is_shown(db: PgPool, answer: &str, apart: bool) {
+    {
+        let (app, model) = assisted(db.clone(), &[answer]).await;
+        if apart {
+            *model.thinking.lock().unwrap() = Some(THINKING.to_owned());
+        }
+        let (_, vera, p, document) = project(&app).await;
+
+        let streamed = ask_streamed(&app, &p, "Who is eligible?", &[&document], &vera).await;
+        assert_eq!(streamed.status, StatusCode::OK, "{}", streamed.body);
+        let parts = parts(&streamed.body);
+        let kinds: Vec<&str> = parts
+            .iter()
+            .map(|p| p["type"].as_str().unwrap_or("[DONE]"))
+            .collect();
+        assert_eq!(thinking_of(&parts), THINKING, "apart: {apart}");
+        assert!(
+            parts
+                .iter()
+                .filter(|p| p["type"] == "reasoning-delta")
+                .count()
+                > 1
+        );
+        // One reasoning part, ended before the answer's text starts.
+        let at = |kind: &str| kinds.iter().position(|k| *k == kind).unwrap();
+        assert_eq!(kinds.iter().filter(|k| **k == "reasoning-start").count(), 1);
+        assert!(at("reasoning-start") < at("reasoning-end"));
+        assert!(at("reasoning-end") < at("text-start"));
+        let ids: Vec<&Value> = parts
+            .iter()
+            .filter(|p| {
+                p["type"]
+                    .as_str()
+                    .is_some_and(|t| t.starts_with("reasoning-"))
+            })
+            .map(|p| &p["id"])
+            .collect();
+        assert!(ids.windows(2).all(|pair| pair[0] == pair[1]));
+        let text: String = parts
+            .iter()
+            .filter(|p| p["type"] == "text-delta")
+            .map(|p| p["delta"].as_str().unwrap())
+            .collect();
+        assert_eq!(text, "Applicants must be 21 to 65.");
+        let tail: Vec<&str> = kinds[kinds.len() - 4..].to_vec();
+        assert_eq!(tail, ["text-end", "data-exchange", "finish", "[DONE]"]);
+
+        // Only the question and the checked answer are kept.
+        let read = conversation(&app, &p, &vera).await;
+        assert!(
+            !read.body.to_string().contains("Section 4 gives"),
+            "{}",
+            read.body
+        );
+        assert_eq!(read.body[1]["text"], "Applicants must be 21 to 65.");
+    }
 }
 
 #[sqlx::test(migrator = "donka_db::MIGRATOR")]

@@ -11,7 +11,10 @@ use crate::proposals::DocumentRef;
 use chrono::{DateTime, Utc};
 use donka_audit::{Action, Event};
 use donka_db::PgPool;
-use donka_model::{streamed_field, Client, JsonRequest, ModelError, Streamed, Structured, Tokens};
+use donka_model::{
+    streamed_field, streamed_thinking, Client, JsonRequest, ModelError, Streamed, Structured,
+    Tokens,
+};
 use donka_project::{Access, ProjectError};
 use donka_shared::cipher::{Cipher, CipherError, Sealed};
 use donka_shared::clock::Clock;
@@ -224,6 +227,9 @@ pub enum Written<'a> {
     Restart,
     /// The next words of the answer's text.
     Text(&'a str),
+    /// The next words of a reasoning model's thinking before it answers: shown while it thinks,
+    /// never kept or checked.
+    Thinking(&'a str),
 }
 
 /// [`ask`], with the answer's text handed to `on` as the model writes it (DNK-119), so the person
@@ -241,16 +247,26 @@ pub async fn ask_streaming(
     let text = prompt(decision_key, graph, sources, history, question);
     let mut written = String::new();
     let mut shown = 0usize;
+    // Thinking written in the answer between `<think>` tags, shown so far.
+    let mut thought = 0usize;
     let mut adapter = |event: Streamed<'_>| match event {
         Streamed::Restart => {
             written.clear();
+            thought = 0;
             if shown > 0 {
                 shown = 0;
                 on(Written::Restart);
             }
         }
+        Streamed::Thinking(piece) => on(Written::Thinking(piece)),
         Streamed::Text(piece) => {
             written.push_str(piece);
+            if let Some((thinking, _)) = streamed_thinking(&written) {
+                if thinking.len() > thought && thinking.is_char_boundary(thought) {
+                    on(Written::Thinking(&thinking[thought..]));
+                    thought = thinking.len();
+                }
+            }
             if let Some(answer) = streamed_field(&written, "text") {
                 if answer.len() > shown && answer.is_char_boundary(shown) {
                     on(Written::Text(&answer[shown..]));
