@@ -456,7 +456,10 @@ thinking (Qwen 3, DeepSeek R1, Claude's extended thinking) is sent on as the AI 
 parts, from the OpenAI-compatible `reasoning` or `reasoning_content` field (Ollama, vLLM), the
 Messages API's thinking, or `<think>` tags at the start of the answer. The screen shows it open
 while it comes and folds it when the answer starts; it is never kept, audited or checked. In the
-question box, the Up and Down arrows bring back the questions asked in this session.
+question box, the Up and Down arrows bring back the questions asked in this session. The
+conversation scrolls on its own: a question settles near the top, the answer is followed while it
+is written, and a reader who scrolls up keeps their place, with a button back to the newest
+message.
 
 A reverse proxy in front of Studio must pass the events on as they come rather than hold the
 response until it is whole. Studio sends `X-Accel-Buffering: no`, which nginx honours; for another

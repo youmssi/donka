@@ -221,6 +221,17 @@ describe('ConversationPanel', () => {
     expect(await screen.findByText('Applicants of 21 to 65.')).toBeInTheDocument();
   });
 
+  it('scrolls the conversation on its own, each question an anchor, with a way back to the newest', async () => {
+    read.mockResolvedValue({ ok: true, data: [question, answer] });
+    renderPanel();
+    const log = await screen.findByRole('log', { name: 'Conversation' });
+    const asked = (await within(log).findByText('Who is eligible?')).closest('[data-slot="message-scroller-item"]');
+    expect(asked).toHaveAttribute('data-scroll-anchor', 'true');
+    const answered = within(log).getByText('Applicants of 21 to 65.').closest('[data-slot="message-scroller-item"]');
+    expect(answered).toHaveAttribute('data-scroll-anchor', 'false');
+    expect(screen.getByRole('region', { name: 'Conversation' })).toContainElement(log);
+  });
+
   it('brings back the questions asked, as in a terminal', async () => {
     streamExchange(exchange(), ['Applicants of 21 to 65.']);
     renderPanel();

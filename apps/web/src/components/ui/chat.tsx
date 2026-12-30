@@ -4,33 +4,9 @@ import * as React from 'react';
 
 import { cn } from '@/components/shared/utils';
 
-/** A conversation: its messages over the box to write the next one. */
+/** A conversation: its messages (a Message Scroller) over the box to write the next one. */
 function Chat({ className, ...props }: React.ComponentProps<'div'>) {
   return <div data-slot="chat" className={cn('flex min-h-0 flex-1 flex-col', className)} {...props} />;
-}
-
-/**
- * The messages, scrolled to the newest when one arrives; new ones are announced politely to screen
- * readers.
- */
-function ChatMessages({ className, children, ...props }: React.ComponentProps<'div'>) {
-  const end = React.useRef<HTMLDivElement>(null);
-  const count = React.Children.count(children);
-  React.useEffect(() => {
-    end.current?.scrollIntoView?.({ block: 'end' });
-  }, [count]);
-  return (
-    <div
-      data-slot="chat-messages"
-      role="log"
-      aria-live="polite"
-      className={cn('flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4', className)}
-      {...props}
-    >
-      {children}
-      <div ref={end} aria-hidden />
-    </div>
-  );
 }
 
 /** The box to write the next message; Enter sends, Shift+Enter starts a new line. */
@@ -60,4 +36,4 @@ function ChatInput({ className, onKeyDown, ...props }: React.ComponentProps<'tex
   );
 }
 
-export { Chat, ChatForm, ChatInput, ChatMessages };
+export { Chat, ChatForm, ChatInput };

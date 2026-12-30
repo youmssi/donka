@@ -1947,6 +1947,7 @@
   },
   "conversation": {
     "messages": "Conversation",
+    "latest": "Aller au dernier message",
     "assistant": "Assistant",
     "formerMember": "Ancien membre",
     "emptyTitle": "Posez une question sur cette décision",
