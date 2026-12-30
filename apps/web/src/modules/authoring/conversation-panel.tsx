@@ -2,6 +2,7 @@
 
 import { useChat } from '@ai-sdk/react';
 import {
+  ArrowDown,
   BookOpen,
   Brain,
   FileText,
@@ -21,7 +22,15 @@ import { ErrorAlert } from '@/components/shared/error-alert';
 import { When } from '@/components/shared/format';
 import { Attachment, Attachments } from '@/components/ui/attachment';
 import { Button } from '@/components/ui/button';
-import { Chat, ChatForm, ChatInput, ChatMessages } from '@/components/ui/chat';
+import { Chat, ChatForm, ChatInput } from '@/components/ui/chat';
+import {
+  MessageScroller,
+  MessageScrollerButton,
+  MessageScrollerContent,
+  MessageScrollerItem,
+  MessageScrollerProvider,
+  MessageScrollerViewport,
+} from '@/components/ui/message-scroller';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Message, MessageContent, MessageMeta } from '@/components/ui/message';
 import { Spinner } from '@/components/ui/spinner';
@@ -68,7 +77,10 @@ export interface ConversationPanelProps {
  * Studio checked and kept; the person can stop it. While it works, its steps show as a trace:
  * reading the decision, a reasoning model's thinking (shown as it comes, never kept), writing,
  * then Studio checking the answer, each with the seconds it has taken. The Up and Down arrows in
- * an empty box bring back the questions asked here, as in a terminal.
+ * an empty box bring back the questions asked here, as in a terminal. The conversation scrolls on
+ * its own (shadcn's Message Scroller): a question settles near the top and the answer is followed
+ * as it is written while the reader stays at the end; a reader who scrolls up keeps their place,
+ * with a button back to the newest message.
  */
 export function ConversationPanel({ project, decisionKey, editable, onOpenProposal }: ConversationPanelProps) {
   const t = useTranslations('conversation');
@@ -155,20 +167,38 @@ export function ConversationPanel({ project, decisionKey, editable, onOpenPropos
 
   const named = (id: string) => documents?.find((d) => d.id === id)?.name ?? id;
   return (
-    <Chat className="-m-4 min-h-[60vh]">
-      <ChatMessages aria-label={t('messages')}>
-        {!messages ? (
-          <Spinner />
-        ) : messages.length === 0 ? (
-          <div className="grid gap-1 text-sm text-muted-foreground">
-            <p className="font-medium text-foreground">{t('emptyTitle')}</p>
-            <p>{editable ? t('emptyEditor') : t('emptyViewer')}</p>
-          </div>
-        ) : (
-          messages.map((message) => <MessageItem key={message.id} message={message} onOpenProposal={onOpenProposal} />)
-        )}
-        {busy && !answered ? <Working progress={progress} /> : null}
-      </ChatMessages>
+    <Chat className="-m-4 h-[calc(100dvh-10rem)] min-h-96">
+      <MessageScrollerProvider autoScroll defaultScrollPosition="end">
+        <MessageScroller className="flex-1">
+          <MessageScrollerViewport aria-label={t('messages')}>
+            <MessageScrollerContent aria-label={t('messages')} aria-busy={busy} className="gap-3 p-4">
+              {!messages ? (
+                <Spinner />
+              ) : messages.length === 0 ? (
+                <div className="grid gap-1 text-sm text-muted-foreground">
+                  <p className="font-medium text-foreground">{t('emptyTitle')}</p>
+                  <p>{editable ? t('emptyEditor') : t('emptyViewer')}</p>
+                </div>
+              ) : (
+                messages.map((message) => (
+                  <MessageScrollerItem key={message.id} messageId={message.id} scrollAnchor={message.role === 'person'}>
+                    <MessageItem message={message} onOpenProposal={onOpenProposal} />
+                  </MessageScrollerItem>
+                ))
+              )}
+              {busy && !answered ? (
+                <MessageScrollerItem messageId="working">
+                  <Working progress={progress} />
+                </MessageScrollerItem>
+              ) : null}
+            </MessageScrollerContent>
+          </MessageScrollerViewport>
+          <MessageScrollerButton>
+            <ArrowDown />
+            <span className="sr-only">{t('latest')}</span>
+          </MessageScrollerButton>
+        </MessageScroller>
+      </MessageScrollerProvider>
       <ChatForm aria-label={t('ask')} onSubmit={send} className="sticky bottom-0 bg-background">
         {notice ? (
           <p className="text-sm text-muted-foreground" role="status">

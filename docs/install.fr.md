@@ -492,7 +492,9 @@ transmise comme parties de raisonnement de l'AI SDK, à partir du champ `reasoni
 Messages, ou des balises `<think>` au début de la réponse. L'écran la montre ouverte pendant
 qu'elle arrive et la replie quand la réponse commence ; elle n'est jamais gardée, auditée ni
 vérifiée. Dans le champ de question, les flèches haut et bas reprennent les questions posées
-pendant la session.
+pendant la session. La conversation défile d'elle-même : une question se place en haut, la réponse
+est suivie pendant qu'elle s'écrit, et qui remonte garde sa place, avec un bouton pour revenir au
+dernier message.
 
 Un proxy inverse devant Studio doit transmettre les événements au fil de l'eau plutôt que garder
 la réponse jusqu'à la fin. Studio envoie `X-Accel-Buffering: no`, que nginx respecte ; pour un
