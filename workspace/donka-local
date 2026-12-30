@@ -227,9 +227,34 @@ write_override() {
       printf '%s\n' "${app_env[@]}"
     fi
     if [ -n "$FIELDKIT_IMAGE" ]; then
+      # Fieldkit's own database, so form owners can sign in at /account, build forms in the
+      # editor and read their responses; its emails go to Mailpit.
+      cat <<'YAML'
+  fieldkit-db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: fieldkit
+      POSTGRES_PASSWORD_FILE: /run/secrets/fieldkit_db_password
+      POSTGRES_DB: fieldkit
+    volumes:
+      - fieldkit-db:/var/lib/postgresql
+      - ./secrets:/run/secrets:ro
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fieldkit"]
+      interval: 5s
+      retries: 10
+YAML
       echo "  fieldkit:"
       echo "    image: $FIELDKIT_IMAGE"
       echo "    environment:"
+      cat <<YAML
+      FIELDKIT_DATABASE_URL_FILE: /run/secrets/fieldkit_database_url
+      FIELDKIT_AUTH_SECRET_FILE: /run/secrets/fieldkit_auth_secret
+      FIELDKIT_PUBLIC_URL: $FIELDKIT_URL
+      FIELDKIT_SMTP_URL: smtp://mailpit:1025
+      FIELDKIT_MAIL_FROM: "Fieldkit <fieldkit@localhost>"
+YAML
       if [ "$MODE" = demo ]; then
         cat <<'YAML'
       FIELDKIT_FORMS: '[{"key":"pret-personnel","project":"retail-credit","decision":"credit-application"}]'
@@ -238,13 +263,17 @@ write_override() {
       FIELDKIT_STUDIO_URL: http://app:8080
       FIELDKIT_STUDIO_TOKEN_FILE: /var/lib/donka/wiring/fieldkit/fieldkit-studio-token
     # It restarts until Studio has written its tokens, at the demo's first start.
-    volumes: ["wiring:/var/lib/donka/wiring:ro"]
+    volumes: ["wiring:/var/lib/donka/wiring:ro", "./secrets:/run/secrets:ro"]
     depends_on:
       runtime: { condition: service_started }
+      fieldkit-db: { condition: service_healthy }
 YAML
       else
         cat <<'YAML'
       FIELDKIT_FORMS: '[{"key":"demo","file":"/app/examples/demo.json"}]'
+    volumes: ["./secrets:/run/secrets:ro"]
+    depends_on:
+      fieldkit-db: { condition: service_healthy }
 YAML
       fi
       cat <<'YAML'
@@ -265,8 +294,27 @@ YAML
     echo "  # Its own database volume, apart from the development services' and a real installation's."
     echo "  postgres:"
     echo "    name: donka-local-postgres-18"
+    if [ -n "$FIELDKIT_IMAGE" ]; then echo "  fieldkit-db:"; fi
     if [ "$AI" = ollama ]; then echo "  ollama:"; fi
   } >"$file"
+}
+
+# Fieldkit's database password, its address and its session secret, written once in secrets/
+# beside the installation's own and kept until `reset`.
+fieldkit_secrets() {
+  local secrets="$INSTALL/secrets" password
+  mkdir -p "$secrets"
+  if [ ! -s "$secrets/fieldkit_db_password" ]; then
+    # od reads a fixed number of bytes: no reader stops early, which pipefail would count as a failure.
+    password="$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')"
+    printf '%s' "$password" >"$secrets/fieldkit_db_password"
+    printf 'postgres://fieldkit:%s@fieldkit-db:5432/fieldkit' "$password" >"$secrets/fieldkit_database_url"
+  fi
+  if [ ! -s "$secrets/fieldkit_auth_secret" ]; then
+    od -An -N32 -tx1 /dev/urandom | tr -d ' \n' >"$secrets/fieldkit_auth_secret"
+  fi
+  # Read by the containers' own users, as the installation's other secrets are.
+  chmod 644 "$secrets"/fieldkit_*
 }
 
 wait_for_studio() {
@@ -321,6 +369,7 @@ up_installation() {
       "L'installation existe : son modèle de langage reste celui de donka.yaml."
   fi
   echo "$MODE" >"$STATE/mode"
+  if [ -n "$FIELDKIT_IMAGE" ]; then fieldkit_secrets; fi
   write_override
   step "Starting Donka" "Démarrage de Donka"
   dc up -d
@@ -365,7 +414,9 @@ summary() {
   say "Donka is running ($MODE):" "Donka tourne ($MODE) :"
   echo "  Studio    $STUDIO_URL"
   echo "  Runtime   $RUNTIME_URL"
-  if [ -n "${FIELDKIT_IMAGE:-}" ]; then echo "  Fieldkit  $FIELDKIT_URL"; fi
+  if [ -n "${FIELDKIT_IMAGE:-}" ]; then
+    echo "  Fieldkit  $FIELDKIT_URL  ($(t "form owners sign up at" "les propriétaires de formulaires s'inscrivent sur") $FIELDKIT_URL/account)"
+  fi
   echo "  Mailpit   $MAILPIT_URL"
   if [ "$MODE" = demo ]; then
     say "In Studio, \"Try the demo\" signs you in without a password. Fieldkit's form goes to the
