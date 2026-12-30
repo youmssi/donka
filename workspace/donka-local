@@ -305,12 +305,13 @@ fieldkit_secrets() {
   local secrets="$INSTALL/secrets" password
   mkdir -p "$secrets"
   if [ ! -s "$secrets/fieldkit_db_password" ]; then
-    password="$(LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c 32)"
+    # od reads a fixed number of bytes: no reader stops early, which pipefail would count as a failure.
+    password="$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')"
     printf '%s' "$password" >"$secrets/fieldkit_db_password"
     printf 'postgres://fieldkit:%s@fieldkit-db:5432/fieldkit' "$password" >"$secrets/fieldkit_database_url"
   fi
   if [ ! -s "$secrets/fieldkit_auth_secret" ]; then
-    LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c 48 >"$secrets/fieldkit_auth_secret"
+    od -An -N32 -tx1 /dev/urandom | tr -d ' \n' >"$secrets/fieldkit_auth_secret"
   fi
   # Read by the containers' own users, as the installation's other secrets are.
   chmod 644 "$secrets"/fieldkit_*
