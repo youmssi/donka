@@ -244,6 +244,9 @@ jobs:
           (cd "$DONKA_INSTALL_DIR" && docker compose down -v)
           docker tag ghcr.io/youmssi/donka-studio:ci donka.local/donka-studio:dev
           docker tag ghcr.io/youmssi/donka-runtime:ci donka.local/donka-runtime:dev
+          # Fieldkit's released image, so the journey goes through Fieldkit and its accounts.
+          docker pull -q ghcr.io/youmssi/fieldkit:latest
+          docker tag ghcr.io/youmssi/fieldkit:latest donka.local/fieldkit:dev
           scripts/check-local.sh
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

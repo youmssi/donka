@@ -56,13 +56,18 @@ pour choisir le mot de passe du premier administrateur :
 | --- | --- |
 | Studio | http://localhost:8080 |
 | Runtime (staging) | http://localhost:8090 |
-| Fieldkit | http://localhost:8070 |
+| Fieldkit | http://localhost:8070 (les propriétaires de formulaires s'inscrivent sur `/account`) |
 | Mailpit (les e-mails envoyés par Studio) | http://localhost:8025 |
 
 Dans la démo, **Essayer la démo** sur la page de connexion de Studio vous connecte sans mot de
 passe. Ouvrez Fieldkit, répondez au formulaire de prêt personnel (un numéro d'identité finissant
 par 7, 8 ou 9 a des retards au faux bureau de crédit), puis retrouvez la demande dans Studio sous
 **Crédit aux particuliers**, avec sa décision dans le journal des décisions.
+
+Fieldkit a sa propre base de données : sur http://localhost:8070/account, créez un compte de
+propriétaire de formulaires, un espace de travail et un formulaire dans l'éditeur visuel, puis
+lisez et exportez ses réponses. Ses e-mails (invitations, mot de passe oublié) arrivent dans
+Mailpit.
 
 ## Sans questions
 
@@ -82,7 +87,7 @@ DONKA_EXPLAIN_API_KEY=… ./donka-local up --mode empty --ai api --api anthropic
 
 `donka-local` prépare l'installation exactement comme un client, avec `donka-admin init`
 (`--demo` pour la démo) dans `donka-workspace/.donka-local/install`, puis ajoute
-`docker-compose.override.yml` pour Fieldkit et Ollama. Dans la démo, Studio écrit les deux jetons
+`docker-compose.override.yml` pour Fieldkit, sa base de données PostgreSQL (`fieldkit-db`, son mot de passe et sa clé de session dans `secrets/`) et Ollama. Dans la démo, Studio écrit les deux jetons
 de Fieldkit à son premier démarrage (`DONKA_DEMO_FIELDKIT_DIR`) : un jeton du Runtime de staging
 pour le projet de crédit aux particuliers et un jeton du journal des décisions pour la route des
 demandes, donc rien ne se copie à la main. Tout écoute seulement sur 127.0.0.1, avec des valeurs

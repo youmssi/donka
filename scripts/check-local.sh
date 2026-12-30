@@ -7,7 +7,8 @@
 # The images must exist as donka.local/donka-studio:dev and donka.local/donka-runtime:dev, and
 # donka.local/fieldkit:dev to check Fieldkit itself (`--images local`). Without Fieldkit's image,
 # the check sends what Fieldkit would send, with Fieldkit's tokens. With it, the request must also
-# reach Studio's follow-up queue. It leaves nothing running.
+# reach Studio's follow-up queue, and a form owner must sign up on Fieldkit's own database. It
+# leaves nothing running.
 # Needs Docker with Compose, curl and jq.
 set -euo pipefail
 
@@ -139,5 +140,12 @@ if [ -n "${fieldkit_ran:-}" ]; then
     sleep 1
   done
   [ "${queued:-0}" -ge 1 ] || fail "Fieldkit's request $reference is not in Studio's follow-up queue"
+  # Fieldkit has its own database: it is ready with it, and a form owner signs up at /account.
+  curl -sf "$FIELDKIT_URL/ready" >/dev/null || fail "Fieldkit is not ready with its database"
+  owner=$(curl -sS --fail-with-body -H 'content-type: application/json' -H "Origin: $FIELDKIT_URL" \
+    -X POST "$FIELDKIT_URL/api/auth/sign-up/email" \
+    --data "{\"email\": \"owner@donka.local\", \"password\": \"$PASSWORD\", \"name\": \"Owner\"}") \
+    || fail "a form owner could not sign up in Fieldkit: $owner"
+  [ "$(jq -r .user.email <<<"$owner")" = owner@donka.local ] || fail "unexpected sign-up answer: $owner"
 fi
 echo "check-local: the demo's journey works (reference $reference)"

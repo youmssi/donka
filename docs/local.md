@@ -53,13 +53,17 @@ the first administrator's password:
 | --- | --- |
 | Studio | http://localhost:8080 |
 | Runtime (staging) | http://localhost:8090 |
-| Fieldkit | http://localhost:8070 |
+| Fieldkit | http://localhost:8070 (form owners sign up at `/account`) |
 | Mailpit (the emails Studio sends) | http://localhost:8025 |
 
 In the demo, **Try the demo** on Studio's sign-in page signs you in without a password. Open
 Fieldkit, answer the personal loan form (a national identity number ending in 7, 8 or 9 has
 arrears at the fake credit bureau), and find the request in Studio under **Retail credit**, with
 its decision in the decision log.
+
+Fieldkit has its own database: at http://localhost:8070/account, create a form owner's account,
+a workspace and a form in the visual editor, then read and export its responses. Its emails
+(invitations, forgotten passwords) arrive in Mailpit.
 
 ## Without questions
 
@@ -79,7 +83,7 @@ DONKA_EXPLAIN_API_KEY=… ./donka-local up --mode empty --ai api --api anthropic
 
 `donka-local` prepares the installation exactly as a customer does, with `donka-admin init`
 (`--demo` for the demo) in `donka-workspace/.donka-local/install`, then adds
-`docker-compose.override.yml` for Fieldkit and Ollama. In the demo, Studio writes Fieldkit's two
+`docker-compose.override.yml` for Fieldkit, its PostgreSQL database (`fieldkit-db`, its password and session key in `secrets/`) and Ollama. In the demo, Studio writes Fieldkit's two
 tokens at its first start (`DONKA_DEMO_FIELDKIT_DIR`): a staging Runtime token for the
 retail-credit project and a decision-log token for the intake route, so nothing is copied by
 hand. Everything listens on 127.0.0.1 only, with development defaults: never put real data in
