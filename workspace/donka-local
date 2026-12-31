@@ -34,6 +34,7 @@ LOCAL_REGISTRY="donka.local"
 LOCAL_TAG="dev"
 PUBLISHED_REGISTRY="ghcr.io/youmssi"
 OLLAMA_IMAGE="${DONKA_OLLAMA_IMAGE:-ollama/ollama:latest}"
+OLLAMA_CONTEXT="${DONKA_OLLAMA_CONTEXT:-16384}"
 OLLAMA_URL="http://ollama:11434/v1/chat/completions"
 STUDIO_URL="http://localhost:8080"
 RUNTIME_URL="http://localhost:8090"
@@ -285,6 +286,12 @@ YAML
       cat <<YAML
   ollama:
     image: $OLLAMA_IMAGE
+    environment:
+      # Drafting a proposal sends the documents, the rules and the scenarios in one prompt.
+      # Ollama's own default is 4096 tokens, which truncates it silently: the model then drafts
+      # from half a question, and the answer never passes the engine's checks. Raise it with
+      # DONKA_OLLAMA_CONTEXT where the machine has the memory for a larger key-value cache.
+      OLLAMA_CONTEXT_LENGTH: "$OLLAMA_CONTEXT"
     volumes: ["ollama:/root/.ollama"]
     ports: ["127.0.0.1:11434:11434"]
     restart: unless-stopped
