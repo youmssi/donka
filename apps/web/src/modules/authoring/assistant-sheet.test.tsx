@@ -28,6 +28,27 @@ vi.mock('./authoring.service', () => ({
   acceptProposal: vi.fn(),
   discardProposal: vi.fn(),
   readConversation: vi.fn(),
+  // A decision that has been asked about has a thread: the panel opens the one last worked in.
+  listConversations: vi.fn(() =>
+    Promise.resolve({
+      ok: true,
+      data: [
+        {
+          id: 'c-1',
+          decisionKey: 'credit/salary-loan',
+          title: null,
+          createdAt: '2026-12-21T09:00:00Z',
+          archivedAt: null,
+          messages: 0,
+          lastAt: null,
+        },
+      ],
+    }),
+  ),
+  startConversation: vi.fn(),
+  renameConversation: vi.fn(),
+  archiveConversation: vi.fn(),
+  removeConversation: vi.fn(),
   startReading: vi.fn(),
   getReading: vi.fn(),
   confirmFields: vi.fn(),

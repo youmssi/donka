@@ -17,7 +17,7 @@ import {
 import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
 
-import { errorFromText, type ActionError } from '@/components/shared/api';
+import { errorFromText, type ActionError, type ActionResult } from '@/components/shared/api';
 import { ErrorAlert } from '@/components/shared/error-alert';
 import { When } from '@/components/shared/format';
 import { Attachment, Attachments } from '@/components/ui/attachment';
@@ -47,7 +47,15 @@ import {
 import { listDocuments, type LibraryDocument } from '@/modules/documents';
 import type { Project } from '@/modules/project';
 
-import { readConversation } from './authoring.service';
+import {
+  archiveConversation,
+  listConversations,
+  readConversation,
+  removeConversation,
+  renameConversation,
+  startConversation,
+} from './authoring.service';
+import { ConversationThreads } from './conversation-threads';
 import {
   conversationTransport,
   progressOf,
@@ -55,7 +63,7 @@ import {
   type ConversationUIMessage,
   type Progress,
 } from './conversation-stream';
-import type { ConversationMessage, ConversationSource } from './schema';
+import type { ConversationMessage, ConversationSource, ConversationThread } from './schema';
 
 /** The longest question the server takes. */
 export const MAX_QUESTION = 2000;
@@ -85,6 +93,10 @@ export interface ConversationPanelProps {
 export function ConversationPanel({ project, decisionKey, editable, onOpenProposal }: ConversationPanelProps) {
   const t = useTranslations('conversation');
   const [messages, setMessages] = useState<ConversationMessage[] | null>(null);
+  // The decision's threads (DNK-126), and which one is open. `null` until they are read.
+  const [threads, setThreads] = useState<ConversationThread[] | null>(null);
+  const [thread, setThread] = useState<string | null>(null);
+  const [showingAside, setShowingAside] = useState(false);
   const [documents, setDocuments] = useState<LibraryDocument[] | null>(null);
   const [chosen, setChosen] = useState<string[]>([]);
   const [picking, setPicking] = useState(false);
@@ -124,9 +136,28 @@ export function ConversationPanel({ project, decisionKey, editable, onOpenPropos
   const [asked, setAsked] = useState<string[]>([]);
   const [recalled, setRecalled] = useState<number | null>(null);
 
+  // The threads of this decision. The one last worked in opens, which is what the server would
+  // have picked anyway, so the panel reads the same conversation as before this feature existed.
   useEffect(() => {
     let cancelled = false;
-    void readConversation(project.id, decisionKey).then((result) => {
+    void listConversations(project.id, decisionKey, showingAside).then((result) => {
+      if (cancelled) return;
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      setThreads(result.data);
+      setThread((open) => (open && result.data.some((one) => one.id === open) ? open : (result.data[0]?.id ?? null)));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [project.id, decisionKey, showingAside, reloaded]);
+
+  useEffect(() => {
+    if (thread === null) return;
+    let cancelled = false;
+    void readConversation(project.id, decisionKey, thread).then((result) => {
       if (cancelled) return;
       if (result.ok) setMessages(result.data);
       else setError(result.error);
@@ -134,7 +165,12 @@ export function ConversationPanel({ project, decisionKey, editable, onOpenPropos
     return () => {
       cancelled = true;
     };
-  }, [project.id, decisionKey, reloaded]);
+  }, [project.id, decisionKey, thread, reloaded]);
+
+  // A decision nobody has asked about has no thread yet, so it has no messages either: the first
+  // question makes one. Read from the state rather than written into it, so switching threads
+  // costs no extra render, and the messages in hand stay up until the next thread's arrive.
+  const shown = threads !== null && thread === null ? [] : messages;
 
   useEffect(() => {
     let cancelled = false;
@@ -155,7 +191,37 @@ export function ConversationPanel({ project, decisionKey, editable, onOpenPropos
     setAnswered(false);
     setAsked((list) => (list[list.length - 1] === text ? list : [...list, text]));
     setRecalled(null);
-    void chat.sendMessage({ text }, { body: { decisionKey, documents: chosen } satisfies Asking });
+    void chat.sendMessage(
+      { text },
+      { body: { decisionKey, documents: chosen, conversationId: thread ?? undefined } satisfies Asking },
+    );
+  }
+
+  /** Starts a thread and opens it; its first question names it. */
+  function startThread() {
+    setError(null);
+    void startConversation(project.id, decisionKey).then((result) => {
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      setThreads((list) => [result.data, ...(list ?? [])]);
+      setThread(result.data.id);
+      setMessages([]);
+    });
+  }
+
+  /**
+   * Applies a change to one thread, then reads the list again so the names, the counts and the
+   * order follow. A refusal (an owner's act asked by an editor, or a thread a proposal in the
+   * decision rests on) is shown as any other error.
+   */
+  function changeThread(done: Promise<ActionResult<unknown>>) {
+    setError(null);
+    void done.then((result) => {
+      if (!result.ok) setError(result.error);
+      setReloaded((n) => n + 1);
+    });
   }
 
   function stopAnswer() {
@@ -168,19 +234,36 @@ export function ConversationPanel({ project, decisionKey, editable, onOpenPropos
   const named = (id: string) => documents?.find((d) => d.id === id)?.name ?? id;
   return (
     <Chat className="-m-4 h-[calc(100dvh-10rem)] min-h-96">
+      <ConversationThreads
+        threads={threads}
+        current={thread}
+        editable={editable}
+        removable={project.role === 'owner'}
+        showingAside={showingAside}
+        onOpen={setThread}
+        onStart={startThread}
+        onRename={(id, title) => changeThread(renameConversation(project.id, id, title))}
+        onAside={(id, aside) => changeThread(archiveConversation(project.id, id, aside))}
+        onRemove={(id) => {
+          // The one removed cannot stay open: the list picks the next thread.
+          setThread(null);
+          changeThread(removeConversation(project.id, id));
+        }}
+        onShowAside={setShowingAside}
+      />
       <MessageScrollerProvider autoScroll defaultScrollPosition="end">
         <MessageScroller className="flex-1">
           <MessageScrollerViewport aria-label={t('messages')}>
             <MessageScrollerContent aria-label={t('messages')} aria-busy={busy} className="gap-3 p-4">
-              {!messages ? (
+              {!shown ? (
                 <Spinner />
-              ) : messages.length === 0 ? (
+              ) : shown.length === 0 ? (
                 <div className="grid gap-1 text-sm text-muted-foreground">
                   <p className="font-medium text-foreground">{t('emptyTitle')}</p>
                   <p>{editable ? t('emptyEditor') : t('emptyViewer')}</p>
                 </div>
               ) : (
-                messages.map((message) => (
+                shown.map((message) => (
                   <MessageScrollerItem key={message.id} messageId={message.id} scrollAnchor={message.role === 'person'}>
                     <MessageItem message={message} onOpenProposal={onOpenProposal} />
                   </MessageScrollerItem>

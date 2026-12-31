@@ -22,6 +22,8 @@ export type ConversationUIMessage = UIMessage<never, ConversationData>;
 export interface Asking {
   decisionKey: string;
   documents: string[];
+  /** The thread to ask in (DNK-126); left out, the server picks the one last worked in. */
+  conversationId?: string;
 }
 
 /** The text a person typed into a UI message. */
@@ -64,9 +66,16 @@ export function conversationTransport(projectId: string) {
     credentials: 'same-origin',
     headers: { 'x-donka-csrf': '1' },
     prepareSendMessagesRequest: ({ messages, body }) => {
-      const { decisionKey, documents } = body as unknown as Asking;
+      const { decisionKey, documents, conversationId } = body as unknown as Asking;
       return {
-        body: { decisionKey, question: textOf(messages[messages.length - 1]), documents },
+        body: {
+          decisionKey,
+          question: textOf(messages[messages.length - 1]),
+          documents,
+          // Left out while the threads are still being read: the server then takes the thread
+          // last worked in, which is the one the panel would have opened anyway.
+          ...(conversationId ? { conversationId } : {}),
+        },
       };
     },
   });

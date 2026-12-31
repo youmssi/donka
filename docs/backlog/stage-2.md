@@ -1210,6 +1210,55 @@ it is accepted. Findings that need the owner (repository settings, accounts) are
 
 ---
 
+### DNK-126 — Several conversations per decision, named, put aside or removed
+
+**Type:** feature · **Repos:** S · **Dependencies:** DNK-112 (merged) · **Size:** M
+
+#### Why
+A decision held one conversation with the assistant: every question anyone ever asked about it
+piled into a single thread that could be neither named, nor put aside, nor removed (owner, while
+testing, 2026-12-30). After a few days of use the thread is long enough that finding an earlier
+answer costs more than asking again, and a question asked by mistake stays for good.
+
+#### Decisions
+A thread is its own row, so a decision holds as many as the work needs. Two choices follow from
+what the audit is for:
+
+- **Putting a thread aside is the ordinary gesture**, and removing one is the exception. Aside
+  only hides it from the list; every message is kept.
+- **Removing is refused while a proposal the thread asked for sits in the decision.** A rule in a
+  release has to keep the question it answers, so the conversation that produced it stays. The
+  refusal says to put the thread aside instead.
+
+A thread takes its name from its first question, cut to 120 characters: the messages are sealed,
+so only Studio can read a question, and the list has to read without opening one.
+
+#### Behaviour
+
+| Where | Before | After |
+|---|---|---|
+| `GET /projects/{id}/conversation` | Every message of the decision | One thread's; `conversationId` chooses it, and without it the thread last worked in |
+| `/projects/{id}/conversations` | — | `GET` lists the threads, `POST` starts one |
+| `/projects/{id}/conversations/{id}` | — | `PATCH` renames or puts aside (editors), `DELETE` removes (owners), audited |
+| Assistant panel | One conversation, no way out of it | A bar: the thread open, a menu to switch, start another, rename, put aside, remove |
+
+#### Acceptance criteria
+
+- [x] A decision's threads list newest-worked-in first; the ones put aside are left out unless asked for
+- [x] A thread with no name takes its first question's, cut at a word to 120 characters
+- [x] Asking without naming a thread goes to the one last worked in; a decision with none gets one
+- [x] An editor renames a thread and puts it aside; a viewer may do neither
+- [x] Only an owner removes a thread; an editor gets `403`
+- [x] Removing a thread a proposal in the decision rests on answers `409 CONVERSATION_ACCEPTED`, and the message offers putting it aside
+- [x] Removing is recorded as `authoring_conversation.removed` with the decision and how many messages went
+- [x] The conversations kept before this story become one thread per decision, with every message and its order
+- [x] The bar stays on one row at 1440 and at 390 px, in English and French, light and dark
+
+#### Out of scope
+Sharing a thread with someone outside the project, and searching across threads.
+
+---
+
 ## Later candidates (not agreed)
 
 Kept for the phase-entry discussion; each needs its own story and the owner's agreement.

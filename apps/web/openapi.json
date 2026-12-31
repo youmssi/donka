@@ -188,6 +188,7 @@
           "authoring_reading.confirmed",
           "authoring_reading.planned",
           "authoring_conversation.asked",
+          "authoring_conversation.removed",
           "decision_log.purged",
           "decision_log.resealed",
           "decision_log.settings_updated",
@@ -1054,6 +1055,14 @@
       },
       "ConversationQuestion": {
         "properties": {
+          "conversationId": {
+            "description": "Which thread to ask in (DNK-126). Left out, it is the thread last worked in, and a\ndecision with none gets one.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "decisionKey": {
             "type": "string"
           },
@@ -1098,6 +1107,56 @@
         },
         "required": [
           "reference"
+        ],
+        "type": "object"
+      },
+      "ConversationThread": {
+        "properties": {
+          "archivedAt": {
+            "description": "When it was put aside; absent while it is in the list.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "decisionKey": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "lastAt": {
+            "description": "When its last message was kept; absent while it holds none.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "messages": {
+            "description": "How many messages it holds.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "title": {
+            "description": "From its first question, renamable; absent while nothing has been asked in it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "decisionKey",
+          "createdAt",
+          "messages"
         ],
         "type": "object"
       },
@@ -3088,6 +3147,24 @@
         "required": [
           "description",
           "until"
+        ],
+        "type": "object"
+      },
+      "NewThread": {
+        "properties": {
+          "decisionKey": {
+            "type": "string"
+          },
+          "title": {
+            "description": "What it is about. Left out, the first question names it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "decisionKey"
         ],
         "type": "object"
       },
@@ -6464,6 +6541,25 @@
           "failed",
           "errors"
         ],
+        "type": "object"
+      },
+      "ThreadChange": {
+        "properties": {
+          "archived": {
+            "description": "`true` puts the thread aside, `false` brings it back.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "title": {
+            "description": "A new name, 1 to 120 characters.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
         "type": "object"
       },
       "Thresholds": {
@@ -10380,6 +10476,19 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "Which thread to read (DNK-126). Left out, it is the thread last worked in, and no thread\nat all answers an empty conversation.",
+            "in": "query",
+            "name": "conversationId",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
           }
         ],
         "responses": {
@@ -10570,6 +10679,312 @@
           }
         },
         "summary": "[`ask`], with the answer written as the model writes it (DNK-119): the body is the AI SDK's UI\nmessage stream (server-sent events), which `useChat` reads. It sends the kept question as a\n`data-question` part, a reasoning model's thinking as `reasoning-delta` parts while it thinks\n(shown, never kept), the answer's text as `text-delta` parts (a model that starts again ends\nthe text and starts a new one, after a `data-restart` part), then the exchange as a\n`data-exchange` part, exactly what the JSON route returns. A problem found before the model is\nasked is the JSON route's error and status; one after is an `error` part. Closing the\nconnection stops the model; the question stays, as when the model does not answer.",
+        "tags": [
+          "proposals"
+        ]
+      }
+    },
+    "/projects/{project_id}/conversations": {
+      "get": {
+        "operationId": "threads",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The decision whose threads to list.",
+            "in": "query",
+            "name": "decisionKey",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Also list the threads put aside. Default: false.",
+            "in": "query",
+            "name": "archived",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ConversationThread"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Authoring is off (MODULE_NOT_LICENSED, MODULE_OFF)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not a member (PROJECT_NOT_FOUND)"
+          }
+        },
+        "summary": "A decision's conversation threads, the last one worked in first (any member, DNK-126).",
+        "tags": [
+          "proposals"
+        ]
+      },
+      "post": {
+        "operationId": "start_thread",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewThread"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationThread"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A name longer than 120 characters (INVALID_REQUEST)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Authoring is off (MODULE_NOT_LICENSED, MODULE_OFF)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not a member (PROJECT_NOT_FOUND)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "PROJECT_ARCHIVED"
+          }
+        },
+        "summary": "Starts another conversation thread on a decision (any member, DNK-126), so questions about\ndifferent matters do not pile into one.",
+        "tags": [
+          "proposals"
+        ]
+      }
+    },
+    "/projects/{project_id}/conversations/{conversation_id}": {
+      "delete": {
+        "operationId": "remove_thread",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not an owner (FORBIDDEN); authoring is off (MODULE_NOT_LICENSED, MODULE_OFF)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "CONVERSATION_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A proposal in the decision rests on it (CONVERSATION_ACCEPTED); PROJECT_ARCHIVED"
+          }
+        },
+        "summary": "Removes a conversation and its messages for good (owners, DNK-126). Audited. It is refused\nwhile a proposal the conversation asked for sits in the decision: what a release rests on has\nto keep the question it answers. Putting the thread aside is the way to clear the list.",
+        "tags": [
+          "proposals"
+        ]
+      },
+      "patch": {
+        "operationId": "change_thread",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ThreadChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationThread"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "An empty or long name, or neither change asked (INVALID_REQUEST)"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A viewer (FORBIDDEN); authoring is off (MODULE_NOT_LICENSED, MODULE_OFF)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "CONVERSATION_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "PROJECT_ARCHIVED"
+          }
+        },
+        "summary": "Renames a thread, or puts it aside and brings it back (editors and owners, DNK-126). A thread\nput aside leaves the list and keeps every message: nothing is destroyed.",
         "tags": [
           "proposals"
         ]

@@ -1035,6 +1035,52 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/projects/{project_id}/conversations': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** A decision's conversation threads, the last one worked in first (any member, DNK-126). */
+    get: operations['threads'];
+    put?: never;
+    /**
+     * Starts another conversation thread on a decision (any member, DNK-126), so questions about
+     *     different matters do not pile into one.
+     */
+    post: operations['start_thread'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/projects/{project_id}/conversations/{conversation_id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Removes a conversation and its messages for good (owners, DNK-126). Audited. It is refused
+     *     while a proposal the conversation asked for sits in the decision: what a release rests on has
+     *     to keep the question it answers. Putting the thread aside is the way to clear the list.
+     */
+    delete: operations['remove_thread'];
+    options?: never;
+    head?: never;
+    /**
+     * Renames a thread, or puts it aside and brings it back (editors and owners, DNK-126). A thread
+     *     put aside leaves the list and keeps every message: nothing is destroyed.
+     */
+    patch: operations['change_thread'];
+    trace?: never;
+  };
   '/projects/{project_id}/decision-log': {
     parameters: {
       query?: never;
@@ -2607,6 +2653,7 @@ export interface components {
       | 'authoring_reading.confirmed'
       | 'authoring_reading.planned'
       | 'authoring_conversation.asked'
+      | 'authoring_conversation.removed'
       | 'decision_log.purged'
       | 'decision_log.resealed'
       | 'decision_log.settings_updated'
@@ -2905,6 +2952,12 @@ export interface components {
       text: string;
     };
     ConversationQuestion: {
+      /**
+       * Format: uuid
+       * @description Which thread to ask in (DNK-126). Left out, it is the thread last worked in, and a
+       *     decision with none gets one.
+       */
+      conversationId?: string | null;
       decisionKey: string;
       /**
        * @description Library documents the assistant reads with the question (their latest versions), at most
@@ -2920,6 +2973,30 @@ export interface components {
       heading?: string | null;
       /** @description `node:<name>` for a node of the graph, `document#section` for a document's section. */
       reference: string;
+    };
+    ConversationThread: {
+      /**
+       * Format: date-time
+       * @description When it was put aside; absent while it is in the list.
+       */
+      archivedAt?: string | null;
+      /** Format: date-time */
+      createdAt: string;
+      decisionKey: string;
+      /** Format: uuid */
+      id: string;
+      /**
+       * Format: date-time
+       * @description When its last message was kept; absent while it holds none.
+       */
+      lastAt?: string | null;
+      /**
+       * Format: int64
+       * @description How many messages it holds.
+       */
+      messages: number;
+      /** @description From its first question, renamable; absent while nothing has been asked in it. */
+      title?: string | null;
     };
     /** @description A rule in the coverage report. */
     CoveredRule: {
@@ -3664,6 +3741,11 @@ export interface components {
        * @description The last day it runs: today or later.
        */
       until: string;
+    };
+    NewThread: {
+      decisionKey: string;
+      /** @description What it is about. Left out, the first question names it. */
+      title?: string | null;
     };
     /**
      * @description The step that follows a correct password.
@@ -4780,6 +4862,12 @@ export interface components {
       failed: number;
       /** Format: int64 */
       passed: number;
+    };
+    ThreadChange: {
+      /** @description `true` puts the thread aside, `false` brings it back. */
+      archived?: boolean | null;
+      /** @description A new name, 1 to 120 characters. */
+      title?: string | null;
     };
     /**
      * @description The thresholds a snapshot was measured against, recorded with it so a later reader is not
@@ -7529,6 +7617,11 @@ export interface operations {
       query: {
         /** @description The decision the conversation is about. */
         decisionKey: string;
+        /**
+         * @description Which thread to read (DNK-126). Left out, it is the thread last worked in, and no thread
+         *     at all answers an empty conversation.
+         */
+        conversationId?: string | null;
       };
       header?: never;
       path: {
@@ -7671,6 +7764,221 @@ export interface operations {
       };
       /** @description A document is not in the library (DOCUMENT_NOT_FOUND) */
       404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  threads: {
+    parameters: {
+      query: {
+        /** @description The decision whose threads to list. */
+        decisionKey: string;
+        /** @description Also list the threads put aside. Default: false. */
+        archived?: boolean;
+      };
+      header?: never;
+      path: {
+        project_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ConversationThread'][];
+        };
+      };
+      /** @description Authoring is off (MODULE_NOT_LICENSED, MODULE_OFF) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description Not a member (PROJECT_NOT_FOUND) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  start_thread: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['NewThread'];
+      };
+    };
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ConversationThread'];
+        };
+      };
+      /** @description A name longer than 120 characters (INVALID_REQUEST) */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description Authoring is off (MODULE_NOT_LICENSED, MODULE_OFF) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description Not a member (PROJECT_NOT_FOUND) */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description PROJECT_ARCHIVED */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  remove_thread: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+        conversation_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Removed */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not an owner (FORBIDDEN); authoring is off (MODULE_NOT_LICENSED, MODULE_OFF) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description CONVERSATION_NOT_FOUND */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description A proposal in the decision rests on it (CONVERSATION_ACCEPTED); PROJECT_ARCHIVED */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+    };
+  };
+  change_thread: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        project_id: string;
+        conversation_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ThreadChange'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ConversationThread'];
+        };
+      };
+      /** @description An empty or long name, or neither change asked (INVALID_REQUEST) */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description A viewer (FORBIDDEN); authoring is off (MODULE_NOT_LICENSED, MODULE_OFF) */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description CONVERSATION_NOT_FOUND */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorBody'];
+        };
+      };
+      /** @description PROJECT_ARCHIVED */
+      409: {
         headers: {
           [name: string]: unknown;
         };

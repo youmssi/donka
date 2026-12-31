@@ -3,7 +3,7 @@
 //! becomes a proposal through DNK-111's checks and diff, started for an editor, never an edit.
 
 use crate::error::{ApiError, ErrorBody};
-use crate::extract::{ApiJson, ProjectAccess};
+use crate::extract::{ApiJson, ConversationId, ProjectAccess};
 use crate::routes::people::{emails, person, PersonRef};
 use crate::routes::proposals::{model, start};
 use crate::AppState;
@@ -24,12 +24,75 @@ use uuid::Uuid;
 pub struct ConversationParams {
     /// The decision the conversation is about.
     pub decision_key: String,
+    /// Which thread to read (DNK-126). Left out, it is the thread last worked in, and no thread
+    /// at all answers an empty conversation.
+    pub conversation_id: Option<Uuid>,
+}
+
+#[derive(Deserialize, IntoParams)]
+#[serde(rename_all = "camelCase")]
+pub struct ThreadsParams {
+    /// The decision whose threads to list.
+    pub decision_key: String,
+    /// Also list the threads put aside. Default: false.
+    #[serde(default)]
+    pub archived: bool,
+}
+
+#[derive(Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ConversationThread {
+    pub id: Uuid,
+    pub decision_key: String,
+    /// From its first question, renamable; absent while nothing has been asked in it.
+    pub title: Option<String>,
+    pub created_at: DateTime<Utc>,
+    /// When it was put aside; absent while it is in the list.
+    pub archived_at: Option<DateTime<Utc>>,
+    /// How many messages it holds.
+    pub messages: i64,
+    /// When its last message was kept; absent while it holds none.
+    pub last_at: Option<DateTime<Utc>>,
+}
+
+impl From<conversation::Thread> for ConversationThread {
+    fn from(thread: conversation::Thread) -> Self {
+        Self {
+            id: thread.id,
+            decision_key: thread.decision_key,
+            title: thread.title,
+            created_at: thread.created_at,
+            archived_at: thread.archived_at,
+            messages: thread.messages,
+            last_at: thread.last_at,
+        }
+    }
+}
+
+#[derive(Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct NewThread {
+    pub decision_key: String,
+    /// What it is about. Left out, the first question names it.
+    pub title: Option<String>,
+}
+
+#[derive(Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ThreadChange {
+    /// A new name, 1 to 120 characters.
+    pub title: Option<String>,
+    /// `true` puts the thread aside, `false` brings it back.
+    pub archived: Option<bool>,
 }
 
 #[derive(Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ConversationQuestion {
     pub decision_key: String,
+    /// Which thread to ask in (DNK-126). Left out, it is the thread last worked in, and a
+    /// decision with none gets one.
+    pub conversation_id: Option<Uuid>,
     pub question: String,
     /// Library documents the assistant reads with the question (their latest versions), at most
     /// 10; a change asked needs at least one.
@@ -135,14 +198,147 @@ pub async fn read(
     Query(params): Query<ConversationParams>,
 ) -> Result<Json<Vec<ConversationMessage>>, ApiError> {
     model(&state)?;
-    let messages = state
-        .conversations
-        .list(&access, &params.decision_key)
-        .await?;
+    let thread = match params.conversation_id {
+        Some(id) => Some(state.conversations.thread(&access, id).await?),
+        None => {
+            state
+                .conversations
+                .latest(&access, &params.decision_key)
+                .await?
+        }
+    };
+    // A decision nobody has asked about yet has no thread, and so an empty conversation.
+    let Some(thread) = thread else {
+        return Ok(Json(Vec::new()));
+    };
+    let messages = state.conversations.list(&access, thread.id).await?;
     let emails = emails(&state, messages.iter().map(|m| m.author)).await?;
     Ok(Json(
         messages.into_iter().map(|m| message(&emails, m)).collect(),
     ))
+}
+
+/// A decision's conversation threads, the last one worked in first (any member, DNK-126).
+#[utoipa::path(
+    get,
+    path = "/projects/{project_id}/conversations",
+    tag = "proposals",
+    params(("project_id" = Uuid, Path), ThreadsParams),
+    responses(
+        (status = 200, body = Vec<ConversationThread>),
+        (status = 403, description = "Authoring is off (MODULE_NOT_LICENSED, MODULE_OFF)", body = ErrorBody),
+        (status = 404, description = "Not a member (PROJECT_NOT_FOUND)", body = ErrorBody),
+    )
+)]
+pub async fn threads(
+    State(state): State<AppState>,
+    ProjectAccess(access): ProjectAccess,
+    Query(params): Query<ThreadsParams>,
+) -> Result<Json<Vec<ConversationThread>>, ApiError> {
+    model(&state)?;
+    let threads = state
+        .conversations
+        .threads(&access, &params.decision_key, params.archived)
+        .await?;
+    Ok(Json(threads.into_iter().map(Into::into).collect()))
+}
+
+/// Starts another conversation thread on a decision (any member, DNK-126), so questions about
+/// different matters do not pile into one.
+#[utoipa::path(
+    post,
+    path = "/projects/{project_id}/conversations",
+    tag = "proposals",
+    params(("project_id" = Uuid, Path)),
+    request_body = NewThread,
+    responses(
+        (status = 201, body = ConversationThread),
+        (status = 400, description = "A name longer than 120 characters (INVALID_REQUEST)", body = ErrorBody),
+        (status = 403, description = "Authoring is off (MODULE_NOT_LICENSED, MODULE_OFF)", body = ErrorBody),
+        (status = 404, description = "Not a member (PROJECT_NOT_FOUND)", body = ErrorBody),
+        (status = 409, description = "PROJECT_ARCHIVED", body = ErrorBody),
+    )
+)]
+pub async fn start_thread(
+    State(state): State<AppState>,
+    ProjectAccess(access): ProjectAccess,
+    ApiJson(req): ApiJson<NewThread>,
+) -> Result<(axum::http::StatusCode, Json<ConversationThread>), ApiError> {
+    model(&state)?;
+    let thread = state
+        .conversations
+        .start(&access, &req.decision_key, req.title.as_deref())
+        .await?;
+    Ok((axum::http::StatusCode::CREATED, Json(thread.into())))
+}
+
+/// Renames a thread, or puts it aside and brings it back (editors and owners, DNK-126). A thread
+/// put aside leaves the list and keeps every message: nothing is destroyed.
+#[utoipa::path(
+    patch,
+    path = "/projects/{project_id}/conversations/{conversation_id}",
+    tag = "proposals",
+    params(("project_id" = Uuid, Path), ("conversation_id" = Uuid, Path)),
+    request_body = ThreadChange,
+    responses(
+        (status = 200, body = ConversationThread),
+        (status = 400, description = "An empty or long name, or neither change asked (INVALID_REQUEST)", body = ErrorBody),
+        (status = 403, description = "A viewer (FORBIDDEN); authoring is off (MODULE_NOT_LICENSED, MODULE_OFF)", body = ErrorBody),
+        (status = 404, description = "CONVERSATION_NOT_FOUND", body = ErrorBody),
+        (status = 409, description = "PROJECT_ARCHIVED", body = ErrorBody),
+    )
+)]
+pub async fn change_thread(
+    State(state): State<AppState>,
+    ProjectAccess(access): ProjectAccess,
+    ConversationId(conversation): ConversationId,
+    ApiJson(req): ApiJson<ThreadChange>,
+) -> Result<Json<ConversationThread>, ApiError> {
+    model(&state)?;
+    if req.title.is_none() && req.archived.is_none() {
+        return Err(ApiError::InvalidRequest(
+            "name a new title, or whether to put the conversation aside".to_owned(),
+        ));
+    }
+    let mut thread = state.conversations.thread(&access, conversation).await?;
+    if let Some(title) = req.title.as_deref() {
+        thread = state
+            .conversations
+            .rename(&access, conversation, title)
+            .await?;
+    }
+    if let Some(aside) = req.archived {
+        thread = state
+            .conversations
+            .archive(&access, conversation, aside)
+            .await?;
+    }
+    Ok(Json(thread.into()))
+}
+
+/// Removes a conversation and its messages for good (owners, DNK-126). Audited. It is refused
+/// while a proposal the conversation asked for sits in the decision: what a release rests on has
+/// to keep the question it answers. Putting the thread aside is the way to clear the list.
+#[utoipa::path(
+    delete,
+    path = "/projects/{project_id}/conversations/{conversation_id}",
+    tag = "proposals",
+    params(("project_id" = Uuid, Path), ("conversation_id" = Uuid, Path)),
+    responses(
+        (status = 204, description = "Removed"),
+        (status = 403, description = "Not an owner (FORBIDDEN); authoring is off (MODULE_NOT_LICENSED, MODULE_OFF)", body = ErrorBody),
+        (status = 404, description = "CONVERSATION_NOT_FOUND", body = ErrorBody),
+        (status = 409, description = "A proposal in the decision rests on it (CONVERSATION_ACCEPTED); PROJECT_ARCHIVED", body = ErrorBody),
+    )
+)]
+pub async fn remove_thread(
+    State(state): State<AppState>,
+    ProjectAccess(access): ProjectAccess,
+    ConversationId(conversation): ConversationId,
+) -> Result<axum::http::StatusCode, ApiError> {
+    model(&state)?;
+    state.conversations.remove(&access, conversation).await?;
+    Ok(axum::http::StatusCode::NO_CONTENT)
 }
 
 /// Asks the assistant about a decision (any member). It answers from the graph, the documents
@@ -184,6 +380,8 @@ pub async fn ask(
 struct Asked {
     client: donka_model::Client,
     key: String,
+    /// The thread the question was kept in, which its answer joins.
+    thread: Uuid,
     graph: Option<serde_json::Value>,
     sources: Vec<Source>,
     headings: BTreeMap<String, String>,
@@ -241,13 +439,20 @@ async fn prepare(
             version,
         });
     }
-    let mut history = state.conversations.list(access, &key).await?;
+    // The thread named, the one last worked in, or a new one: the interface may ask without
+    // naming a thread, and the question still lands somewhere.
+    let thread = state
+        .conversations
+        .for_question(access, &key, req.conversation_id)
+        .await?;
+    let mut history = state.conversations.list(access, thread.id).await?;
     let earlier = history.len().saturating_sub(conversation::HISTORY);
     history.drain(..earlier);
     let question = state
         .conversations
         .question(
             access,
+            thread.id,
             &key,
             &req.question,
             &documents,
@@ -257,6 +462,7 @@ async fn prepare(
     Ok(Asked {
         client,
         key,
+        thread: thread.id,
         graph,
         sources,
         headings,
@@ -276,6 +482,7 @@ async fn finish(
     let Asked {
         client,
         key,
+        thread,
         headings,
         chosen,
         question,
@@ -303,7 +510,7 @@ async fn finish(
     }
     let answer = state
         .conversations
-        .answer(access, &key, &reply, headings, proposal_id)
+        .answer(access, thread, &key, &reply, headings, proposal_id)
         .await?;
     let emails = emails(state, [question.author]).await?;
     Ok(ConversationExchange {
