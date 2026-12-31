@@ -256,6 +256,11 @@ pub enum Action {
     #[serde(rename = "authoring_conversation.asked")]
     #[sqlx(rename = "authoring_conversation.asked")]
     ConversationAsked,
+    /// An owner removed a conversation and its messages for good (DNK-126). It is refused while a
+    /// proposal the conversation asked for sits in the decision, so what a release rests on stays.
+    #[serde(rename = "authoring_conversation.removed")]
+    #[sqlx(rename = "authoring_conversation.removed")]
+    ConversationRemoved,
     /// Records older than the retention period were deleted; no actor.
     #[serde(rename = "decision_log.purged")]
     #[sqlx(rename = "decision_log.purged")]
@@ -432,6 +437,7 @@ impl Action {
             Self::ReadingConfirmed => "authoring_reading.confirmed",
             Self::ReadingPlanned => "authoring_reading.planned",
             Self::ConversationAsked => "authoring_conversation.asked",
+            Self::ConversationRemoved => "authoring_conversation.removed",
             Self::DecisionLogPurged => "decision_log.purged",
             Self::DecisionLogResealed => "decision_log.resealed",
             Self::DecisionLogSettingsUpdated => "decision_log.settings_updated",

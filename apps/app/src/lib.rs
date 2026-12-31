@@ -402,6 +402,14 @@ pub fn router(state: AppState, api_base_path: &str, web_dir: Option<&Path>) -> R
         ))
         .routes(routes!(routes::conversations::ask_stream))
         .routes(routes!(
+            routes::conversations::threads,
+            routes::conversations::start_thread
+        ))
+        .routes(routes!(
+            routes::conversations::change_thread,
+            routes::conversations::remove_thread
+        ))
+        .routes(routes!(
             routes::analysis::start,
             routes::analysis::latest_for_approval
         ))

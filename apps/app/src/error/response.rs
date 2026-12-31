@@ -659,6 +659,22 @@ impl IntoResponse for ApiError {
                 None,
                 None,
             ),
+            Self::ConversationNotFound => (
+                StatusCode::NOT_FOUND,
+                "CONVERSATION_NOT_FOUND",
+                "This decision has no such conversation.".to_owned(),
+                None,
+                None,
+            ),
+            Self::ConversationAccepted => (
+                StatusCode::CONFLICT,
+                "CONVERSATION_ACCEPTED",
+                "A proposal taken into the decision was asked for in this conversation, so it \
+                 stays: put it aside instead."
+                    .to_owned(),
+                None,
+                None,
+            ),
             Self::ReadingNotFound => (
                 StatusCode::NOT_FOUND,
                 "READING_NOT_FOUND",

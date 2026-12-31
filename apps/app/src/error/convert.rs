@@ -429,6 +429,15 @@ impl From<donka_authoring::ConversationError> for ApiError {
                     donka_authoring::conversation::MAX_QUESTION_CHARS
                 ),
             },
+            ConversationError::InvalidTitle => Self::InvalidField {
+                field: "title",
+                message: format!(
+                    "A name is 1 to {} characters.",
+                    donka_authoring::conversation::MAX_TITLE_CHARS
+                ),
+            },
+            ConversationError::ThreadNotFound => Self::ConversationNotFound,
+            ConversationError::ThreadAccepted => Self::ConversationAccepted,
             ConversationError::Model(err) => Self::AssistantUnavailable(err.to_string()),
             ConversationError::Unreadable(why) => Self::AssistantUnavailable(why),
             ConversationError::Cipher(err) => Self::Internal(err.to_string()),

@@ -88,6 +88,26 @@ test('a policy becomes a decision through the assistant, then is questioned and 
   // The steps it showed while it worked are gone once the answer is kept.
   await expect(assistant.getByLabel(m.conversation.steps, { exact: true })).toBeHidden();
   await expect(assistant.getByText(/Eligibility/).first()).toBeVisible();
+
+  // The thread took its name from the question it was started with (DNK-126), and the bar that
+  // carries it stays on one row at every width: the picker, the button that starts another
+  // thread and the actions menu share a top, so the conversation never loses a row of height.
+  const picker = assistant.getByRole('button', { name: /Why is an applicant of 20 refused/ });
+  await expect(picker).toBeVisible();
+  const another = assistant.getByRole('button', { name: m.conversation.threads.new, exact: true });
+  const actions = assistant.getByRole('button', { name: m.conversation.threads.actions, exact: true });
+  const tops = await Promise.all([picker, another, actions].map(async (one) => (await one.boundingBox())?.y));
+  expect(new Set(tops).size, `the thread bar wrapped: ${JSON.stringify(tops)}`).toBe(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+  // Another thread opens empty beside the first, which keeps its messages.
+  await another.click();
+  await expect(assistant.getByText(m.conversation.emptyTitle, { exact: true })).toBeVisible();
+  await expect(assistant.getByText(answer.text, { exact: true })).toBeHidden();
+  await assistant.getByRole('button', { name: m.conversation.threads.untitled, exact: true }).click();
+  await assistant.getByRole('menuitem', { name: /Why is an applicant of 20 refused/ }).click();
+  await expect(assistant.getByText(answer.text, { exact: true })).toBeVisible();
+
   await guideShot(page, testInfo, 'draft-with-the-assistant', 3);
   await page.keyboard.press('Escape');
   await expect(assistant).toBeHidden();

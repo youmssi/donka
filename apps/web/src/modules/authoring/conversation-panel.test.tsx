@@ -7,11 +7,25 @@ import { renderWithProviders } from '@/test/render';
 
 import { posted, streamError, streamExchange } from '@/test/ui-stream';
 
-import { readConversation } from './authoring.service';
+import {
+  archiveConversation,
+  listConversations,
+  readConversation,
+  removeConversation,
+  renameConversation,
+  startConversation,
+} from './authoring.service';
 import { ConversationPanel } from './conversation-panel';
-import type { ConversationExchange, ConversationMessage } from './schema';
+import type { ConversationExchange, ConversationMessage, ConversationThread } from './schema';
 
-vi.mock('./authoring.service', () => ({ readConversation: vi.fn() }));
+vi.mock('./authoring.service', () => ({
+  readConversation: vi.fn(),
+  listConversations: vi.fn(),
+  startConversation: vi.fn(),
+  renameConversation: vi.fn(),
+  archiveConversation: vi.fn(),
+  removeConversation: vi.fn(),
+}));
 const policy: LibraryDocument = {
   id: 'd-1',
   name: 'policy.md',
@@ -29,6 +43,22 @@ const policy: LibraryDocument = {
 vi.mock('@/modules/documents', () => ({ listDocuments: () => Promise.resolve({ ok: true, data: [policy] }) }));
 
 const read = vi.mocked(readConversation);
+const listThreads = vi.mocked(listConversations);
+const startThread = vi.mocked(startConversation);
+const rename = vi.mocked(renameConversation);
+const putAside = vi.mocked(archiveConversation);
+const removeThread = vi.mocked(removeConversation);
+
+const thread = (overrides: Partial<ConversationThread> = {}): ConversationThread => ({
+  id: 'c-1',
+  decisionKey: 'credit/salary-loan',
+  title: 'Who is eligible?',
+  createdAt: '2026-12-21T09:00:00Z',
+  archivedAt: null,
+  messages: 2,
+  lastAt: '2026-12-21T09:00:01Z',
+  ...overrides,
+});
 
 const project: Project = {
   id: 'p-1',
@@ -62,10 +92,10 @@ function exchange(overrides: Partial<ConversationExchange> = {}): ConversationEx
   return { question, answer, ...overrides };
 }
 
-function renderPanel(editable = false, onOpenProposal = vi.fn()) {
+function renderPanel(editable = false, onOpenProposal = vi.fn(), role: Project['role'] = 'viewer') {
   renderWithProviders(
     <ConversationPanel
-      project={project}
+      project={{ ...project, role }}
       decisionKey="credit/salary-loan"
       editable={editable}
       onOpenProposal={onOpenProposal}
@@ -78,6 +108,11 @@ beforeEach(() => {
   vi.clearAllMocks();
   posted.length = 0;
   read.mockResolvedValue({ ok: true, data: [] });
+  listThreads.mockResolvedValue({ ok: true, data: [thread()] });
+  startThread.mockResolvedValue({ ok: true, data: thread({ id: 'c-2', title: null, messages: 0, lastAt: null }) });
+  rename.mockResolvedValue({ ok: true, data: thread({ title: 'Age thresholds' }) });
+  putAside.mockResolvedValue({ ok: true, data: thread({ archivedAt: '2026-12-22T09:00:00Z' }) });
+  removeThread.mockResolvedValue({ ok: true, data: null });
   streamExchange(exchange(), ['Applicants ', 'of 21 ', 'to 65.']);
 });
 
@@ -97,7 +132,7 @@ describe('ConversationPanel', () => {
     expect(within(sources).getByText('policy.md#4')).toBeInTheDocument();
     expect(within(sources).getByText('Eligibility', { selector: '.text-muted-foreground' })).toBeInTheDocument();
     expect(within(sources).getByText('node')).toBeInTheDocument();
-    expect(read).toHaveBeenCalledWith('p-1', 'credit/salary-loan');
+    expect(read).toHaveBeenCalledWith('p-1', 'credit/salary-loan', 'c-1');
   });
 
   it('asks with attached documents, and Enter sends', async () => {
@@ -111,7 +146,14 @@ describe('ConversationPanel', () => {
     await userEvent.type(screen.getByLabelText('Your question'), 'Who is eligible?{Enter}');
 
     expect(await screen.findByText('Applicants of 21 to 65.')).toBeInTheDocument();
-    expect(posted).toEqual([{ decisionKey: 'credit/salary-loan', question: 'Who is eligible?', documents: ['d-1'] }]);
+    expect(posted).toEqual([
+      {
+        decisionKey: 'credit/salary-loan',
+        question: 'Who is eligible?',
+        documents: ['d-1'],
+        conversationId: 'c-1',
+      },
+    ]);
     expect(screen.getByLabelText('Your question')).toHaveValue('');
   });
 
@@ -350,5 +392,98 @@ describe('ConversationPanel', () => {
     finish();
     expect(await screen.findByRole('button', { name: /^send$/i })).toBeInTheDocument();
     expect(within(log).getAllByText('Applicants of 21 to 65.')).toHaveLength(1);
+  });
+
+  it('opens the thread last worked in, and reads another when it is chosen', async () => {
+    listThreads.mockResolvedValue({
+      ok: true,
+      data: [thread(), thread({ id: 'c-9', title: 'Age thresholds', messages: 4 })],
+    });
+    const user = userEvent.setup();
+    renderPanel();
+
+    // The first of the list is the one last worked in, so the panel reads it.
+    await waitFor(() => expect(read).toHaveBeenCalledWith('p-1', 'credit/salary-loan', 'c-1'));
+    await user.click(await screen.findByRole('button', { name: /Who is eligible\?/ }));
+    await user.click(await screen.findByRole('menuitem', { name: /Age thresholds/ }));
+    await waitFor(() => expect(read).toHaveBeenCalledWith('p-1', 'credit/salary-loan', 'c-9'));
+  });
+
+  it('asks in the thread that is open', async () => {
+    const user = userEvent.setup();
+    renderPanel(true);
+    // The thread has to be open first: a question asked before the list is read carries no
+    // thread, and the server then picks the one last worked in.
+    await screen.findByRole('button', { name: /Who is eligible\?/ });
+    await user.type(await screen.findByLabelText('Your question'), 'Who is eligible?{Enter}');
+    await waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0]).toMatchObject({ conversationId: 'c-1' });
+  });
+
+  it('reads the threads again after a question, so the first one on a decision shows up', async () => {
+    // A decision nobody has asked about has no thread: the first question makes one on the
+    // server, and the bar has to learn about it rather than stay on its stand-in.
+    listThreads.mockResolvedValueOnce({ ok: true, data: [] });
+    listThreads.mockResolvedValue({ ok: true, data: [thread({ title: 'Who is eligible?' })] });
+    const user = userEvent.setup();
+    renderPanel(true);
+    expect(await screen.findByRole('button', { name: 'Conversations' })).toBeInTheDocument();
+
+    await user.type(await screen.findByLabelText('Your question'), 'Who is eligible?{Enter}');
+    expect(await screen.findByRole('button', { name: /Who is eligible\?/ })).toBeInTheDocument();
+    expect(listThreads).toHaveBeenCalledTimes(2);
+  });
+
+  it('starts another thread and opens it empty', async () => {
+    const user = userEvent.setup();
+    renderPanel();
+    await user.click(await screen.findByRole('button', { name: 'New conversation' }));
+    await waitFor(() => expect(startThread).toHaveBeenCalledWith('p-1', 'credit/salary-loan'));
+    // A thread nobody named shows the stand-in until its first question names it.
+    expect(await screen.findByRole('button', { name: /Unnamed conversation/ })).toBeInTheDocument();
+  });
+
+  it('lets an editor rename a thread and put it aside, and offers no removal', async () => {
+    const user = userEvent.setup();
+    renderPanel(true);
+    await user.click(await screen.findByRole('button', { name: 'Actions for this conversation' }));
+    expect(screen.queryByRole('menuitem', { name: 'Remove for good' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('menuitem', { name: 'Rename' }));
+    const name = await screen.findByLabelText('Name');
+    await user.clear(name);
+    await user.type(name, 'Age thresholds');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(rename).toHaveBeenCalledWith('p-1', 'c-1', 'Age thresholds');
+
+    await user.click(await screen.findByRole('button', { name: 'Actions for this conversation' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Put aside' }));
+    expect(putAside).toHaveBeenCalledWith('p-1', 'c-1', true);
+  });
+
+  it('asks an owner to confirm before removing a thread, and says what is lost', async () => {
+    const user = userEvent.setup();
+    renderPanel(true, vi.fn(), 'owner');
+    await user.click(await screen.findByRole('button', { name: 'Actions for this conversation' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Remove for good' }));
+
+    expect(await screen.findByText('Remove this conversation?')).toBeInTheDocument();
+    expect(screen.getByText(/2 messages will be removed for good/)).toBeInTheDocument();
+    // The way out that loses nothing is offered in the same breath.
+    expect(screen.getByText(/put it aside/)).toBeInTheDocument();
+    expect(removeThread).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Remove for good' }));
+    expect(removeThread).toHaveBeenCalledWith('p-1', 'c-1');
+  });
+
+  it('shows why a thread a proposal rests on was not removed', async () => {
+    removeThread.mockResolvedValue({ ok: false, error: { code: 'CONVERSATION_ACCEPTED' } });
+    const user = userEvent.setup();
+    renderPanel(true, vi.fn(), 'owner');
+    await user.click(await screen.findByRole('button', { name: 'Actions for this conversation' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Remove for good' }));
+    await user.click(await screen.findByRole('button', { name: 'Remove for good' }));
+    expect(await screen.findByText(/put it aside instead/)).toBeInTheDocument();
   });
 });

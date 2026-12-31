@@ -116,6 +116,8 @@
     "PROPOSAL_NOT_READY": "Cette proposition n’attend plus : elle a été acceptée, écartée, ou elle a échoué.",
     "READING_NOT_FOUND": "Ce projet n’a pas cette lecture.",
     "READING_NOT_READY": "Cette lecture n’est pas prête : confirmez ses données une fois lue, puis demandez la proposition.",
+    "CONVERSATION_NOT_FOUND": "Cette décision n’a pas cette conversation.",
+    "CONVERSATION_ACCEPTED": "Une proposition entrée dans la décision a été demandée dans cette conversation, elle est donc conservée : mettez-la de côté à la place.",
     "ASSISTANT_UNAVAILABLE": "L’assistant n’a pas répondu. Votre question est gardée ; réessayez dans un instant.",
     "RUNTIME_NOT_CONFIGURED": "Studio n'a pas d'adresse pour le Runtime de cet environnement. Un administrateur définit DONKA_RUNTIME_URL_STAGING ou DONKA_RUNTIME_URL_PRODUCTION.",
     "VERIFICATION_TOKEN_MISSING": "Un propriétaire enregistre d'abord les réglages de vérification de ce produit, pour que Studio puisse appeler le Runtime.",
@@ -580,7 +582,8 @@
       "planned": "Décisions rédigées à partir d’une lecture"
     },
     "authoring_conversation": {
-      "asked": "Question posée"
+      "asked": "Question posée",
+      "removed": "Conversation supprimée"
     },
     "verification_settings": {
       "changed": "Réglages de vérification enregistrés"
@@ -1984,7 +1987,30 @@
     "node": "nœud",
     "openProposal": "Ouvrir la proposition",
     "changeViewer": "C’est un changement : un éditeur du projet peut le demander, et l’assistant le rédigera sous forme de proposition.",
-    "changeNoDocuments": "C’est un changement : joignez les documents sur lesquels il repose et redemandez, et l’assistant le rédigera sous forme de proposition."
+    "changeNoDocuments": "C’est un changement : joignez les documents sur lesquels il repose et redemandez, et l’assistant le rédigera sous forme de proposition.",
+    "threads": {
+      "label": "Conversations",
+      "untitled": "Conversation sans nom",
+      "none": "Aucune conversation",
+      "new": "Nouvelle conversation",
+      "messages": "{count, plural, one {# message} other {# messages}}",
+      "aside": "mise de côté",
+      "showAside": "Afficher celles mises de côté",
+      "hideAside": "Masquer celles mises de côté",
+      "actions": "Actions de cette conversation",
+      "rename": "Renommer",
+      "renameTitle": "Renommer la conversation",
+      "renameHint": "Un nom court, pour la retrouver dans la liste.",
+      "nameLabel": "Nom",
+      "save": "Enregistrer",
+      "cancel": "Annuler",
+      "putAside": "Mettre de côté",
+      "restore": "Remettre dans la liste",
+      "remove": "Supprimer définitivement",
+      "removeTitle": "Supprimer cette conversation ?",
+      "removeBody": "{count, plural, one {# message sera supprimé définitivement.} other {# messages seront supprimés définitivement.}}",
+      "removeAside": "Pour seulement la retirer de la liste, mettez-la de côté : rien n’est alors perdu."
+    }
   },
   "playground": {
     "open": "Bac à sable",

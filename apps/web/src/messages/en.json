@@ -116,6 +116,8 @@
     "PROPOSAL_NOT_READY": "This proposal is no longer waiting: it was accepted, discarded, or it failed.",
     "READING_NOT_FOUND": "This project has no such reading.",
     "READING_NOT_READY": "This reading is not ready: confirm its data once it is read, then ask for the proposal.",
+    "CONVERSATION_NOT_FOUND": "This decision has no such conversation.",
+    "CONVERSATION_ACCEPTED": "A proposal taken into the decision was asked for in this conversation, so it stays: put it aside instead.",
     "ASSISTANT_UNAVAILABLE": "The assistant did not answer. Your question is kept; try again in a moment.",
     "RUNTIME_NOT_CONFIGURED": "Studio has no address for this environment's Runtime. An administrator sets DONKA_RUNTIME_URL_STAGING or DONKA_RUNTIME_URL_PRODUCTION.",
     "VERIFICATION_TOKEN_MISSING": "An owner saves this product's verification settings first, so Studio can call the Runtime.",
@@ -580,7 +582,8 @@
       "planned": "Decisions drafted from a reading"
     },
     "authoring_conversation": {
-      "asked": "Question asked"
+      "asked": "Question asked",
+      "removed": "Conversation removed"
     },
     "verification_settings": {
       "changed": "Verification settings saved"
@@ -1984,7 +1987,30 @@
     "node": "node",
     "openProposal": "Open the proposal",
     "changeViewer": "This is a change: an editor of the project can ask for it, and the assistant will draft it as a proposal.",
-    "changeNoDocuments": "This is a change: attach the documents it rests on and ask again, and the assistant will draft it as a proposal."
+    "changeNoDocuments": "This is a change: attach the documents it rests on and ask again, and the assistant will draft it as a proposal.",
+    "threads": {
+      "label": "Conversations",
+      "untitled": "Unnamed conversation",
+      "none": "No conversations",
+      "new": "New conversation",
+      "messages": "{count, plural, one {# message} other {# messages}}",
+      "aside": "put aside",
+      "showAside": "Show the ones put aside",
+      "hideAside": "Hide the ones put aside",
+      "actions": "Actions for this conversation",
+      "rename": "Rename",
+      "renameTitle": "Rename the conversation",
+      "renameHint": "A short name, to find it in the list.",
+      "nameLabel": "Name",
+      "save": "Save",
+      "cancel": "Cancel",
+      "putAside": "Put aside",
+      "restore": "Bring back to the list",
+      "remove": "Remove for good",
+      "removeTitle": "Remove this conversation?",
+      "removeBody": "{count, plural, one {# message will be removed for good.} other {# messages will be removed for good.}}",
+      "removeAside": "To take it out of the list only, put it aside: nothing is lost then."
+    }
   },
   "playground": {
     "open": "Playground",

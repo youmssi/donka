@@ -236,6 +236,12 @@ pub enum ApiError {
     DocumentVersionNotFound,
     #[error("proposal not found")]
     ProposalNotFound,
+    /// No such conversation thread in this project's decision (DNK-126).
+    #[error("conversation not found")]
+    ConversationNotFound,
+    /// A proposal taken into the decision rests on the conversation, so it stays (DNK-126).
+    #[error("a proposal in the decision rests on this conversation")]
+    ConversationAccepted,
     /// The language model did not answer the assistant's question (DNK-112).
     #[error("assistant unavailable: {0}")]
     AssistantUnavailable(String),

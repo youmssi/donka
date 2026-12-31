@@ -266,6 +266,21 @@ impl FromRequestParts<AppState> for ProposalId {
     }
 }
 
+/// The conversation thread in the `{conversation_id}` path segment (DNK-126); a malformed id is
+/// `404 CONVERSATION_NOT_FOUND`.
+pub struct ConversationId(pub Uuid);
+
+impl FromRequestParts<AppState> for ConversationId {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, ApiError> {
+        path_id(parts, state, "conversation_id")
+            .await
+            .map(Self)
+            .ok_or(ApiError::ConversationNotFound)
+    }
+}
+
 /// The `reading_id` of the path (DNK-122); a malformed one reads as not found.
 pub struct ReadingId(pub Uuid);
 
