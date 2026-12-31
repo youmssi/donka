@@ -1210,6 +1210,47 @@ it is accepted. Findings that need the owner (repository settings, accounts) are
 
 ---
 
+### DNK-127 — A local model that can read a whole prompt, and a library that takes several files
+
+**Type:** fix · **Repos:** S · **Dependencies:** none · **Size:** S
+
+#### Why
+Two things the owner hit while testing the local installation (2026-12-30). Asking the assistant
+for a change answered "the language model could not be reached" after ten minutes, every time.
+And putting a credit policy into the library meant one visit to the file picker per file, with no
+way to learn that one of them was a scan except by sending it alone.
+
+#### Decisions
+The first is not a timeout to raise: Ollama applies its own default context of 4096 tokens when
+nothing sets one, and a drafting prompt carries the documents, the rules and the scenarios. It was
+truncated without a word, so the model drafted from half a question and the call ran past the
+bound. The local installation now sets the context, and leaves it raisable for a machine with the
+memory for a larger key-value cache.
+
+The second reads the chosen files one after another rather than together: a file the server
+refuses then stops neither the files before it nor the files after it, and the reader is told
+which ones were not read.
+
+#### Behaviour
+
+| Where | Before | After |
+|---|---|---|
+| Local Ollama | `n_ctx` 4096, prompt truncated without a word | `OLLAMA_CONTEXT_LENGTH` 16384, raisable with `DONKA_OLLAMA_CONTEXT` |
+| Documents, file picker | One file per visit | Several; a refused one does not stop the others, and is named |
+
+#### Acceptance criteria
+
+- [x] The local model loads with the context the installation sets, and stops truncating a drafting prompt
+- [x] Several files chosen at once are all sent, each as its own request
+- [x] A file the server refuses stops neither the files before it nor those after it
+- [x] The files that were not read are named together, with the reason the server gave for the first
+- [x] The button counts the files while a batch is read
+
+#### Out of scope
+Reading scanned pages, which needs a document reader (DNK-121).
+
+---
+
 ## Later candidates (not agreed)
 
 Kept for the phase-entry discussion; each needs its own story and the owner's agreement.
