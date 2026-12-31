@@ -124,15 +124,42 @@ test('editors upload a file and see why one could not be read', async () => {
   const user = userEvent.setup();
   renderWithProviders(<DocumentsPage />);
 
-  const input = await screen.findByLabelText('Document to upload');
+  const input = await screen.findByLabelText('Documents to upload');
   const scan = new File(['%PDF-1.7'], 'scan.pdf', { type: 'application/pdf' });
   await user.upload(input, scan);
   expect(upload).toHaveBeenCalledWith('p-1', scan);
   expect(await screen.findByText(/it looks like a scan or a picture/)).toBeInTheDocument();
+  expect(screen.getByText(/1 file was not read: scan\.pdf/)).toBeInTheDocument();
 
   await user.upload(input, new File(['%PDF-1.7'], 'credit-policy.pdf', { type: 'application/pdf' }));
   expect(list).toHaveBeenCalledTimes(2);
   expect(screen.queryByText(/it looks like a scan/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/was not read/)).not.toBeInTheDocument();
+});
+
+test('a file the server refuses stops neither the files before it nor those after it', async () => {
+  byKey.mockResolvedValue({ ok: true, data: project('editor') });
+  upload.mockResolvedValueOnce({ ok: true, data: content(3, '250 000') });
+  upload.mockResolvedValueOnce({
+    ok: false,
+    error: { code: 'DOCUMENT_UNREADABLE', details: { reason: 'no_text' } },
+  });
+  upload.mockResolvedValueOnce({ ok: true, data: content(4, '300 000') });
+  const user = userEvent.setup();
+  renderWithProviders(<DocumentsPage />);
+
+  const input = await screen.findByLabelText('Documents to upload');
+  await user.upload(input, [
+    new File(['%PDF-1.7'], 'policy.pdf', { type: 'application/pdf' }),
+    new File(['%PDF-1.7'], 'scan.pdf', { type: 'application/pdf' }),
+    new File(['# Procedure'], 'procedure.md', { type: 'text/markdown' }),
+  ]);
+
+  // Every file is sent, including the two around the one the server refused.
+  expect(upload).toHaveBeenCalledTimes(3);
+  // The two that were read are added, and the one that was not is named.
+  expect(await screen.findByText(/1 file was not read: scan\.pdf/)).toBeInTheDocument();
+  expect(list).toHaveBeenCalledTimes(2);
 });
 
 test('owners delete a document after confirming', async () => {

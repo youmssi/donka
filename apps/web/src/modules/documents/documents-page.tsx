@@ -55,6 +55,10 @@ function Documents({ project }: { project: Project }) {
   const [open, setOpen] = useState<string | null>(null);
   const [error, setError] = useState<ActionError | null>(null);
   const [uploading, setUploading] = useState(false);
+  /** How far a batch has got, so the button counts the files rather than going quiet. */
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  /** The files of a batch the server could not read, named next to the reason it gave. */
+  const [unread, setUnread] = useState<string[]>([]);
   const input = useRef<HTMLInputElement>(null);
 
   const refresh = useCallback(async () => {
@@ -76,25 +80,48 @@ function Documents({ project }: { project: Project }) {
     };
   }, [licensed, project.id]);
 
-  async function upload(file: File) {
+  /**
+   * Reads the chosen files one after another, so a file the server refuses (a scan, without a
+   * document reader) stops neither the files before it nor the files after it: each is reported
+   * by name at the end, with the reason the server gave for the first of them.
+   */
+  async function upload(files: File[]) {
     setUploading(true);
+    setProgress({ done: 0, total: files.length });
     setError(null);
-    const result = await uploadDocument(project.id, file);
-    setUploading(false);
-    if (input.current) input.current.value = '';
-    if (!result.ok) {
-      setError(result.error);
-      return;
+    setUnread([]);
+    const added: { documentId: string; name: string; version: number; sections: number }[] = [];
+    const refused: { name: string; error: ActionError }[] = [];
+    for (const [index, file] of files.entries()) {
+      const result = await uploadDocument(project.id, file);
+      setProgress({ done: index + 1, total: files.length });
+      if (result.ok) {
+        added.push({
+          documentId: result.data.documentId,
+          name: result.data.name,
+          version: result.data.version.number,
+          sections: result.data.sections.length,
+        });
+      } else {
+        refused.push({ name: file.name, error: result.error });
+      }
     }
-    toast.success(
-      t('uploaded', {
-        name: result.data.name,
-        version: result.data.version.number,
-        sections: result.data.sections.length,
-      }),
-    );
-    setOpen(result.data.documentId);
-    await refresh();
+    setUploading(false);
+    setProgress(null);
+    if (input.current) input.current.value = '';
+    const last = added.at(-1);
+    if (added.length === 1 && last) {
+      toast.success(t('uploaded', { name: last.name, version: last.version, sections: last.sections }));
+    } else if (added.length > 1) {
+      toast.success(t('uploadedMany', { count: added.length }));
+    }
+    if (last) setOpen(last.documentId);
+    const first = refused.at(0);
+    if (first) {
+      setError(first.error);
+      setUnread(refused.map((one) => one.name));
+    }
+    if (added.length > 0) await refresh();
   }
 
   if (!licensed) {
@@ -120,17 +147,22 @@ function Documents({ project }: { project: Project }) {
               <input
                 ref={input}
                 type="file"
+                multiple
                 accept={ACCEPT}
                 className="sr-only"
                 aria-label={t('chooseFile')}
                 onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  if (file) void upload(file);
+                  const files = Array.from(event.target.files ?? []);
+                  if (files.length > 0) void upload(files);
                 }}
               />
               <Button onClick={() => input.current?.click()} disabled={uploading}>
                 {uploading ? <Spinner /> : <Upload aria-hidden />}
-                {uploading ? t('uploading') : t('upload')}
+                {uploading
+                  ? progress && progress.total > 1
+                    ? t('uploadingCount', { done: progress.done, total: progress.total })
+                    : t('uploading')
+                  : t('upload')}
               </Button>
               <p className="text-sm text-muted-foreground">{t('formats')}</p>
             </div>
@@ -138,6 +170,11 @@ function Documents({ project }: { project: Project }) {
             <p className="text-sm text-muted-foreground">{t('readOnly')}</p>
           )}
           <p className="text-sm text-muted-foreground">{t('newVersion')}</p>
+          {unread.length > 0 ? (
+            <p className="text-sm text-muted-foreground">
+              {t('notRead', { count: unread.length, names: unread.join(', ') })}
+            </p>
+          ) : null}
           {error ? (
             unreadable ? (
               <Alert variant="destructive">
