@@ -420,6 +420,20 @@ describe('ConversationPanel', () => {
     expect(posted[0]).toMatchObject({ conversationId: 'c-1' });
   });
 
+  it('reads the threads again after a question, so the first one on a decision shows up', async () => {
+    // A decision nobody has asked about has no thread: the first question makes one on the
+    // server, and the bar has to learn about it rather than stay on its stand-in.
+    listThreads.mockResolvedValueOnce({ ok: true, data: [] });
+    listThreads.mockResolvedValue({ ok: true, data: [thread({ title: 'Who is eligible?' })] });
+    const user = userEvent.setup();
+    renderPanel(true);
+    expect(await screen.findByRole('button', { name: 'Conversations' })).toBeInTheDocument();
+
+    await user.type(await screen.findByLabelText('Your question'), 'Who is eligible?{Enter}');
+    expect(await screen.findByRole('button', { name: /Who is eligible\?/ })).toBeInTheDocument();
+    expect(listThreads).toHaveBeenCalledTimes(2);
+  });
+
   it('starts another thread and opens it empty', async () => {
     const user = userEvent.setup();
     renderPanel();

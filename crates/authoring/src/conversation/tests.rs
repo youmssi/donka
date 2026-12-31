@@ -18,6 +18,7 @@ fn source(index: u32, heading: &str, text: &str) -> Source {
 fn said(role: Role, text: &str) -> ChatMessage {
     ChatMessage {
         id: Uuid::new_v4(),
+        conversation_id: Uuid::new_v4(),
         decision_key: "credit/loan".into(),
         role,
         author: None,

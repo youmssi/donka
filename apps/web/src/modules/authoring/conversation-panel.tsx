@@ -104,6 +104,10 @@ export function ConversationPanel({ project, decisionKey, editable, onOpenPropos
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<ActionError | null>(null);
   const [reloaded, setReloaded] = useState(0);
+  // Bumped whenever a question may have changed the threads: the first one on a decision makes
+  // one, and the first one in a thread names it. Apart from `reloaded`, so reading the threads
+  // again does not read the conversation again with it.
+  const [threadsRead, setThreadsRead] = useState(0);
   // The kept answer can arrive before the stream ends: from then on it replaces the draft.
   const [answered, setAnswered] = useState(false);
   const transport = useMemo(() => conversationTransport(project.id), [project.id]);
@@ -114,6 +118,7 @@ export function ConversationPanel({ project, decisionKey, editable, onOpenPropos
         const kept = part.data;
         setMessages((list) => [...(list ?? []), kept]);
         setQuestion('');
+        setThreadsRead((n) => n + 1);
       } else if (part.type === 'data-exchange') {
         const { answer, changeNotStarted } = part.data;
         setMessages((list) => [...(list ?? []), answer]);
@@ -152,7 +157,7 @@ export function ConversationPanel({ project, decisionKey, editable, onOpenPropos
     return () => {
       cancelled = true;
     };
-  }, [project.id, decisionKey, showingAside, reloaded]);
+  }, [project.id, decisionKey, showingAside, reloaded, threadsRead]);
 
   useEffect(() => {
     if (thread === null) return;
